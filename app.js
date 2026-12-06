@@ -1,0 +1,335 @@
+'use strict';
+
+// ---------- Modelo ----------
+const STORAGE_KEY = 'cuentas.v1';
+
+const TIPOS = {
+  efectivo:   { label: 'Efectivo',               icon: '💵', banco: false, pf: false },
+  cuenta:     { label: 'Cuenta / billetera',     icon: '🏦', banco: true,  pf: false },
+  plazo_fijo: { label: 'Plazo fijo',             icon: '📅', banco: true,  pf: true  },
+  inversion:  { label: 'Inversión (FCI, bonos…)', icon: '📈', banco: true,  pf: false },
+  otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false },
+};
+
+const BANCOS = ['Banco Nación', 'Banco Provincia', 'Banco Ciudad', 'Galicia', 'Santander', 'BBVA', 'Macro',
+  'ICBC', 'HSBC', 'Credicoop', 'Supervielle', 'Patagonia', 'Brubank', 'Mercado Pago', 'Ualá', 'Naranja X'];
+
+const AVISO_DIAS = 7; // resaltar vencimientos dentro de esta cantidad de días
+
+function load() {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (data && Array.isArray(data.conceptos)) return data;
+  } catch (e) { /* datos corruptos: empezar de cero */ }
+  return { conceptos: [] };
+}
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+let state = load();
+
+// ---------- Fechas y cálculos ----------
+const DAY = 86400000;
+function parseDate(s) { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); }
+function fmtISO(t) { return new Date(t).toISOString().slice(0, 10); }
+function today() { const n = new Date(); return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()); }
+function addDays(s, n) { return fmtISO(parseDate(s) + n * DAY); }
+function daysBetween(a, b) { return Math.round((parseDate(b) - parseDate(a)) / DAY); }
+function fmtDate(s) {
+  if (!s) return '';
+  const [y, m, d] = s.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+// Interés simple de un plazo fijo: capital × TNA × días / 365
+function interesPF(c) {
+  const tna = Number(c.tna) || 0, plazo = Number(c.plazo) || 0;
+  return Number(c.monto) * tna / 100 * plazo / 365;
+}
+function diasParaVencer(c) { return c.fechaVenc ? Math.round((parseDate(c.fechaVenc) - today()) / DAY) : null; }
+
+const fmtCache = {};
+function money(n, moneda = 'ARS') {
+  if (!fmtCache[moneda]) {
+    fmtCache[moneda] = new Intl.NumberFormat('es-AR', { style: 'currency', currency: moneda, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  return fmtCache[moneda].format(Number(n) || 0);
+}
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+// ---------- Render ----------
+const $ = sel => document.querySelector(sel);
+
+function render() {
+  renderSummary();
+  renderUpcoming();
+  renderList();
+}
+
+function renderSummary() {
+  const porMoneda = {};
+  for (const c of state.conceptos) {
+    const m = (porMoneda[c.moneda] ||= { total: 0, tipos: {}, interes: 0 });
+    m.total += Number(c.monto) || 0;
+    m.tipos[c.tipo] = (m.tipos[c.tipo] || 0) + (Number(c.monto) || 0);
+    if (c.tipo === 'plazo_fijo') m.interes += interesPF(c);
+  }
+  const monedas = Object.keys(porMoneda).sort((a, b) => (a === 'ARS' ? -1 : b === 'ARS' ? 1 : a.localeCompare(b)));
+  if (!monedas.length) monedas.push('ARS'), porMoneda.ARS = { total: 0, tipos: {}, interes: 0 };
+
+  $('#summary').innerHTML = monedas.map(m => {
+    const d = porMoneda[m];
+    const sub = Object.keys(TIPOS).filter(t => d.tipos[t])
+      .map(t => `<span><span>${TIPOS[t].icon} ${esc(TIPOS[t].label)}</span><span>${money(d.tipos[t], m)}</span></span>`).join('');
+    const int = d.interes ? `<span><span>Intereses PF a cobrar</span><span>+${money(d.interes, m)}</span></span>` : '';
+    return `<div class="tile"><div class="label">Total ${esc(m)}</div><div class="value">${money(d.total, m)}</div><div class="sub">${sub}${int}</div></div>`;
+  }).join('');
+}
+
+function renderUpcoming() {
+  const pfs = state.conceptos.filter(c => c.tipo === 'plazo_fijo' && c.fechaVenc)
+    .sort((a, b) => a.fechaVenc.localeCompare(b.fechaVenc));
+  $('#upcoming').hidden = !pfs.length;
+  $('#upcoming-list').innerHTML = pfs.slice(0, 6).map(c => {
+    const d = diasParaVencer(c);
+    const cuando = d < 0 ? `Venció hace ${-d} día${d === -1 ? '' : 's'}` : d === 0 ? 'Vence hoy' : `Vence en ${d} día${d === 1 ? '' : 's'}`;
+    const cls = d <= 0 ? 'due' : d <= AVISO_DIAS ? 'warn' : '';
+    return `<li>
+      <div><div>${esc(c.nombre)} <span class="pill ${cls}">${fmtDate(c.fechaVenc)}</span></div>
+      <div class="when">${cuando} · cobra ${money(Number(c.monto) + interesPF(c), c.moneda)}</div></div>
+      <button class="small" data-renew="${c.id}">Renovar</button>
+    </li>`;
+  }).join('');
+}
+
+function renderList() {
+  const filtro = $('#filter').value;
+  const items = state.conceptos.filter(c => !filtro || c.tipo === filtro)
+    .sort((a, b) => (a.tipo.localeCompare(b.tipo)) || (Number(b.monto) - Number(a.monto)));
+  $('#empty').hidden = state.conceptos.length > 0;
+  $('#list').innerHTML = items.map(c => {
+    const t = TIPOS[c.tipo] || TIPOS.otro;
+    const meta = [t.label, c.banco].filter(Boolean);
+    let extra = '';
+    if (c.tipo === 'plazo_fijo') {
+      if (c.tna) meta.push(`TNA ${Number(c.tna).toLocaleString('es-AR')}%`);
+      const d = diasParaVencer(c);
+      if (c.fechaVenc) {
+        const cls = d <= 0 ? 'due' : d <= AVISO_DIAS ? 'warn' : '';
+        meta.push(`vence ${fmtDate(c.fechaVenc)}`);
+        if (cls) extra = `<span class="pill ${cls}">${d <= 0 ? 'vencido' : `${d} d`}</span>`;
+      }
+      if (c.renovAuto) meta.push('renov. automática');
+    }
+    const interes = c.tipo === 'plazo_fijo' && c.tna ? `<small>+${money(interesPF(c), c.moneda)}</small>` : '';
+    return `<li class="item" data-id="${c.id}">
+      <div class="badge">${t.icon}</div>
+      <div class="main"><div class="name">${esc(c.nombre)}${extra}</div><div class="meta">${esc(meta.join(' · '))}</div></div>
+      <div class="amount">${money(c.monto, c.moneda)}${interes}</div>
+    </li>`;
+  }).join('');
+}
+
+// ---------- Formulario ----------
+const dlg = $('#dlg');
+const form = $('#form');
+const F = name => form.elements[name];
+
+function fillTipos(sel) {
+  sel.insertAdjacentHTML('beforeend', Object.entries(TIPOS)
+    .map(([k, t]) => `<option value="${k}">${t.icon} ${esc(t.label)}</option>`).join(''));
+}
+
+function syncTipo() {
+  const t = TIPOS[F('tipo').value] || TIPOS.otro;
+  form.querySelector('[data-show="banco"]').hidden = !t.banco;
+  form.querySelector('[data-show="pf"]').hidden = !t.pf;
+  F('fechaInicio').required = t.pf;
+  updateCalc();
+}
+
+function updateCalc(source) {
+  if (F('tipo').value !== 'plazo_fijo') return;
+  const ini = F('fechaInicio').value;
+  if (source === 'fechaVenc' && ini && F('fechaVenc').value) {
+    const d = daysBetween(ini, F('fechaVenc').value);
+    if (d > 0) F('plazo').value = d;
+  } else if (ini && Number(F('plazo').value) > 0) {
+    F('fechaVenc').value = addDays(ini, Number(F('plazo').value));
+  }
+  const c = readForm();
+  const out = $('#pf-calc');
+  if (c.monto && c.tna && c.plazo) {
+    const i = interesPF(c);
+    const tea = (Math.pow(1 + c.tna / 100 * c.plazo / 365, 365 / c.plazo) - 1) * 100;
+    out.textContent = `Interés estimado: ${money(i, c.moneda)} · Total al vencimiento: ${money(c.monto + i, c.moneda)} · TEA ≈ ${tea.toFixed(2)}%`;
+  } else {
+    out.textContent = '';
+  }
+}
+
+function readForm() {
+  return {
+    id: F('id').value || uid(),
+    tipo: F('tipo').value,
+    nombre: F('nombre').value.trim(),
+    moneda: F('moneda').value,
+    monto: Number(F('monto').value) || 0,
+    banco: F('banco').value.trim(),
+    fechaInicio: F('fechaInicio').value,
+    plazo: Number(F('plazo').value) || 0,
+    tna: Number(F('tna').value) || 0,
+    fechaVenc: F('fechaVenc').value,
+    renovAuto: F('renovAuto').checked,
+    renovIntereses: F('renovIntereses').checked,
+    notas: F('notas').value.trim(),
+  };
+}
+
+function openForm(c, title) {
+  form.reset();
+  const data = c || { tipo: 'efectivo', moneda: 'ARS', plazo: 30, fechaInicio: fmtISO(today()) };
+  for (const [k, v] of Object.entries(data)) {
+    const el = F(k);
+    if (!el || k === 'historial') continue;
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
+  }
+  F('id').value = data.id || ''; // los input hidden no se limpian con form.reset()
+  if (!data.fechaInicio) F('fechaInicio').value = fmtISO(today());
+  if (!data.plazo) F('plazo').value = 30;
+  form.dataset.historial = JSON.stringify(data.historial || []);
+  $('#form-title').textContent = title || (c ? 'Editar concepto' : 'Nuevo concepto');
+  $('#btn-delete').hidden = !(c && state.conceptos.some(x => x.id === c.id));
+  syncTipo();
+  dlg.showModal();
+}
+
+function renew(id) {
+  const c = state.conceptos.find(x => x.id === id);
+  if (!c) return;
+  const interes = interesPF(c);
+  const nuevo = { ...c };
+  nuevo.historial = [...(c.historial || []), { fechaInicio: c.fechaInicio, fechaVenc: c.fechaVenc, monto: c.monto, tna: c.tna, interes }];
+  nuevo.fechaInicio = c.fechaVenc || fmtISO(today());
+  if (c.renovIntereses) nuevo.monto = Math.round((Number(c.monto) + interes) * 100) / 100;
+  nuevo.fechaVenc = addDays(nuevo.fechaInicio, Number(c.plazo) || 30);
+  openForm(nuevo, 'Renovar plazo fijo (revisá la TNA)');
+}
+
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const c = readForm();
+  if (!c.nombre) return;
+  if (c.tipo !== 'plazo_fijo') { for (const k of ['fechaInicio', 'plazo', 'tna', 'fechaVenc', 'renovAuto', 'renovIntereses']) delete c[k]; }
+  if (!TIPOS[c.tipo].banco) delete c.banco;
+  const historial = JSON.parse(form.dataset.historial || '[]');
+  if (historial.length) c.historial = historial;
+  const i = state.conceptos.findIndex(x => x.id === c.id);
+  if (i >= 0) state.conceptos[i] = c; else state.conceptos.push(c);
+  save();
+  dlg.close();
+  render();
+});
+
+form.addEventListener('input', e => {
+  if (e.target.name === 'tipo') syncTipo();
+  else if (['fechaInicio', 'plazo', 'fechaVenc', 'tna', 'monto', 'moneda'].includes(e.target.name)) updateCalc(e.target.name);
+});
+
+$('#btn-cancel').addEventListener('click', () => dlg.close());
+$('#btn-delete').addEventListener('click', () => {
+  const id = F('id').value;
+  if (!confirm('¿Eliminar este concepto?')) return;
+  state.conceptos = state.conceptos.filter(x => x.id !== id);
+  save();
+  dlg.close();
+  render();
+});
+
+$('#btn-add').addEventListener('click', () => openForm());
+$('#list').addEventListener('click', e => {
+  const li = e.target.closest('[data-id]');
+  if (li) openForm(state.conceptos.find(x => x.id === li.dataset.id));
+});
+$('#upcoming-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-renew]');
+  if (b) renew(b.dataset.renew);
+});
+$('#filter').addEventListener('change', renderList);
+
+// ---------- Menú: exportar / importar ----------
+const menu = $('#menu');
+$('#btn-menu').addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; });
+document.addEventListener('click', e => { if (!menu.contains(e.target)) menu.hidden = true; });
+
+menu.addEventListener('click', e => {
+  const action = e.target.dataset.action;
+  if (action === 'export') {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `cuentas-${fmtISO(today())}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    menu.hidden = true;
+  } else if (action === 'clear') {
+    menu.hidden = true;
+    if (confirm('¿Borrar todos los conceptos? Esta acción no se puede deshacer. Exportá una copia antes si la necesitás.')) {
+      state = { conceptos: [] };
+      save();
+      render();
+    }
+  }
+});
+
+$('#import-file').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  menu.hidden = true;
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
+    if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
+    state = { conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) };
+    save();
+    render();
+    toast('Copia importada');
+  } catch {
+    toast('El archivo no es una copia válida');
+  }
+});
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+// ---------- PWA ----------
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  $('#btn-install').hidden = false;
+});
+$('#btn-install').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  $('#btn-install').hidden = true;
+});
+window.addEventListener('appinstalled', () => { $('#btn-install').hidden = true; });
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
+// ---------- Inicio ----------
+fillTipos(F('tipo'));
+fillTipos($('#filter'));
+$('#bancos').innerHTML = BANCOS.map(b => `<option value="${esc(b)}">`).join('');
+render();

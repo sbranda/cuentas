@@ -1,1 +1,22 @@
 # cuentas
+
+Resumen de Cuentas: app web instalable (PWA) para llevar el registro de efectivo, cuentas, plazos fijos e inversiones.
+
+Se publica en GitHub Pages: https://sbranda.github.io/cuentas/
+
+## Qué hace
+
+- Cargar conceptos: efectivo, cuenta o billetera, plazo fijo, inversión u otro, en ARS, USD o EUR.
+- Plazos fijos: fecha de constitución, plazo en días, TNA, vencimiento (se calcula solo), renovación automática y si se renueva con intereses. Muestra el interés estimado, el total al vencimiento y la TEA.
+- Totales por moneda y por tipo, intereses a cobrar y próximos vencimientos (resaltados cuando faltan 7 días o menos).
+- Botón **Renovar** en cada vencimiento: arranca un período nuevo desde la fecha de vencimiento (sumando intereses si corresponde) y guarda el período anterior en el historial.
+- Exportar e importar una copia en JSON desde el menú ⋯.
+
+Los datos se guardan solo en el navegador (localStorage) del dispositivo. No se envían a ningún servidor, así que conviene exportar una copia de vez en cuando.
+
+## Instalar como app
+
+- Android / Chrome / Edge: abrir el sitio y tocar **Instalar** (o "Agregar a la pantalla principal").
+- iPhone / Safari: Compartir → **Agregar a inicio**.
+
+Funciona sin conexión gracias al service worker (`sw.js`). Al cambiar archivos, subir la versión de `CACHE` en `sw.js`.
