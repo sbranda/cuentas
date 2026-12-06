@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Resumen de Cuentas</title>
+  <meta name="description" content="Resumen de efectivo, cuentas y plazos fijos">
+  <meta name="theme-color" content="#1f6f5c">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Cuentas">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Resumen de Cuentas</h1>
+    <div class="top-actions">
+      <button id="btn-install" class="ghost" hidden>Instalar</button>
+      <button id="btn-menu" class="ghost" aria-label="Más opciones">⋯</button>
+    </div>
+  </header>
+
+  <div id="menu" class="menu" hidden>
+    <button data-action="export">Exportar copia (JSON)</button>
+    <label class="menu-item">Importar copia (JSON)<input type="file" id="import-file" accept="application/json,.json" hidden></label>
+    <button data-action="clear" class="danger">Borrar todos los datos</button>
+  </div>
+
+  <main>
+    <section id="summary" class="summary" aria-label="Totales"></section>
+
+    <section id="upcoming" class="card" hidden>
+      <h2>Próximos vencimientos</h2>
+      <ul id="upcoming-list" class="upcoming"></ul>
+    </section>
+
+    <section class="card">
+      <div class="list-head">
+        <h2>Conceptos</h2>
+        <select id="filter" aria-label="Filtrar por tipo">
+          <option value="">Todos</option>
+        </select>
+      </div>
+      <ul id="list" class="list"></ul>
+      <p id="empty" class="empty">Todavía no cargaste conceptos. Tocá <strong>＋</strong> para agregar efectivo, una cuenta o un plazo fijo.</p>
+    </section>
+  </main>
+
+  <button id="btn-add" class="fab" aria-label="Agregar concepto">＋</button>
+
+  <dialog id="dlg">
+    <form id="form" method="dialog">
+      <h2 id="form-title">Nuevo concepto</h2>
+      <input type="hidden" name="id">
+
+      <label>Tipo
+        <select name="tipo" required></select>
+      </label>
+
+      <label>Nombre / descripción
+        <input name="nombre" required placeholder="Ej: Plazo fijo Galicia" autocomplete="off">
+      </label>
+
+      <div class="row">
+        <label>Moneda
+          <select name="moneda">
+            <option value="ARS">ARS $</option>
+            <option value="USD">USD</option>
+            <option value="EUR">EUR</option>
+          </select>
+        </label>
+        <label>Monto
+          <input name="monto" type="number" inputmode="decimal" step="0.01" min="0" required>
+        </label>
+      </div>
+
+      <label data-show="banco">Banco / entidad
+        <input name="banco" list="bancos" autocomplete="off">
+        <datalist id="bancos"></datalist>
+      </label>
+
+      <fieldset data-show="pf" class="pf">
+        <legend>Plazo fijo</legend>
+        <div class="row">
+          <label>Fecha de constitución
+            <input name="fechaInicio" type="date">
+          </label>
+          <label>Plazo (días)
+            <input name="plazo" type="number" inputmode="numeric" min="1" step="1" value="30">
+          </label>
+        </div>
+        <div class="row">
+          <label>TNA (%)
+            <input name="tna" type="number" inputmode="decimal" step="0.01" min="0">
+          </label>
+          <label>Vencimiento
+            <input name="fechaVenc" type="date">
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" name="renovAuto"> Renovación automática</label>
+        <label class="check"><input type="checkbox" name="renovIntereses"> Renovar con intereses</label>
+        <p id="pf-calc" class="calc"></p>
+      </fieldset>
+
+      <label>Notas
+        <textarea name="notas" rows="2"></textarea>
+      </label>
+
+      <div class="actions">
+        <button type="button" id="btn-delete" class="danger ghost" hidden>Eliminar</button>
+        <span class="spacer"></span>
+        <button type="button" id="btn-cancel" class="ghost">Cancelar</button>
+        <button type="submit" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
