@@ -9,7 +9,7 @@ const TIPOS = {
   plazo_fijo: { label: 'Plazo fijo',             icon: '📅', banco: true,  pf: true,  cotiz: true },
   moneda_ext: { label: 'Moneda extranjera',      icon: '💱', banco: true,  pf: false, cotiz: true, monedas: ['CLP', 'UYU', 'BRL'] },
   fci:        { label: 'FCI',                    icon: '📊', banco: true,  pf: false, cotiz: true },
-  opciones:   { label: 'Opciones de Galicia',    icon: '🎯', banco: true,  pf: false, cotiz: true },
+  opciones:   { label: 'Opciones',                icon: '🎯', banco: true,  pf: false, cotiz: true },
   inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false },
   otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false },
 };
