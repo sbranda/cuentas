@@ -7,6 +7,7 @@ const TIPOS = {
   efectivo:   { label: 'Efectivo',               icon: '💵', banco: false, pf: false },
   cuenta:     { label: 'Cuenta / billetera',     icon: '🏦', banco: true,  pf: false },
   plazo_fijo: { label: 'Plazo fijo',             icon: '📅', banco: true,  pf: true,  cotiz: true },
+  moneda_ext: { label: 'Moneda extranjera',      icon: '💱', banco: true,  pf: false, cotiz: true },
   fci:        { label: 'FCI',                    icon: '📊', banco: true,  pf: false, cotiz: true },
   inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false },
   otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false },
@@ -371,6 +372,8 @@ form.addEventListener('submit', e => {
 
 form.addEventListener('input', e => {
   if (['monto', 'referencia', 'moneda', 'cotizacion'].includes(e.target.name)) updateRef();
+  // Moneda extranjera en pesos no tiene sentido: pasar a USD al elegir el tipo
+  if (e.target.name === 'tipo' && e.target.value === 'moneda_ext' && F('moneda').value === 'ARS') F('moneda').value = 'USD';
   if (e.target.name === 'tipo' || e.target.name === 'moneda') syncTipo();
   else if (['fechaInicio', 'plazo', 'fechaVenc', 'tna', 'monto', 'interesManual', 'cotizacion'].includes(e.target.name)) updateCalc(e.target.name);
 });
