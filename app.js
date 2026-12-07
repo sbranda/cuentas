@@ -10,8 +10,8 @@ const TIPOS = {
   moneda_ext: { label: 'Moneda extranjera',      icon: '💱', banco: true,  pf: false, cotiz: true, monedas: ['CLP', 'UYU', 'BRL'] },
   fci:        { label: 'FCI',                    icon: '📊', banco: true,  pf: false, cotiz: true },
   opciones:   { label: 'Opciones',                icon: '🎯', banco: true,  pf: false, cotiz: true },
-  inv_online: { label: 'Inversiones Online en pesos', icon: '💻', banco: true, pf: false, monedas: ['ARS'] },
-  inv_online_usd: { label: 'Inversiones Online en USD', icon: '🌐', banco: true, pf: false, cotiz: true, monedas: ['USD'] },
+  inv_online: { label: 'Inversiones Online en pesos', icon: '💻', banco: true, pf: false, monedas: ['ARS'], refLabel: 'Capital inicial (opcional)' },
+  inv_online_usd: { label: 'Inversiones Online en USD', icon: '🌐', banco: true, pf: false, cotiz: true, monedas: ['USD'], refLabel: 'Capital inicial en USD (opcional)' },
   inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false },
   otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false },
 };
@@ -216,7 +216,9 @@ function syncTipo() {
   form.querySelector('[data-show="pf"]').hidden = !t.pf;
   form.querySelector('[data-show="cotiz"]').hidden = !(t.cotiz && F('moneda').value !== 'ARS');
   $('#cotiz-moneda').textContent = F('moneda').value;
-  $('#ref-label').textContent = F('tipo').value === 'moneda_ext' ? 'Valor de referencia en pesos (opcional)' : 'Valor de referencia (opcional)';
+  // El campo es el mismo (referencia); solo cambia el nombre según el tipo
+  $('#ref-label').textContent = t.refLabel || (F('tipo').value === 'moneda_ext' ? 'Valor de referencia en pesos (opcional)' : 'Valor de referencia (opcional)');
+  F('referencia').placeholder = t.refLabel ? 'Lo que pusiste al empezar' : 'Ej: lo que invertiste';
   updateRef();
   F('fechaInicio').required = t.pf;
   updateCalc();
