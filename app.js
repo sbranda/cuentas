@@ -40,8 +40,10 @@ function fmtDate(s) {
   return `${d}/${m}/${y}`;
 }
 
-// Interés simple de un plazo fijo: capital × TNA × días / 365
+// Interés de un plazo fijo: el cargado a mano si existe; si no, capital × TNA × días / 365
+function tieneInteresManual(c) { return c.interesManual != null && c.interesManual !== ''; }
 function interesPF(c) {
+  if (tieneInteresManual(c)) return Number(c.interesManual) || 0;
   const tna = Number(c.tna) || 0, plazo = Number(c.plazo) || 0;
   return Number(c.monto) * tna / 100 * plazo / 365;
 }
@@ -121,7 +123,7 @@ function renderList() {
       }
       if (c.renovAuto) meta.push('renov. automática');
     }
-    const interes = c.tipo === 'plazo_fijo' && c.tna ? `<small>+${money(interesPF(c), c.moneda)}</small>` : '';
+    const interes = c.tipo === 'plazo_fijo' && (c.tna || tieneInteresManual(c)) ? `<small>+${money(interesPF(c), c.moneda)}</small>` : '';
     return `<li class="item" data-id="${c.id}">
       <div class="badge">${t.icon}</div>
       <div class="main"><div class="name">${esc(c.nombre)}${extra}</div><div class="meta">${esc(meta.join(' · '))}</div></div>
@@ -159,10 +161,13 @@ function updateCalc(source) {
   }
   const c = readForm();
   const out = $('#pf-calc');
-  if (c.monto && c.tna && c.plazo) {
+  const manual = tieneInteresManual(c);
+  if (c.monto && c.plazo && (manual || c.tna)) {
     const i = interesPF(c);
-    const tea = (Math.pow(1 + c.tna / 100 * c.plazo / 365, 365 / c.plazo) - 1) * 100;
-    out.textContent = `Interés estimado: ${money(i, c.moneda)} · Total al vencimiento: ${money(c.monto + i, c.moneda)} · TEA ≈ ${tea.toFixed(2)}%`;
+    const tasa = i / c.monto * 365 / c.plazo; // TNA equivalente (si los intereses son a mano)
+    const tea = (Math.pow(1 + tasa * c.plazo / 365, 365 / c.plazo) - 1) * 100;
+    const calc = manual && c.tna ? ` (con la TNA serían ${money(interesPF({ ...c, interesManual: null }), c.moneda)})` : '';
+    out.textContent = `${manual ? 'Intereses cargados' : 'Interés estimado'}: ${money(i, c.moneda)}${calc} · Total al vencimiento: ${money(c.monto + i, c.moneda)} · TEA ≈ ${tea.toFixed(2)}%`;
   } else {
     out.textContent = '';
   }
@@ -198,7 +203,7 @@ function onMontoInput(e) {
   el.setSelectionRange(pos, pos);
 }
 // Los puntos los pone la app, así que si se tipea un punto se toma como coma decimal.
-F('monto').addEventListener('beforeinput', e => {
+function onMontoBeforeInput(e) {
   if (e.inputType === 'insertText' && e.data === '.') {
     e.preventDefault();
     if (!e.target.value.includes(',')) {
@@ -206,8 +211,11 @@ F('monto').addEventListener('beforeinput', e => {
       e.target.dispatchEvent(new Event('input', { bubbles: true }));
     }
   }
-});
-F('monto').addEventListener('input', onMontoInput);
+}
+for (const name of ['monto', 'interesManual']) {
+  F(name).addEventListener('beforeinput', onMontoBeforeInput);
+  F(name).addEventListener('input', onMontoInput);
+}
 
 function readForm() {
   return {
@@ -220,6 +228,7 @@ function readForm() {
     fechaInicio: F('fechaInicio').value,
     plazo: Number(F('plazo').value) || 0,
     tna: Number(F('tna').value) || 0,
+    interesManual: F('interesManual').value.trim() ? parseMonto(F('interesManual').value) : null,
     fechaVenc: F('fechaVenc').value,
     renovAuto: F('renovAuto').checked,
     renovIntereses: F('renovIntereses').checked,
@@ -236,6 +245,7 @@ function openForm(c, title) {
     if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
   }
   F('monto').value = data.monto ? montoATexto(data.monto) : '';
+  F('interesManual').value = tieneInteresManual(data) ? montoATexto(data.interesManual) : '';
   F('id').value = data.id || ''; // los input hidden no se limpian con form.reset()
   if (!data.fechaInicio) F('fechaInicio').value = fmtISO(today());
   if (!data.plazo) F('plazo').value = 30;
@@ -254,6 +264,7 @@ function renew(id) {
   nuevo.historial = [...(c.historial || []), { fechaInicio: c.fechaInicio, fechaVenc: c.fechaVenc, monto: c.monto, tna: c.tna, interes }];
   nuevo.fechaInicio = c.fechaVenc || fmtISO(today());
   if (c.renovIntereses) nuevo.monto = Math.round((Number(c.monto) + interes) * 100) / 100;
+  delete nuevo.interesManual; // el período nuevo arranca sin intereses cargados
   nuevo.fechaVenc = addDays(nuevo.fechaInicio, Number(c.plazo) || 30);
   openForm(nuevo, 'Renovar plazo fijo (revisá la TNA)');
 }
@@ -262,7 +273,8 @@ form.addEventListener('submit', e => {
   e.preventDefault();
   const c = readForm();
   if (!c.nombre) return;
-  if (c.tipo !== 'plazo_fijo') { for (const k of ['fechaInicio', 'plazo', 'tna', 'fechaVenc', 'renovAuto', 'renovIntereses']) delete c[k]; }
+  if (c.tipo !== 'plazo_fijo') { for (const k of ['fechaInicio', 'plazo', 'tna', 'fechaVenc', 'renovAuto', 'renovIntereses', 'interesManual']) delete c[k]; }
+  if (c.interesManual == null) delete c.interesManual;
   if (!TIPOS[c.tipo].banco) delete c.banco;
   const historial = JSON.parse(form.dataset.historial || '[]');
   if (historial.length) c.historial = historial;
@@ -275,7 +287,7 @@ form.addEventListener('submit', e => {
 
 form.addEventListener('input', e => {
   if (e.target.name === 'tipo') syncTipo();
-  else if (['fechaInicio', 'plazo', 'fechaVenc', 'tna', 'monto', 'moneda'].includes(e.target.name)) updateCalc(e.target.name);
+  else if (['fechaInicio', 'plazo', 'fechaVenc', 'tna', 'monto', 'moneda', 'interesManual'].includes(e.target.name)) updateCalc(e.target.name);
 });
 
 $('#btn-cancel').addEventListener('click', () => dlg.close());
