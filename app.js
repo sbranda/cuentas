@@ -7,11 +7,21 @@ const TIPOS = {
   efectivo:   { label: 'Efectivo',               icon: '💵', banco: false, pf: false },
   cuenta:     { label: 'Cuenta / billetera',     icon: '🏦', banco: true,  pf: false },
   plazo_fijo: { label: 'Plazo fijo',             icon: '📅', banco: true,  pf: true,  cotiz: true },
-  moneda_ext: { label: 'Moneda extranjera',      icon: '💱', banco: true,  pf: false, cotiz: true },
+  moneda_ext: { label: 'Moneda extranjera',      icon: '💱', banco: true,  pf: false, cotiz: true, monedas: ['CLP', 'UYU', 'BRL'] },
   fci:        { label: 'FCI',                    icon: '📊', banco: true,  pf: false, cotiz: true },
   inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false },
   otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false },
 };
+
+// Monedas disponibles: las de "Moneda extranjera" son solo peso chileno, peso uruguayo y real
+const MONEDAS = { ARS: 'ARS $', USD: 'USD', EUR: 'EUR', CLP: 'CLP – Peso chileno', UYU: 'UYU – Peso uruguayo', BRL: 'BRL – Real' };
+const MONEDAS_DEFAULT = ['ARS', 'USD', 'EUR'];
+function setMonedas(tipo, valor) {
+  const lista = (TIPOS[tipo] && TIPOS[tipo].monedas) || MONEDAS_DEFAULT;
+  const sel = F('moneda');
+  sel.innerHTML = lista.map(m => `<option value="${m}">${esc(MONEDAS[m])}</option>`).join('');
+  sel.value = lista.includes(valor) ? valor : lista[0];
+}
 
 const BANCOS = ['Banco Nación', 'Banco Provincia', 'Banco Ciudad', 'Galicia', 'Santander', 'BBVA', 'Macro',
   'ICBC', 'HSBC', 'Credicoop', 'Supervielle', 'Patagonia', 'Brubank', 'Mercado Pago', 'Ualá', 'Naranja X'];
@@ -162,7 +172,7 @@ function renderList() {
       }
       if (c.renovAuto) meta.push('renov. automática');
     }
-    if (tieneCotizacion(c)) meta.push(`cotiz. ${money(c.cotizacion, 'ARS')}${c.fechaCotizacion ? ` (${fmtDate(c.fechaCotizacion)})` : ''}`);
+    if (tieneCotizacion(c)) meta.push(`cotiz. ${fmtCotiz(c.cotizacion)}${c.fechaCotizacion ? ` (${fmtDate(c.fechaCotizacion)})` : ''}`);
     const interes = c.tipo === 'plazo_fijo' && (c.tna || tieneInteresManual(c)) ? `<small>+${money(interesPF(c), c.moneda)}</small>` : '';
     const pesos = tieneCotizacion(c) ? `<small>≈ ${money(enPesos(c, Number(c.monto)), 'ARS')}</small>` : '';
     let dif = '';
@@ -236,7 +246,7 @@ function updateCalc(source) {
   }
   if (tieneCotizacion(c) && c.monto) {
     const i = (manual || c.tna) && c.plazo ? interesPF(c) : 0;
-    out.textContent += `${out.textContent ? '\n' : ''}En pesos (a ${money(c.cotizacion, 'ARS')}): capital ${money(enPesos(c, c.monto), 'ARS')}` +
+    out.textContent += `${out.textContent ? '\n' : ''}En pesos (a ${fmtCotiz(c.cotizacion)}): capital ${money(enPesos(c, c.monto), 'ARS')}` +
       (i ? ` · intereses ${money(enPesos(c, i), 'ARS')} · total ${money(enPesos(c, c.monto + i), 'ARS')}` : '');
   }
 }
@@ -245,14 +255,18 @@ function updateCalc(source) {
 function parseMonto(txt) {
   return Number(String(txt).replace(/\./g, '').replace(',', '.')) || 0;
 }
-function montoATexto(n) {
-  return new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(n) || 0);
+function montoATexto(n, dec = 2) {
+  return new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: dec }).format(Number(n) || 0);
+}
+// Cotización: hasta 4 decimales (el peso chileno vale menos de 2 pesos argentinos)
+function fmtCotiz(n) {
+  return '$ ' + new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(Number(n) || 0);
 }
 // Recibe lo que escribió la persona (solo dígitos y una coma decimal) y devuelve el texto con puntos de miles.
-function formatearMonto(raw) {
+function formatearMonto(raw, maxDec = 2) {
   let [ent, ...resto] = raw.replace(/[^\d,]/g, '').split(',');
   const tieneComa = resto.length > 0;
-  const dec = resto.join('').slice(0, 2);
+  const dec = resto.join('').slice(0, maxDec);
   ent = ent.replace(/^0+(?=\d)/, '');
   if (!ent && tieneComa) ent = '0';
   ent = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -262,7 +276,7 @@ function aplicarFormato(el) {
   const caret = el.selectionStart ?? el.value.length;
   // Cantidad de dígitos y comas antes del cursor, para devolverlo al mismo lugar.
   const signif = el.value.slice(0, caret).replace(/[^\d,]/g, '').length;
-  const nuevo = formatearMonto(el.value);
+  const nuevo = formatearMonto(el.value, Number(el.dataset.dec) || 2);
   if (nuevo === el.value) return;
   el.value = nuevo;
   let pos = 0, cuenta = 0;
@@ -321,7 +335,7 @@ function openForm(c, title) {
   }
   F('monto').value = data.monto ? montoATexto(data.monto) : '';
   F('interesManual').value = tieneInteresManual(data) ? montoATexto(data.interesManual) : '';
-  F('cotizacion').value = Number(data.cotizacion) > 0 ? montoATexto(data.cotizacion) : '';
+  F('cotizacion').value = Number(data.cotizacion) > 0 ? montoATexto(data.cotizacion, 4) : '';
   F('referencia').value = tieneReferencia(data) ? montoATexto(data.referencia) : '';
   form.dataset.cotizacion = JSON.stringify({ valor: data.cotizacion ?? null, fecha: data.fechaCotizacion || null });
   F('id').value = data.id || ''; // los input hidden no se limpian con form.reset()
@@ -330,6 +344,7 @@ function openForm(c, title) {
   form.dataset.historial = JSON.stringify(data.historial || []);
   $('#form-title').textContent = title || (c ? 'Editar concepto' : 'Nuevo concepto');
   $('#btn-delete').hidden = !(c && state.conceptos.some(x => x.id === c.id));
+  setMonedas(data.tipo, data.moneda);
   syncTipo();
   dlg.showModal();
 }
@@ -372,8 +387,7 @@ form.addEventListener('submit', e => {
 
 form.addEventListener('input', e => {
   if (['monto', 'referencia', 'moneda', 'cotizacion'].includes(e.target.name)) updateRef();
-  // Moneda extranjera en pesos no tiene sentido: pasar a USD al elegir el tipo
-  if (e.target.name === 'tipo' && e.target.value === 'moneda_ext' && F('moneda').value === 'ARS') F('moneda').value = 'USD';
+  if (e.target.name === 'tipo') { setMonedas(e.target.value, F('moneda').value); updateRef(); }
   if (e.target.name === 'tipo' || e.target.name === 'moneda') syncTipo();
   else if (['fechaInicio', 'plazo', 'fechaVenc', 'tna', 'monto', 'interesManual', 'cotizacion'].includes(e.target.name)) updateCalc(e.target.name);
 });
