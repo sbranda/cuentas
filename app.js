@@ -83,7 +83,23 @@ function renderSummary() {
   const monedas = Object.keys(porMoneda).sort((a, b) => (a === 'ARS' ? -1 : b === 'ARS' ? 1 : a.localeCompare(b)));
   if (!monedas.length) monedas.push('ARS'), porMoneda.ARS = { total: 0, tipos: {}, interes: 0 };
 
-  $('#summary').innerHTML = monedas.map(m => {
+  // Total general en pesos: lo que está en pesos + lo convertido con la cotización cargada
+  const convertidos = state.conceptos.filter(tieneCotizacion);
+  let general = '';
+  if (convertidos.length) {
+    const pesos = porMoneda.ARS ? porMoneda.ARS.total : 0;
+    const conv = convertidos.reduce((t, c) => t + enPesos(c, Number(c.monto) || 0), 0);
+    const intereses = (porMoneda.ARS ? porMoneda.ARS.interes : 0) + convertidos.reduce((t, c) => t + enPesos(c, interesPF(c)), 0);
+    const sinCotiz = {};
+    for (const c of state.conceptos) if (c.moneda !== 'ARS' && !tieneCotizacion(c)) sinCotiz[c.moneda] = (sinCotiz[c.moneda] || 0) + (Number(c.monto) || 0);
+    const faltan = Object.entries(sinCotiz).map(([m, v]) => `<span><span>No incluido (sin cotización)</span><span>${money(v, m)}</span></span>`).join('');
+    general = `<div class="tile general"><div class="label">Total general en pesos</div><div class="value">${money(pesos + conv, 'ARS')}</div><div class="sub">` +
+      `<span><span>En pesos</span><span>${money(pesos, 'ARS')}</span></span>` +
+      `<span><span>PF en moneda extranjera (a cotización)</span><span>${money(conv, 'ARS')}</span></span>` +
+      (intereses ? `<span><span>Intereses a cobrar</span><span>+${money(intereses, 'ARS')}</span></span>` : '') +
+      `${faltan}</div></div>`;
+  }
+  $('#summary').innerHTML = general + monedas.map(m => {
     const d = porMoneda[m];
     const sub = Object.keys(TIPOS).filter(t => d.tipos[t])
       .map(t => `<span><span>${TIPOS[t].icon} ${esc(TIPOS[t].label)}</span><span>${money(d.tipos[t], m)}</span></span>`).join('');

@@ -48,7 +48,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 main { max-width: 760px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
 
-.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .tile { background: var(--card); border-radius: var(--radius); padding: 14px 16px; border: 1px solid var(--line); }
 .tile .label { color: var(--muted); font-size: .85rem; }
 .tile .value { font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
@@ -127,3 +127,4 @@ label.check { display: flex; align-items: center; gap: 8px; color: var(--text); 
   position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   background: #222; color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 20; font-size: .9rem;
 }
+.tile.general { grid-column: 1 / -1; border-color: var(--accent); }
