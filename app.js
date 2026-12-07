@@ -6,8 +6,9 @@ const STORAGE_KEY = 'cuentas.v1';
 const TIPOS = {
   efectivo:   { label: 'Efectivo',               icon: '💵', banco: false, pf: false },
   cuenta:     { label: 'Cuenta / billetera',     icon: '🏦', banco: true,  pf: false },
-  plazo_fijo: { label: 'Plazo fijo',             icon: '📅', banco: true,  pf: true  },
-  inversion:  { label: 'Inversión (FCI, bonos…)', icon: '📈', banco: true,  pf: false },
+  plazo_fijo: { label: 'Plazo fijo',             icon: '📅', banco: true,  pf: true,  cotiz: true },
+  fci:        { label: 'FCI',                    icon: '📊', banco: true,  pf: false, cotiz: true },
+  inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false },
   otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false },
 };
 
@@ -48,7 +49,7 @@ function interesPF(c) {
   return Number(c.monto) * tna / 100 * plazo / 365;
 }
 // Plazo fijo en moneda extranjera: equivalente en pesos con la cotización cargada a mano
-function tieneCotizacion(c) { return c.tipo === 'plazo_fijo' && c.moneda !== 'ARS' && Number(c.cotizacion) > 0; }
+function tieneCotizacion(c) { return !!TIPOS[c.tipo]?.cotiz && c.moneda !== 'ARS' && Number(c.cotizacion) > 0; }
 function enPesos(c, n) { return n * Number(c.cotizacion); }
 function diasParaVencer(c) { return c.fechaVenc ? Math.round((parseDate(c.fechaVenc) - today()) / DAY) : null; }
 
@@ -95,7 +96,7 @@ function renderSummary() {
     const faltan = Object.entries(sinCotiz).map(([m, v]) => `<span><span>No incluido (sin cotización)</span><span>${money(v, m)}</span></span>`).join('');
     general = `<div class="tile general"><div class="label">Total general en pesos</div><div class="value">${money(pesos + conv, 'ARS')}</div><div class="sub">` +
       `<span><span>En pesos</span><span>${money(pesos, 'ARS')}</span></span>` +
-      `<span><span>PF en moneda extranjera (a cotización)</span><span>${money(conv, 'ARS')}</span></span>` +
+      `<span><span>En moneda extranjera (a cotización)</span><span>${money(conv, 'ARS')}</span></span>` +
       (intereses ? `<span><span>Intereses a cobrar</span><span>+${money(intereses, 'ARS')}</span></span>` : '') +
       `${faltan}</div></div>`;
   }
@@ -104,7 +105,7 @@ function renderSummary() {
     const sub = Object.keys(TIPOS).filter(t => d.tipos[t])
       .map(t => `<span><span>${TIPOS[t].icon} ${esc(TIPOS[t].label)}</span><span>${money(d.tipos[t], m)}</span></span>`).join('');
     const int = d.interes ? `<span><span>Intereses PF a cobrar</span><span>+${money(d.interes, m)}</span></span>` : '';
-    const pesos = d.pesos ? `<span><span>PF en pesos al vencimiento</span><span>≈ ${money(d.pesos, 'ARS')}</span></span>` : '';
+    const pesos = d.pesos ? `<span><span>En pesos (a cotización)</span><span>≈ ${money(d.pesos, 'ARS')}</span></span>` : '';
     return `<div class="tile"><div class="label">Total ${esc(m)}</div><div class="value">${money(d.total, m)}</div><div class="sub">${sub}${int}${pesos}</div></div>`;
   }).join('');
 }
@@ -143,8 +144,8 @@ function renderList() {
         if (cls) extra = `<span class="pill ${cls}">${d <= 0 ? 'vencido' : `${d} d`}</span>`;
       }
       if (c.renovAuto) meta.push('renov. automática');
-      if (tieneCotizacion(c)) meta.push(`cotiz. ${money(c.cotizacion, 'ARS')}${c.fechaCotizacion ? ` (${fmtDate(c.fechaCotizacion)})` : ''}`);
     }
+    if (tieneCotizacion(c)) meta.push(`cotiz. ${money(c.cotizacion, 'ARS')}${c.fechaCotizacion ? ` (${fmtDate(c.fechaCotizacion)})` : ''}`);
     const interes = c.tipo === 'plazo_fijo' && (c.tna || tieneInteresManual(c)) ? `<small>+${money(interesPF(c), c.moneda)}</small>` : '';
     const pesos = tieneCotizacion(c) ? `<small>≈ ${money(enPesos(c, Number(c.monto)), 'ARS')}</small>` : '';
     return `<li class="item" data-id="${c.id}">
@@ -169,7 +170,7 @@ function syncTipo() {
   const t = TIPOS[F('tipo').value] || TIPOS.otro;
   form.querySelector('[data-show="banco"]').hidden = !t.banco;
   form.querySelector('[data-show="pf"]').hidden = !t.pf;
-  form.querySelector('[data-show="cotiz"]').hidden = !(t.pf && F('moneda').value !== 'ARS');
+  form.querySelector('[data-show="cotiz"]').hidden = !(t.cotiz && F('moneda').value !== 'ARS');
   $('#cotiz-moneda').textContent = F('moneda').value;
   F('fechaInicio').required = t.pf;
   updateCalc();
@@ -313,7 +314,7 @@ form.addEventListener('submit', e => {
   if (!c.nombre) return;
   if (c.tipo !== 'plazo_fijo') { for (const k of ['fechaInicio', 'plazo', 'tna', 'fechaVenc', 'renovAuto', 'renovIntereses', 'interesManual']) delete c[k]; }
   if (c.interesManual == null) delete c.interesManual;
-  if (c.tipo !== 'plazo_fijo' || c.moneda === 'ARS' || !(c.cotizacion > 0)) delete c.cotizacion;
+  if (!TIPOS[c.tipo].cotiz || c.moneda === 'ARS' || !(c.cotizacion > 0)) delete c.cotizacion;
   if (c.cotizacion) {
     // La fecha de la cotización es el día en que se cargó o cambió
     const prev = JSON.parse(form.dataset.cotizacion || '{}');
