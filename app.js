@@ -47,6 +47,9 @@ function interesPF(c) {
   const tna = Number(c.tna) || 0, plazo = Number(c.plazo) || 0;
   return Number(c.monto) * tna / 100 * plazo / 365;
 }
+// Plazo fijo en moneda extranjera: equivalente en pesos con la cotización cargada a mano
+function tieneCotizacion(c) { return c.tipo === 'plazo_fijo' && c.moneda !== 'ARS' && Number(c.cotizacion) > 0; }
+function enPesos(c, n) { return n * Number(c.cotizacion); }
 function diasParaVencer(c) { return c.fechaVenc ? Math.round((parseDate(c.fechaVenc) - today()) / DAY) : null; }
 
 const fmtCache = {};
@@ -75,6 +78,7 @@ function renderSummary() {
     m.total += Number(c.monto) || 0;
     m.tipos[c.tipo] = (m.tipos[c.tipo] || 0) + (Number(c.monto) || 0);
     if (c.tipo === 'plazo_fijo') m.interes += interesPF(c);
+    if (tieneCotizacion(c)) { m.pesos = (m.pesos || 0) + enPesos(c, Number(c.monto) + interesPF(c)); m.conCotiz = (m.conCotiz || 0) + 1; }
   }
   const monedas = Object.keys(porMoneda).sort((a, b) => (a === 'ARS' ? -1 : b === 'ARS' ? 1 : a.localeCompare(b)));
   if (!monedas.length) monedas.push('ARS'), porMoneda.ARS = { total: 0, tipos: {}, interes: 0 };
@@ -84,7 +88,8 @@ function renderSummary() {
     const sub = Object.keys(TIPOS).filter(t => d.tipos[t])
       .map(t => `<span><span>${TIPOS[t].icon} ${esc(TIPOS[t].label)}</span><span>${money(d.tipos[t], m)}</span></span>`).join('');
     const int = d.interes ? `<span><span>Intereses PF a cobrar</span><span>+${money(d.interes, m)}</span></span>` : '';
-    return `<div class="tile"><div class="label">Total ${esc(m)}</div><div class="value">${money(d.total, m)}</div><div class="sub">${sub}${int}</div></div>`;
+    const pesos = d.pesos ? `<span><span>PF en pesos al vencimiento</span><span>≈ ${money(d.pesos, 'ARS')}</span></span>` : '';
+    return `<div class="tile"><div class="label">Total ${esc(m)}</div><div class="value">${money(d.total, m)}</div><div class="sub">${sub}${int}${pesos}</div></div>`;
   }).join('');
 }
 
@@ -98,7 +103,7 @@ function renderUpcoming() {
     const cls = d <= 0 ? 'due' : d <= AVISO_DIAS ? 'warn' : '';
     return `<li>
       <div><div>${esc(c.nombre)} <span class="pill ${cls}">${fmtDate(c.fechaVenc)}</span></div>
-      <div class="when">${cuando} · cobra ${money(Number(c.monto) + interesPF(c), c.moneda)}</div></div>
+      <div class="when">${cuando} · cobra ${money(Number(c.monto) + interesPF(c), c.moneda)}${tieneCotizacion(c) ? ` (≈ ${money(enPesos(c, Number(c.monto) + interesPF(c)), 'ARS')})` : ''}</div></div>
       <button class="small" data-renew="${c.id}">Renovar</button>
     </li>`;
   }).join('');
@@ -122,12 +127,14 @@ function renderList() {
         if (cls) extra = `<span class="pill ${cls}">${d <= 0 ? 'vencido' : `${d} d`}</span>`;
       }
       if (c.renovAuto) meta.push('renov. automática');
+      if (tieneCotizacion(c)) meta.push(`cotiz. ${money(c.cotizacion, 'ARS')}${c.fechaCotizacion ? ` (${fmtDate(c.fechaCotizacion)})` : ''}`);
     }
     const interes = c.tipo === 'plazo_fijo' && (c.tna || tieneInteresManual(c)) ? `<small>+${money(interesPF(c), c.moneda)}</small>` : '';
+    const pesos = tieneCotizacion(c) ? `<small>≈ ${money(enPesos(c, Number(c.monto)), 'ARS')}</small>` : '';
     return `<li class="item" data-id="${c.id}">
       <div class="badge">${t.icon}</div>
       <div class="main"><div class="name">${esc(c.nombre)}${extra}</div><div class="meta">${esc(meta.join(' · '))}</div></div>
-      <div class="amount">${money(c.monto, c.moneda)}${interes}</div>
+      <div class="amount">${money(c.monto, c.moneda)}${interes}${pesos}</div>
     </li>`;
   }).join('');
 }
@@ -146,6 +153,8 @@ function syncTipo() {
   const t = TIPOS[F('tipo').value] || TIPOS.otro;
   form.querySelector('[data-show="banco"]').hidden = !t.banco;
   form.querySelector('[data-show="pf"]').hidden = !t.pf;
+  form.querySelector('[data-show="cotiz"]').hidden = !(t.pf && F('moneda').value !== 'ARS');
+  $('#cotiz-moneda').textContent = F('moneda').value;
   F('fechaInicio').required = t.pf;
   updateCalc();
 }
@@ -170,6 +179,11 @@ function updateCalc(source) {
     out.textContent = `${manual ? 'Intereses cargados' : 'Interés estimado'}: ${money(i, c.moneda)}${calc} · Total al vencimiento: ${money(c.monto + i, c.moneda)} · TEA ≈ ${tea.toFixed(2)}%`;
   } else {
     out.textContent = '';
+  }
+  if (tieneCotizacion(c) && c.monto) {
+    const i = (manual || c.tna) && c.plazo ? interesPF(c) : 0;
+    out.textContent += `${out.textContent ? '\n' : ''}En pesos (a ${money(c.cotizacion, 'ARS')}): capital ${money(enPesos(c, c.monto), 'ARS')}` +
+      (i ? ` · intereses ${money(enPesos(c, i), 'ARS')} · total ${money(enPesos(c, c.monto + i), 'ARS')}` : '');
   }
 }
 
@@ -216,7 +230,7 @@ function onMontoInput(e) {
   }
   aplicarFormato(el);
 }
-for (const name of ['monto', 'interesManual']) {
+for (const name of ['monto', 'interesManual', 'cotizacion']) {
   F(name).addEventListener('input', onMontoInput);
   F(name).addEventListener('compositionend', e => { aplicarFormato(e.target); updateCalc(name); });
   F(name).addEventListener('blur', e => aplicarFormato(e.target));
@@ -234,6 +248,7 @@ function readForm() {
     plazo: Number(F('plazo').value) || 0,
     tna: Number(F('tna').value) || 0,
     interesManual: F('interesManual').value.trim() ? parseMonto(F('interesManual').value) : null,
+    cotizacion: F('cotizacion').value.trim() ? parseMonto(F('cotizacion').value) : null,
     fechaVenc: F('fechaVenc').value,
     renovAuto: F('renovAuto').checked,
     renovIntereses: F('renovIntereses').checked,
@@ -251,6 +266,8 @@ function openForm(c, title) {
   }
   F('monto').value = data.monto ? montoATexto(data.monto) : '';
   F('interesManual').value = tieneInteresManual(data) ? montoATexto(data.interesManual) : '';
+  F('cotizacion').value = Number(data.cotizacion) > 0 ? montoATexto(data.cotizacion) : '';
+  form.dataset.cotizacion = JSON.stringify({ valor: data.cotizacion ?? null, fecha: data.fechaCotizacion || null });
   F('id').value = data.id || ''; // los input hidden no se limpian con form.reset()
   if (!data.fechaInicio) F('fechaInicio').value = fmtISO(today());
   if (!data.plazo) F('plazo').value = 30;
@@ -280,6 +297,12 @@ form.addEventListener('submit', e => {
   if (!c.nombre) return;
   if (c.tipo !== 'plazo_fijo') { for (const k of ['fechaInicio', 'plazo', 'tna', 'fechaVenc', 'renovAuto', 'renovIntereses', 'interesManual']) delete c[k]; }
   if (c.interesManual == null) delete c.interesManual;
+  if (c.tipo !== 'plazo_fijo' || c.moneda === 'ARS' || !(c.cotizacion > 0)) delete c.cotizacion;
+  if (c.cotizacion) {
+    // La fecha de la cotización es el día en que se cargó o cambió
+    const prev = JSON.parse(form.dataset.cotizacion || '{}');
+    c.fechaCotizacion = prev.valor === c.cotizacion && prev.fecha ? prev.fecha : fmtISO(today());
+  }
   if (!TIPOS[c.tipo].banco) delete c.banco;
   const historial = JSON.parse(form.dataset.historial || '[]');
   if (historial.length) c.historial = historial;
@@ -291,8 +314,8 @@ form.addEventListener('submit', e => {
 });
 
 form.addEventListener('input', e => {
-  if (e.target.name === 'tipo') syncTipo();
-  else if (['fechaInicio', 'plazo', 'fechaVenc', 'tna', 'monto', 'moneda', 'interesManual'].includes(e.target.name)) updateCalc(e.target.name);
+  if (e.target.name === 'tipo' || e.target.name === 'moneda') syncTipo();
+  else if (['fechaInicio', 'plazo', 'fechaVenc', 'tna', 'monto', 'interesManual', 'cotizacion'].includes(e.target.name)) updateCalc(e.target.name);
 });
 
 $('#btn-cancel').addEventListener('click', () => dlg.close());
