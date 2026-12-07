@@ -10,6 +10,7 @@ const TIPOS = {
   moneda_ext: { label: 'Moneda extranjera',      icon: '💱', banco: true,  pf: false, cotiz: true, monedas: ['CLP', 'UYU', 'BRL'] },
   fci:        { label: 'FCI',                    icon: '📊', banco: true,  pf: false, cotiz: true },
   opciones:   { label: 'Opciones',                icon: '🎯', banco: true,  pf: false, cotiz: true },
+  inv_online: { label: 'Inversiones Online en pesos', icon: '💻', banco: true, pf: false, monedas: ['ARS'] },
   inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false },
   otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false },
 };
