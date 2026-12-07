@@ -63,8 +63,13 @@ function interesPF(c) {
 function tieneCotizacion(c) { return !!TIPOS[c.tipo]?.cotiz && c.moneda !== 'ARS' && Number(c.cotizacion) > 0; }
 function enPesos(c, n) { return n * Number(c.cotizacion); }
 // Valor de referencia: diferencia entre el monto actual y lo que se tomó como base (ganancia o pérdida)
-function tieneReferencia(c) { return c.referencia != null && c.referencia !== '' && !isNaN(Number(c.referencia)); }
-function difRef(c) { return (Number(c.monto) || 0) - Number(c.referencia); }
+// En "Moneda extranjera" la referencia está en pesos y se compara contra el monto convertido con la cotización.
+function refEnPesos(c) { return c.tipo === 'moneda_ext'; }
+function cargoReferencia(c) { return c.referencia != null && c.referencia !== '' && !isNaN(Number(c.referencia)); }
+function tieneReferencia(c) { return cargoReferencia(c) && (!refEnPesos(c) || tieneCotizacion(c)); }
+function difRef(c) { return (refEnPesos(c) ? enPesos(c, Number(c.monto) || 0) : (Number(c.monto) || 0)) - Number(c.referencia); }
+function monedaDif(c) { return refEnPesos(c) ? 'ARS' : c.moneda; }
+function difEnPesos(c) { return c.moneda === 'ARS' || refEnPesos(c) ? difRef(c) : enPesos(c, difRef(c)); }
 function fmtDif(n, moneda) { return `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), moneda)}`; }
 function clsDif(n) { return n > 0 ? 'gana' : n < 0 ? 'pierde' : ''; }
 function diasParaVencer(c) { return c.fechaVenc ? Math.round((parseDate(c.fechaVenc) - today()) / DAY) : null; }
@@ -92,7 +97,7 @@ function render() {
 function difGeneralHtml() {
   const conRef = state.conceptos.filter(c => tieneReferencia(c) && (c.moneda === 'ARS' || tieneCotizacion(c)));
   if (!conRef.length) return '';
-  const n = conRef.reduce((t, c) => t + (c.moneda === 'ARS' ? difRef(c) : enPesos(c, difRef(c))), 0);
+  const n = conRef.reduce((t, c) => t + difEnPesos(c), 0);
   return `<span><span>Ganancia / pérdida (vs. referencia)</span><span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span></span>`;
 }
 
@@ -103,7 +108,8 @@ function renderSummary() {
     m.total += Number(c.monto) || 0;
     m.tipos[c.tipo] = (m.tipos[c.tipo] || 0) + (Number(c.monto) || 0);
     if (c.tipo === 'plazo_fijo') m.interes += interesPF(c);
-    if (tieneReferencia(c)) { m.dif = (m.dif || 0) + difRef(c); m.conRef = true; }
+    if (tieneReferencia(c) && !refEnPesos(c)) { m.dif = (m.dif || 0) + difRef(c); m.conRef = true; }
+    if (tieneReferencia(c) && refEnPesos(c)) { m.difArs = (m.difArs || 0) + difRef(c); m.conRefArs = true; }
     if (tieneCotizacion(c)) { m.pesos = (m.pesos || 0) + enPesos(c, Number(c.monto) + interesPF(c)); m.conCotiz = (m.conCotiz || 0) + 1; }
   }
   const monedas = Object.keys(porMoneda).sort((a, b) => (a === 'ARS' ? -1 : b === 'ARS' ? 1 : a.localeCompare(b)));
@@ -132,8 +138,9 @@ function renderSummary() {
       .map(t => `<span><span>${TIPOS[t].icon} ${esc(TIPOS[t].label)}</span><span>${money(d.tipos[t], m)}</span></span>`).join('');
     const int = d.interes ? `<span><span>Intereses PF a cobrar</span><span>+${money(d.interes, m)}</span></span>` : '';
     const dif = d.conRef ? `<span><span>Ganancia / pérdida (vs. referencia)</span><span class="${clsDif(d.dif)}">${fmtDif(d.dif, m)}</span></span>` : '';
+    const difArs = d.conRefArs ? `<span><span>Ganancia / pérdida (en pesos)</span><span class="${clsDif(d.difArs)}">${fmtDif(d.difArs, 'ARS')}</span></span>` : '';
     const pesos = d.pesos ? `<span><span>En pesos (a cotización)</span><span>≈ ${money(d.pesos, 'ARS')}</span></span>` : '';
-    return `<div class="tile"><div class="label">Total ${esc(m)}</div><div class="value">${money(d.total, m)}</div><div class="sub">${sub}${int}${pesos}${dif}</div></div>`;
+    return `<div class="tile"><div class="label">Total ${esc(m)}</div><div class="value">${money(d.total, m)}</div><div class="sub">${sub}${int}${pesos}${dif}${difArs}</div></div>`;
   }).join('');
 }
 
@@ -179,8 +186,8 @@ function renderList() {
     if (tieneReferencia(c)) {
       const n = difRef(c);
       const pct = Number(c.referencia) ? ` (${(n / Number(c.referencia) * 100).toLocaleString('es-AR', { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).replace('-', '−')}%)` : '';
-      const enArs = tieneCotizacion(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
-      dif = `<small class="${clsDif(n)}">${fmtDif(n, c.moneda)}${pct}</small>${enArs ? `<small class="${clsDif(n)}">${enArs.trim()}</small>` : ''}`;
+      const enArs = tieneCotizacion(c) && !refEnPesos(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
+      dif = `<small class="${clsDif(n)}">${fmtDif(n, monedaDif(c))}${pct}</small>${enArs ? `<small class="${clsDif(n)}">${enArs.trim()}</small>` : ''}`;
     }
     return `<li class="item" data-id="${c.id}">
       <div class="badge">${t.icon}</div>
@@ -206,6 +213,7 @@ function syncTipo() {
   form.querySelector('[data-show="pf"]').hidden = !t.pf;
   form.querySelector('[data-show="cotiz"]').hidden = !(t.cotiz && F('moneda').value !== 'ARS');
   $('#cotiz-moneda').textContent = F('moneda').value;
+  $('#ref-label').textContent = F('tipo').value === 'moneda_ext' ? 'Valor de referencia en pesos (opcional)' : 'Valor de referencia (opcional)';
   updateRef();
   F('fechaInicio').required = t.pf;
   updateCalc();
@@ -215,11 +223,13 @@ function updateRef() {
   const c = readForm();
   const out = $('#ref-calc');
   out.className = 'calc';
+  if (cargoReferencia(c) && refEnPesos(c) && !tieneCotizacion(c) && F('monto').value.trim()) { out.textContent = 'Cargá la cotización para comparar en pesos.'; return; }
   if (!tieneReferencia(c) || !F('monto').value.trim()) { out.textContent = ''; return; }
   const n = difRef(c);
   const pct = c.referencia ? ` (${(n / c.referencia * 100).toLocaleString('es-AR', { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).replace('-', '−')}%)` : '';
-  const enArs = tieneCotizacion(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
-  out.textContent = `${n > 0 ? 'Ganancia' : n < 0 ? 'Pérdida' : 'Sin diferencia'}: ${fmtDif(n, c.moneda)}${pct}${enArs}`;
+  const enArs = tieneCotizacion(c) && !refEnPesos(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
+  const base = refEnPesos(c) ? ` (en pesos: ${money(enPesos(c, c.monto), 'ARS')} vs. ${money(c.referencia, 'ARS')})` : '';
+  out.textContent = `${n > 0 ? 'Ganancia' : n < 0 ? 'Pérdida' : 'Sin diferencia'}: ${fmtDif(n, monedaDif(c))}${pct}${enArs}${base}`;
   if (clsDif(n)) out.classList.add(clsDif(n));
 }
 
@@ -336,7 +346,7 @@ function openForm(c, title) {
   F('monto').value = data.monto ? montoATexto(data.monto) : '';
   F('interesManual').value = tieneInteresManual(data) ? montoATexto(data.interesManual) : '';
   F('cotizacion').value = Number(data.cotizacion) > 0 ? montoATexto(data.cotizacion, 4) : '';
-  F('referencia').value = tieneReferencia(data) ? montoATexto(data.referencia) : '';
+  F('referencia').value = cargoReferencia(data) ? montoATexto(data.referencia) : '';
   form.dataset.cotizacion = JSON.stringify({ valor: data.cotizacion ?? null, fecha: data.fechaCotizacion || null });
   F('id').value = data.id || ''; // los input hidden no se limpian con form.reset()
   if (!data.fechaInicio) F('fechaInicio').value = fmtISO(today());
