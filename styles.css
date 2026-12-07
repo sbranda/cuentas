@@ -9,6 +9,7 @@
   --warn: #b26b00;
   --warn-soft: #fff3df;
   --danger: #b3261e;
+  --gain: #1b7f3b;
   --radius: 14px;
   color-scheme: light dark;
 }
@@ -24,6 +25,7 @@
     --warn: #f0b35a;
     --warn-soft: #3a2d17;
     --danger: #ff8a80;
+    --gain: #6fd38f;
   }
 }
 * { box-sizing: border-box; }
@@ -67,7 +69,7 @@ main { max-width: 760px; margin: 0 auto; padding: 16px; display: grid; gap: 16px
 .item .main { flex: 1; min-width: 0; }
 .item .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item .meta { color: var(--muted); font-size: .85rem; }
-.item .amount { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.item .amount { flex: none; max-width: 60%; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .item .amount small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .75rem; background: var(--accent-soft); color: var(--accent); margin-left: 4px; }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
@@ -129,3 +131,6 @@ label.check > input { width: 20px; height: 20px; flex: none; margin: 0; padding:
   background: #222; color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 20; font-size: .9rem;
 }
 .tile.general { grid-column: 1 / -1; border-color: var(--accent); }
+.gana { color: var(--gain) !important; }
+.pierde { color: var(--danger) !important; }
+.calc.gana, .calc.pierde { font-weight: 600; }
