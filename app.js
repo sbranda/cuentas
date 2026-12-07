@@ -168,13 +168,54 @@ function updateCalc(source) {
   }
 }
 
+// ---------- Monto con separador de miles (formato argentino: 1.234.567,89) ----------
+function parseMonto(txt) {
+  return Number(String(txt).replace(/\./g, '').replace(',', '.')) || 0;
+}
+function montoATexto(n) {
+  return new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(n) || 0);
+}
+// Recibe lo que escribió la persona (solo dígitos y una coma decimal) y devuelve el texto con puntos de miles.
+function formatearMonto(raw) {
+  let [ent, ...resto] = raw.replace(/[^\d,]/g, '').split(',');
+  const tieneComa = resto.length > 0;
+  const dec = resto.join('').slice(0, 2);
+  ent = ent.replace(/^0+(?=\d)/, '');
+  if (!ent && tieneComa) ent = '0';
+  ent = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return tieneComa ? `${ent},${dec}` : ent;
+}
+function onMontoInput(e) {
+  const el = e.target;
+  const caret = el.selectionStart ?? el.value.length;
+  // Cantidad de dígitos y comas antes del cursor, para devolverlo al mismo lugar.
+  const signif = el.value.slice(0, caret).replace(/[^\d,]/g, '').length;
+  const nuevo = formatearMonto(el.value);
+  if (nuevo === el.value) return;
+  el.value = nuevo;
+  let pos = 0, cuenta = 0;
+  while (pos < nuevo.length && cuenta < signif) { if (/[\d,]/.test(nuevo[pos])) cuenta++; pos++; }
+  el.setSelectionRange(pos, pos);
+}
+// Los puntos los pone la app, así que si se tipea un punto se toma como coma decimal.
+F('monto').addEventListener('beforeinput', e => {
+  if (e.inputType === 'insertText' && e.data === '.') {
+    e.preventDefault();
+    if (!e.target.value.includes(',')) {
+      e.target.setRangeText(',', e.target.selectionStart, e.target.selectionEnd, 'end');
+      e.target.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+});
+F('monto').addEventListener('input', onMontoInput);
+
 function readForm() {
   return {
     id: F('id').value || uid(),
     tipo: F('tipo').value,
     nombre: F('nombre').value.trim(),
     moneda: F('moneda').value,
-    monto: Number(F('monto').value) || 0,
+    monto: parseMonto(F('monto').value),
     banco: F('banco').value.trim(),
     fechaInicio: F('fechaInicio').value,
     plazo: Number(F('plazo').value) || 0,
@@ -194,6 +235,7 @@ function openForm(c, title) {
     if (!el || k === 'historial') continue;
     if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
   }
+  F('monto').value = data.monto ? montoATexto(data.monto) : '';
   F('id').value = data.id || ''; // los input hidden no se limpian con form.reset()
   if (!data.fechaInicio) F('fechaInicio').value = fmtISO(today());
   if (!data.plazo) F('plazo').value = 30;
