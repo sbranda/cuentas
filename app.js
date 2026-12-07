@@ -11,6 +11,7 @@ const TIPOS = {
   fci:        { label: 'FCI',                    icon: '📊', banco: true,  pf: false, cotiz: true },
   opciones:   { label: 'Opciones',                icon: '🎯', banco: true,  pf: false, cotiz: true },
   inv_online: { label: 'Inversiones Online en pesos', icon: '💻', banco: true, pf: false, monedas: ['ARS'] },
+  inv_online_usd: { label: 'Inversiones Online en USD', icon: '🌐', banco: true, pf: false, cotiz: true, monedas: ['USD'] },
   inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false },
   otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false },
 };
