@@ -192,7 +192,7 @@ function updateCalc(source) {
     const tasa = i / c.monto * 365 / c.plazo; // TNA equivalente (si los intereses son a mano)
     const tea = (Math.pow(1 + tasa * c.plazo / 365, 365 / c.plazo) - 1) * 100;
     const calc = manual && c.tna ? ` (con la TNA serían ${money(interesPF({ ...c, interesManual: null }), c.moneda)})` : '';
-    out.textContent = `${manual ? 'Intereses cargados' : 'Interés estimado'}: ${money(i, c.moneda)}${calc} · Total al vencimiento: ${money(c.monto + i, c.moneda)} · TEA ≈ ${tea.toFixed(2)}%`;
+    out.textContent = `${manual ? 'Intereses cargados' : 'Interés estimado'}: ${money(i, c.moneda)}${calc} · Total al vencimiento: ${money(c.monto + i, c.moneda)} · TEA ≈ ${tea.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
   } else {
     out.textContent = '';
   }
