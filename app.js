@@ -51,6 +51,11 @@ function interesPF(c) {
 // Plazo fijo en moneda extranjera: equivalente en pesos con la cotización cargada a mano
 function tieneCotizacion(c) { return !!TIPOS[c.tipo]?.cotiz && c.moneda !== 'ARS' && Number(c.cotizacion) > 0; }
 function enPesos(c, n) { return n * Number(c.cotizacion); }
+// Valor de referencia: diferencia entre el monto actual y lo que se tomó como base (ganancia o pérdida)
+function tieneReferencia(c) { return c.referencia != null && c.referencia !== '' && !isNaN(Number(c.referencia)); }
+function difRef(c) { return (Number(c.monto) || 0) - Number(c.referencia); }
+function fmtDif(n, moneda) { return `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), moneda)}`; }
+function clsDif(n) { return n > 0 ? 'gana' : n < 0 ? 'pierde' : ''; }
 function diasParaVencer(c) { return c.fechaVenc ? Math.round((parseDate(c.fechaVenc) - today()) / DAY) : null; }
 
 const fmtCache = {};
@@ -72,6 +77,14 @@ function render() {
   renderList();
 }
 
+// Ganancia o pérdida total en pesos (pesos + moneda extranjera con cotización)
+function difGeneralHtml() {
+  const conRef = state.conceptos.filter(c => tieneReferencia(c) && (c.moneda === 'ARS' || tieneCotizacion(c)));
+  if (!conRef.length) return '';
+  const n = conRef.reduce((t, c) => t + (c.moneda === 'ARS' ? difRef(c) : enPesos(c, difRef(c))), 0);
+  return `<span><span>Ganancia / pérdida (vs. referencia)</span><span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span></span>`;
+}
+
 function renderSummary() {
   const porMoneda = {};
   for (const c of state.conceptos) {
@@ -79,6 +92,7 @@ function renderSummary() {
     m.total += Number(c.monto) || 0;
     m.tipos[c.tipo] = (m.tipos[c.tipo] || 0) + (Number(c.monto) || 0);
     if (c.tipo === 'plazo_fijo') m.interes += interesPF(c);
+    if (tieneReferencia(c)) { m.dif = (m.dif || 0) + difRef(c); m.conRef = true; }
     if (tieneCotizacion(c)) { m.pesos = (m.pesos || 0) + enPesos(c, Number(c.monto) + interesPF(c)); m.conCotiz = (m.conCotiz || 0) + 1; }
   }
   const monedas = Object.keys(porMoneda).sort((a, b) => (a === 'ARS' ? -1 : b === 'ARS' ? 1 : a.localeCompare(b)));
@@ -98,6 +112,7 @@ function renderSummary() {
       `<span><span>En pesos</span><span>${money(pesos, 'ARS')}</span></span>` +
       `<span><span>En moneda extranjera (a cotización)</span><span>${money(conv, 'ARS')}</span></span>` +
       (intereses ? `<span><span>Intereses a cobrar</span><span>+${money(intereses, 'ARS')}</span></span>` : '') +
+      difGeneralHtml() +
       `${faltan}</div></div>`;
   }
   $('#summary').innerHTML = general + monedas.map(m => {
@@ -105,8 +120,9 @@ function renderSummary() {
     const sub = Object.keys(TIPOS).filter(t => d.tipos[t])
       .map(t => `<span><span>${TIPOS[t].icon} ${esc(TIPOS[t].label)}</span><span>${money(d.tipos[t], m)}</span></span>`).join('');
     const int = d.interes ? `<span><span>Intereses PF a cobrar</span><span>+${money(d.interes, m)}</span></span>` : '';
+    const dif = d.conRef ? `<span><span>Ganancia / pérdida (vs. referencia)</span><span class="${clsDif(d.dif)}">${fmtDif(d.dif, m)}</span></span>` : '';
     const pesos = d.pesos ? `<span><span>En pesos (a cotización)</span><span>≈ ${money(d.pesos, 'ARS')}</span></span>` : '';
-    return `<div class="tile"><div class="label">Total ${esc(m)}</div><div class="value">${money(d.total, m)}</div><div class="sub">${sub}${int}${pesos}</div></div>`;
+    return `<div class="tile"><div class="label">Total ${esc(m)}</div><div class="value">${money(d.total, m)}</div><div class="sub">${sub}${int}${pesos}${dif}</div></div>`;
   }).join('');
 }
 
@@ -148,10 +164,17 @@ function renderList() {
     if (tieneCotizacion(c)) meta.push(`cotiz. ${money(c.cotizacion, 'ARS')}${c.fechaCotizacion ? ` (${fmtDate(c.fechaCotizacion)})` : ''}`);
     const interes = c.tipo === 'plazo_fijo' && (c.tna || tieneInteresManual(c)) ? `<small>+${money(interesPF(c), c.moneda)}</small>` : '';
     const pesos = tieneCotizacion(c) ? `<small>≈ ${money(enPesos(c, Number(c.monto)), 'ARS')}</small>` : '';
+    let dif = '';
+    if (tieneReferencia(c)) {
+      const n = difRef(c);
+      const pct = Number(c.referencia) ? ` (${(n / Number(c.referencia) * 100).toLocaleString('es-AR', { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).replace('-', '−')}%)` : '';
+      const enArs = tieneCotizacion(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
+      dif = `<small class="${clsDif(n)}">${fmtDif(n, c.moneda)}${pct}</small>${enArs ? `<small class="${clsDif(n)}">${enArs.trim()}</small>` : ''}`;
+    }
     return `<li class="item" data-id="${c.id}">
       <div class="badge">${t.icon}</div>
       <div class="main"><div class="name">${esc(c.nombre)}${extra}</div><div class="meta">${esc(meta.join(' · '))}</div></div>
-      <div class="amount">${money(c.monto, c.moneda)}${interes}${pesos}</div>
+      <div class="amount">${money(c.monto, c.moneda)}${interes}${pesos}${dif}</div>
     </li>`;
   }).join('');
 }
@@ -172,8 +195,21 @@ function syncTipo() {
   form.querySelector('[data-show="pf"]').hidden = !t.pf;
   form.querySelector('[data-show="cotiz"]').hidden = !(t.cotiz && F('moneda').value !== 'ARS');
   $('#cotiz-moneda').textContent = F('moneda').value;
+  updateRef();
   F('fechaInicio').required = t.pf;
   updateCalc();
+}
+
+function updateRef() {
+  const c = readForm();
+  const out = $('#ref-calc');
+  out.className = 'calc';
+  if (!tieneReferencia(c) || !F('monto').value.trim()) { out.textContent = ''; return; }
+  const n = difRef(c);
+  const pct = c.referencia ? ` (${(n / c.referencia * 100).toLocaleString('es-AR', { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).replace('-', '−')}%)` : '';
+  const enArs = tieneCotizacion(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
+  out.textContent = `${n > 0 ? 'Ganancia' : n < 0 ? 'Pérdida' : 'Sin diferencia'}: ${fmtDif(n, c.moneda)}${pct}${enArs}`;
+  if (clsDif(n)) out.classList.add(clsDif(n));
 }
 
 function updateCalc(source) {
@@ -247,9 +283,9 @@ function onMontoInput(e) {
   }
   aplicarFormato(el);
 }
-for (const name of ['monto', 'interesManual', 'cotizacion']) {
+for (const name of ['monto', 'referencia', 'interesManual', 'cotizacion']) {
   F(name).addEventListener('input', onMontoInput);
-  F(name).addEventListener('compositionend', e => { aplicarFormato(e.target); updateCalc(name); });
+  F(name).addEventListener('compositionend', e => { aplicarFormato(e.target); updateCalc(name); updateRef(); });
   F(name).addEventListener('blur', e => aplicarFormato(e.target));
 }
 
@@ -266,6 +302,7 @@ function readForm() {
     tna: Number(F('tna').value) || 0,
     interesManual: F('interesManual').value.trim() ? parseMonto(F('interesManual').value) : null,
     cotizacion: F('cotizacion').value.trim() ? parseMonto(F('cotizacion').value) : null,
+    referencia: F('referencia').value.trim() ? parseMonto(F('referencia').value) : null,
     fechaVenc: F('fechaVenc').value,
     renovAuto: F('renovAuto').checked,
     renovIntereses: F('renovIntereses').checked,
@@ -284,6 +321,7 @@ function openForm(c, title) {
   F('monto').value = data.monto ? montoATexto(data.monto) : '';
   F('interesManual').value = tieneInteresManual(data) ? montoATexto(data.interesManual) : '';
   F('cotizacion').value = Number(data.cotizacion) > 0 ? montoATexto(data.cotizacion) : '';
+  F('referencia').value = tieneReferencia(data) ? montoATexto(data.referencia) : '';
   form.dataset.cotizacion = JSON.stringify({ valor: data.cotizacion ?? null, fecha: data.fechaCotizacion || null });
   F('id').value = data.id || ''; // los input hidden no se limpian con form.reset()
   if (!data.fechaInicio) F('fechaInicio').value = fmtISO(today());
@@ -314,6 +352,7 @@ form.addEventListener('submit', e => {
   if (!c.nombre) return;
   if (c.tipo !== 'plazo_fijo') { for (const k of ['fechaInicio', 'plazo', 'tna', 'fechaVenc', 'renovAuto', 'renovIntereses', 'interesManual']) delete c[k]; }
   if (c.interesManual == null) delete c.interesManual;
+  if (c.referencia == null) delete c.referencia;
   if (!TIPOS[c.tipo].cotiz || c.moneda === 'ARS' || !(c.cotizacion > 0)) delete c.cotizacion;
   if (c.cotizacion) {
     // La fecha de la cotización es el día en que se cargó o cambió
@@ -331,6 +370,7 @@ form.addEventListener('submit', e => {
 });
 
 form.addEventListener('input', e => {
+  if (['monto', 'referencia', 'moneda', 'cotizacion'].includes(e.target.name)) updateRef();
   if (e.target.name === 'tipo' || e.target.name === 'moneda') syncTipo();
   else if (['fechaInicio', 'plazo', 'fechaVenc', 'tna', 'monto', 'interesManual', 'cotizacion'].includes(e.target.name)) updateCalc(e.target.name);
 });
