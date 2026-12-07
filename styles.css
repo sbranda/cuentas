@@ -115,7 +115,8 @@ label > input, label > select, label > textarea {
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 fieldset.pf { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; display: grid; gap: 10px; margin: 0; }
 fieldset.pf legend { padding: 0 6px; font-size: .85rem; color: var(--accent); font-weight: 600; }
-label.check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: .95rem; }
+label.check { display: flex; align-items: center; justify-content: flex-start; gap: 10px; color: var(--text); font-size: .95rem; }
+label.check > input { width: 20px; height: 20px; flex: none; margin: 0; padding: 0; accent-color: var(--accent); }
 .calc { margin: 0; padding: 10px 12px; background: var(--accent-soft); border-radius: 10px; font-size: .9rem; }
 .calc:empty { display: none; }
 .calc { white-space: pre-line; }
