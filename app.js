@@ -190,8 +190,7 @@ function formatearMonto(raw) {
   ent = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   return tieneComa ? `${ent},${dec}` : ent;
 }
-function onMontoInput(e) {
-  const el = e.target;
+function aplicarFormato(el) {
   const caret = el.selectionStart ?? el.value.length;
   // Cantidad de dígitos y comas antes del cursor, para devolverlo al mismo lugar.
   const signif = el.value.slice(0, caret).replace(/[^\d,]/g, '').length;
@@ -200,21 +199,27 @@ function onMontoInput(e) {
   el.value = nuevo;
   let pos = 0, cuenta = 0;
   while (pos < nuevo.length && cuenta < signif) { if (/[\d,]/.test(nuevo[pos])) cuenta++; pos++; }
-  el.setSelectionRange(pos, pos);
+  try { el.setSelectionRange(pos, pos); } catch { /* algunos navegadores no lo permiten */ }
 }
-// Los puntos los pone la app, así que si se tipea un punto se toma como coma decimal.
-function onMontoBeforeInput(e) {
-  if (e.inputType === 'insertText' && e.data === '.') {
-    e.preventDefault();
-    if (!e.target.value.includes(',')) {
-      e.target.setRangeText(',', e.target.selectionStart, e.target.selectionEnd, 'end');
-      e.target.dispatchEvent(new Event('input', { bubbles: true }));
+function onMontoInput(e) {
+  const el = e.target;
+  // Mientras el teclado del celular está "componiendo" no se toca el valor: se formatea al terminar.
+  if (e.isComposing) return;
+  // Los puntos de miles los pone la app: un punto que tipea la persona es la coma decimal.
+  if (typeof e.data === 'string' && e.data.endsWith('.')) {
+    const caret = el.selectionStart ?? el.value.length;
+    if (el.value[caret - 1] === '.') {
+      const antes = el.value.slice(0, caret - 1), despues = el.value.slice(caret);
+      el.value = antes.replace(/,/g, '') + ',' + despues.replace(/,/g, '');
+      try { el.setSelectionRange(antes.replace(/,/g, '').length + 1, antes.replace(/,/g, '').length + 1); } catch { }
     }
   }
+  aplicarFormato(el);
 }
 for (const name of ['monto', 'interesManual']) {
-  F(name).addEventListener('beforeinput', onMontoBeforeInput);
   F(name).addEventListener('input', onMontoInput);
+  F(name).addEventListener('compositionend', e => { aplicarFormato(e.target); updateCalc(name); });
+  F(name).addEventListener('blur', e => aplicarFormato(e.target));
 }
 
 function readForm() {
@@ -380,6 +385,14 @@ window.addEventListener('appinstalled', () => { $('#btn-install').hidden = true;
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  // Cuando se activa una versión nueva del service worker, recargar una vez para usar los archivos nuevos.
+  const habiaControlador = !!navigator.serviceWorker.controller;
+  let recargando = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!habiaControlador || recargando) return;
+    recargando = true;
+    location.reload();
+  });
 }
 
 // ---------- Inicio ----------
