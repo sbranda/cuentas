@@ -7,7 +7,7 @@ const TIPOS = {
   efectivo:   { label: 'Efectivo',               icon: '💵', banco: false, pf: false },
   cuenta:     { label: 'Cuenta / billetera',     icon: '🏦', banco: true,  pf: false },
   plazo_fijo: { label: 'Plazo fijo',             icon: '📅', banco: true,  pf: true,  cotiz: true },
-  moneda_ext: { label: 'Moneda extranjera',      icon: '💱', banco: true,  pf: false, cotiz: true, monedas: ['CLP', 'UYU', 'BRL'] },
+  moneda_ext: { label: 'Moneda extranjera',      icon: '💱', banco: true,  pf: false, cotiz: true, monedas: ['CLP', 'UYU', 'BRL', 'USD'] },
   fci:        { label: 'FCI',                    icon: '📊', banco: true,  pf: false, cotiz: true },
   opciones:   { label: 'Opciones',                icon: '🎯', banco: true,  pf: false, cotiz: true },
   inv_online: { label: 'Inversiones Online en pesos', icon: '💻', banco: true, pf: false, monedas: ['ARS'], capital: true },
@@ -19,7 +19,7 @@ const TIPOS = {
 };
 
 // Monedas disponibles: las de "Moneda extranjera" son solo peso chileno, peso uruguayo y real
-const MONEDAS = { ARS: 'ARS $', USD: 'USD', EUR: 'EUR', CLP: 'CLP – Peso chileno', UYU: 'UYU – Peso uruguayo', BRL: 'BRL – Real' };
+const MONEDAS = { ARS: 'ARS $', USD: 'USD – Dólar', EUR: 'EUR', CLP: 'CLP – Peso chileno', UYU: 'UYU – Peso uruguayo', BRL: 'BRL – Real' };
 // Decimales por moneda (todas con 2 por ahora)
 const DECIMALES = {};
 function decDe(moneda) { return DECIMALES[moneda] || 2; }
