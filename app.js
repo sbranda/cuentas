@@ -12,8 +12,8 @@ const TIPOS = {
   opciones:   { label: 'Opciones',                icon: '🎯', banco: true,  pf: false, cotiz: true },
   inv_online: { label: 'Inversiones Online en pesos', icon: '💻', banco: true, pf: false, monedas: ['ARS'], capital: true },
   inv_online_usd: { label: 'Inversiones Online en USD', icon: '🌐', banco: true, pf: false, cotiz: true, monedas: ['USD'], capital: true },
-  cripto_btc: { label: 'Cripto - BTC',           icon: '₿',  banco: true,  pf: false, cotiz: true, monedas: ['USD'] },
-  cripto_eth: { label: 'Cripto - ETH',           icon: '💎', banco: true,  pf: false, cotiz: true, monedas: ['USD'] },
+  cripto_btc: { label: 'Cripto - BTC',           icon: '₿',  banco: true,  pf: false, cotiz: true, monedas: ['USD'], capital: true, capPesos: true },
+  cripto_eth: { label: 'Cripto - ETH',           icon: '💎', banco: true,  pf: false, cotiz: true, monedas: ['USD'], capital: true, capPesos: true },
   inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false },
   otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false },
 };
@@ -110,14 +110,19 @@ function render() {
   renderList();
 }
 
-// Capital inicial (Inversiones Online): campo aparte del valor de referencia, en la moneda del concepto
-function tieneCapital(c) { return !!TIPOS[c.tipo]?.capital && c.capitalInicial != null && c.capitalInicial !== '' && !isNaN(Number(c.capitalInicial)); }
-function difCap(c) { return (Number(c.monto) || 0) - Number(c.capitalInicial); }
+// Capital inicial (Inversiones Online y Cripto): campo aparte del valor de referencia.
+// Inversiones Online lo usan en la moneda del concepto; Cripto (capPesos) en pesos, contra monto × cotización.
+function cargoCapital(c) { return !!TIPOS[c.tipo]?.capital && c.capitalInicial != null && c.capitalInicial !== '' && !isNaN(Number(c.capitalInicial)); }
+function monedaCap(c) { return TIPOS[c.tipo]?.capPesos ? 'ARS' : c.moneda; }
+function tieneCapital(c) { return cargoCapital(c) && (monedaCap(c) === c.moneda || tieneCotizacion(c)); }
+function montoEnPesos(c) { return c.moneda === 'ARS' ? (Number(c.monto) || 0) : enPesos(c, Number(c.monto) || 0); }
+function difCap(c) { return (monedaCap(c) === c.moneda ? (Number(c.monto) || 0) : montoEnPesos(c)) - Number(c.capitalInicial); }
+function difCapEnPesos(c) { return monedaCap(c) === 'ARS' ? difCap(c) : enPesos(c, difCap(c)); }
 function pctDe(n, base) { return Number(base) ? ` (${(n / Number(base) * 100).toLocaleString('es-AR', { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).replace('-', '−')}%)` : ''; }
 function difCapGeneralHtml() {
-  const con = state.conceptos.filter(c => tieneCapital(c) && (c.moneda === 'ARS' || tieneCotizacion(c)));
+  const con = state.conceptos.filter(c => tieneCapital(c) && (monedaCap(c) === 'ARS' || tieneCotizacion(c)));
   if (!con.length) return '';
-  const n = con.reduce((t, c) => t + (c.moneda === 'ARS' ? difCap(c) : enPesos(c, difCap(c))), 0);
+  const n = con.reduce((t, c) => t + difCapEnPesos(c), 0);
   return `<span><span>Ganancia / pérdida (vs. capital inicial)</span><span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span></span>`;
 }
 
@@ -137,7 +142,8 @@ function renderSummary() {
     m.tipos[c.tipo] = (m.tipos[c.tipo] || 0) + (Number(c.monto) || 0);
     if (c.tipo === 'plazo_fijo') m.interes += interesPF(c);
     if (tieneReferencia(c) && !refEnPesos(c)) { m.dif = (m.dif || 0) + difRef(c); m.conRef = true; }
-    if (tieneCapital(c)) { m.difCap = (m.difCap || 0) + difCap(c); m.conCap = true; }
+    if (tieneCapital(c) && monedaCap(c) === c.moneda) { m.difCap = (m.difCap || 0) + difCap(c); m.conCap = true; }
+    if (tieneCapital(c) && monedaCap(c) !== c.moneda) { m.difCapArs = (m.difCapArs || 0) + difCap(c); m.conCapArs = true; }
     if (tieneReferencia(c) && refEnPesos(c)) { m.difArs = (m.difArs || 0) + difRef(c); m.conRefArs = true; }
     if (tieneCotizacion(c)) { m.pesos = (m.pesos || 0) + enPesos(c, Number(c.monto) + interesPF(c)); m.conCotiz = (m.conCotiz || 0) + 1; }
   }
@@ -169,8 +175,9 @@ function renderSummary() {
     const dif = d.conRef ? `<span><span>Ganancia / pérdida (vs. referencia)</span><span class="${clsDif(d.dif)}">${fmtDif(d.dif, m)}</span></span>` : '';
     const difArs = d.conRefArs ? `<span><span>Ganancia / pérdida (en pesos)</span><span class="${clsDif(d.difArs)}">${fmtDif(d.difArs, 'ARS')}</span></span>` : '';
     const cap = d.conCap ? `<span><span>Ganancia / pérdida (vs. capital inicial)</span><span class="${clsDif(d.difCap)}">${fmtDif(d.difCap, m)}</span></span>` : '';
+    const capArs = d.conCapArs ? `<span><span>Ganancia / pérdida (vs. capital inicial, en pesos)</span><span class="${clsDif(d.difCapArs)}">${fmtDif(d.difCapArs, 'ARS')}</span></span>` : '';
     const pesos = d.pesos ? `<span><span>En pesos (a cotización)</span><span>≈ ${money(d.pesos, 'ARS')}</span></span>` : '';
-    return `<div class="tile"><div class="label">Total ${esc(m)}</div><div class="value">${money(d.total, m)}</div><div class="sub">${sub}${int}${pesos}${dif}${difArs}${cap}</div></div>`;
+    return `<div class="tile"><div class="label">Total ${esc(m)}</div><div class="value">${money(d.total, m)}</div><div class="sub">${sub}${int}${pesos}${dif}${difArs}${cap}${capArs}</div></div>`;
   }).join('');
 }
 
@@ -244,10 +251,10 @@ function syncTipo() {
   form.querySelector('[data-show="pf"]').hidden = !t.pf;
   form.querySelector('[data-show="cotiz"]').hidden = !(t.cotiz && F('moneda').value !== 'ARS');
   $('#cotiz-moneda').textContent = F('moneda').value;
-  for (const n of ['monto', 'referencia', 'capitalInicial']) F(n).dataset.dec = decDe(F('moneda').value);
+  for (const n of ['monto', 'referencia']) F(n).dataset.dec = decDe(F('moneda').value);
   $('#ref-label').textContent = refEnPesos({ tipo: F('tipo').value }) ? 'Valor de referencia en pesos (opcional)' : 'Valor de referencia (opcional)';
   form.querySelector('[data-show="capital"]').hidden = !t.capital;
-  $('#cap-moneda').textContent = F('moneda').value === 'ARS' ? '' : ` en ${F('moneda').value}`;
+  $('#cap-moneda').textContent = F('moneda').value === 'ARS' ? '' : t.capPesos ? ' en pesos' : ` en ${F('moneda').value}`;
   updateCap();
   updateRef();
   F('fechaInicio').required = t.pf;
@@ -257,18 +264,20 @@ function syncTipo() {
 function capHtml(c) {
   if (!tieneCapital(c)) return '';
   const n = difCap(c);
-  const enArs = tieneCotizacion(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
-  return `<small class="${clsDif(n)}">vs. capital: ${fmtDif(n, c.moneda)}${pctDe(n, c.capitalInicial)}</small>${enArs ? `<small class="${clsDif(n)}">${enArs.trim()}</small>` : ''}`;
+  const enArs = monedaCap(c) !== 'ARS' && tieneCotizacion(c) ? `<small class="${clsDif(n)}">≈ ${fmtDif(enPesos(c, n), 'ARS')}</small>` : '';
+  return `<small class="${clsDif(n)}">vs. capital: ${fmtDif(n, monedaCap(c))}${pctDe(n, c.capitalInicial)}</small>${enArs}`;
 }
 
 function updateCap() {
   const c = readForm();
   const out = $('#cap-calc');
   out.className = 'calc';
-  if (!tieneCapital(c) || !F('monto').value.trim()) { out.textContent = ''; return; }
+  if (!cargoCapital(c) || !F('monto').value.trim()) { out.textContent = ''; return; }
+  if (!tieneCapital(c)) { out.textContent = 'Cargá la cotización para comparar en pesos.'; return; }
   const n = difCap(c);
-  const enArs = tieneCotizacion(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
-  out.textContent = `Desde el capital inicial: ${fmtDif(n, c.moneda)}${pctDe(n, c.capitalInicial)}${enArs}`;
+  const base = monedaCap(c) !== c.moneda ? ` (en pesos: ${money(montoEnPesos(c), 'ARS')} vs. ${money(c.capitalInicial, 'ARS')})`
+    : c.moneda !== 'ARS' && tieneCotizacion(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
+  out.textContent = `Desde el capital inicial: ${fmtDif(n, monedaCap(c))}${pctDe(n, c.capitalInicial)}${base}`;
   if (clsDif(n)) out.classList.add(clsDif(n));
 }
 
@@ -401,7 +410,7 @@ function openForm(c, title) {
   F('interesManual').value = tieneInteresManual(data) ? montoATexto(data.interesManual) : '';
   F('cotizacion').value = Number(data.cotizacion) > 0 ? montoATexto(data.cotizacion, 4) : '';
   F('referencia').value = cargoReferencia(data) ? montoATexto(data.referencia, refEnPesos(data) ? 2 : decDe(data.moneda)) : '';
-  F('capitalInicial').value = tieneCapital(data) ? montoATexto(data.capitalInicial, decDe(data.moneda)) : '';
+  F('capitalInicial').value = cargoCapital(data) ? montoATexto(data.capitalInicial) : '';
   form.dataset.cotizacion = JSON.stringify({ valor: data.cotizacion ?? null, fecha: data.fechaCotizacion || null });
   F('id').value = data.id || ''; // los input hidden no se limpian con form.reset()
   if (!data.fechaInicio) F('fechaInicio').value = fmtISO(today());
