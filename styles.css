@@ -134,3 +134,5 @@ label.check > input { width: 20px; height: 20px; flex: none; margin: 0; padding:
 .gana { color: var(--gain) !important; }
 .pierde { color: var(--danger) !important; }
 .calc.gana, .calc.pierde { font-weight: 600; }
+
+.item .amount small.sin-cotiz { color: #c77d00; font-weight: 500; white-space: normal; }

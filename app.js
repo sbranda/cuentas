@@ -39,9 +39,17 @@ const AVISO_DIAS = 7; // resaltar vencimientos dentro de esta cantidad de días
 function load() {
   try {
     const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (data && Array.isArray(data.conceptos)) return data;
+    if (data && Array.isArray(data.conceptos)) return normalizar(data);
   } catch (e) { /* datos corruptos: empezar de cero */ }
   return { conceptos: [] };
+}
+// Ajusta conceptos guardados con versiones anteriores (p. ej. cripto cargada en BTC/ETH)
+function normalizar(data) {
+  for (const c of data.conceptos) {
+    const permitidas = TIPOS[c.tipo]?.monedas;
+    if (permitidas && !permitidas.includes(c.moneda)) { c.moneda = permitidas[0]; c.cotizacion = null; }
+  }
+  return data;
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
@@ -72,7 +80,8 @@ function tieneCotizacion(c) { return !!TIPOS[c.tipo]?.cotiz && c.moneda !== 'ARS
 function enPesos(c, n) { return n * Number(c.cotizacion); }
 // Valor de referencia: diferencia entre el monto actual y lo que se tomó como base (ganancia o pérdida)
 // En "Moneda extranjera" la referencia está en pesos y se compara contra el monto convertido con la cotización.
-function refEnPesos(c) { return c.tipo === 'moneda_ext'; }
+// Tipos cuyo valor de referencia se carga en pesos (se compara contra monto × cotización)
+function refEnPesos(c) { return ['moneda_ext', 'cripto_btc', 'cripto_eth'].includes(c.tipo); }
 function cargoReferencia(c) { return c.referencia != null && c.referencia !== '' && !isNaN(Number(c.referencia)); }
 function tieneReferencia(c) { return cargoReferencia(c) && (!refEnPesos(c) || tieneCotizacion(c)); }
 function difRef(c) { return (refEnPesos(c) ? enPesos(c, Number(c.monto) || 0) : (Number(c.monto) || 0)) - Number(c.referencia); }
@@ -202,7 +211,8 @@ function renderList() {
     }
     if (tieneCotizacion(c)) meta.push(`cotiz. ${fmtCotiz(c.cotizacion)}${c.fechaCotizacion ? ` (${fmtDate(c.fechaCotizacion)})` : ''}`);
     const interes = c.tipo === 'plazo_fijo' && (c.tna || tieneInteresManual(c)) ? `<small>+${money(interesPF(c), c.moneda)}</small>` : '';
-    const pesos = tieneCotizacion(c) ? `<small>≈ ${money(enPesos(c, Number(c.monto)), 'ARS')}</small>` : '';
+    const pesos = tieneCotizacion(c) ? `<small>≈ ${money(enPesos(c, Number(c.monto)), 'ARS')}</small>`
+      : t.cotiz && c.moneda !== 'ARS' ? '<small class="sin-cotiz">Falta cotización</small>' : '';
     let dif = '';
     if (tieneReferencia(c)) {
       const n = difRef(c);
@@ -235,7 +245,7 @@ function syncTipo() {
   form.querySelector('[data-show="cotiz"]').hidden = !(t.cotiz && F('moneda').value !== 'ARS');
   $('#cotiz-moneda').textContent = F('moneda').value;
   for (const n of ['monto', 'referencia', 'capitalInicial']) F(n).dataset.dec = decDe(F('moneda').value);
-  $('#ref-label').textContent = F('tipo').value === 'moneda_ext' ? 'Valor de referencia en pesos (opcional)' : 'Valor de referencia (opcional)';
+  $('#ref-label').textContent = refEnPesos({ tipo: F('tipo').value }) ? 'Valor de referencia en pesos (opcional)' : 'Valor de referencia (opcional)';
   form.querySelector('[data-show="capital"]').hidden = !t.capital;
   $('#cap-moneda').textContent = F('moneda').value === 'ARS' ? '' : ` en ${F('moneda').value}`;
   updateCap();
@@ -504,7 +514,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
-    state = { conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) };
+    state = normalizar({ conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
     toast('Copia importada');
