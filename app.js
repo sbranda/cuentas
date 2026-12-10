@@ -80,7 +80,8 @@ function tieneCotizacion(c) { return !!TIPOS[c.tipo]?.cotiz && c.moneda !== 'ARS
 function enPesos(c, n) { return n * Number(c.cotizacion); }
 // Valor de referencia: diferencia entre el monto actual y lo que se tomó como base (ganancia o pérdida)
 // En "Moneda extranjera" la referencia está en pesos y se compara contra el monto convertido con la cotización.
-function refEnPesos(c) { return c.tipo === 'moneda_ext'; }
+// Tipos cuyo valor de referencia se carga en pesos (se compara contra monto × cotización)
+function refEnPesos(c) { return ['moneda_ext', 'cripto_btc', 'cripto_eth'].includes(c.tipo); }
 function cargoReferencia(c) { return c.referencia != null && c.referencia !== '' && !isNaN(Number(c.referencia)); }
 function tieneReferencia(c) { return cargoReferencia(c) && (!refEnPesos(c) || tieneCotizacion(c)); }
 function difRef(c) { return (refEnPesos(c) ? enPesos(c, Number(c.monto) || 0) : (Number(c.monto) || 0)) - Number(c.referencia); }
@@ -244,7 +245,7 @@ function syncTipo() {
   form.querySelector('[data-show="cotiz"]').hidden = !(t.cotiz && F('moneda').value !== 'ARS');
   $('#cotiz-moneda').textContent = F('moneda').value;
   for (const n of ['monto', 'referencia', 'capitalInicial']) F(n).dataset.dec = decDe(F('moneda').value);
-  $('#ref-label').textContent = F('tipo').value === 'moneda_ext' ? 'Valor de referencia en pesos (opcional)' : 'Valor de referencia (opcional)';
+  $('#ref-label').textContent = refEnPesos({ tipo: F('tipo').value }) ? 'Valor de referencia en pesos (opcional)' : 'Valor de referencia (opcional)';
   form.querySelector('[data-show="capital"]').hidden = !t.capital;
   $('#cap-moneda').textContent = F('moneda').value === 'ARS' ? '' : ` en ${F('moneda').value}`;
   updateCap();
