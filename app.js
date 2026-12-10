@@ -12,16 +12,16 @@ const TIPOS = {
   opciones:   { label: 'Opciones',                icon: '🎯', banco: true,  pf: false, cotiz: true },
   inv_online: { label: 'Inversiones Online en pesos', icon: '💻', banco: true, pf: false, monedas: ['ARS'], capital: true },
   inv_online_usd: { label: 'Inversiones Online en USD', icon: '🌐', banco: true, pf: false, cotiz: true, monedas: ['USD'], capital: true },
-  cripto_btc: { label: 'Cripto - BTC',           icon: '₿',  banco: true,  pf: false, cotiz: true, monedas: ['BTC'] },
-  cripto_eth: { label: 'Cripto - ETH',           icon: '💎', banco: true,  pf: false, cotiz: true, monedas: ['ETH'] },
+  cripto_btc: { label: 'Cripto - BTC',           icon: '₿',  banco: true,  pf: false, cotiz: true, monedas: ['USD'] },
+  cripto_eth: { label: 'Cripto - ETH',           icon: '💎', banco: true,  pf: false, cotiz: true, monedas: ['USD'] },
   inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false },
   otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false },
 };
 
 // Monedas disponibles: las de "Moneda extranjera" son solo peso chileno, peso uruguayo y real
-const MONEDAS = { ARS: 'ARS $', USD: 'USD', EUR: 'EUR', CLP: 'CLP – Peso chileno', UYU: 'UYU – Peso uruguayo', BRL: 'BRL – Real', BTC: 'BTC – Bitcoin', ETH: 'ETH – Ether' };
-// Las cripto se cargan en unidades y aceptan hasta 8 decimales (0,00125 BTC)
-const DECIMALES = { BTC: 8, ETH: 8 };
+const MONEDAS = { ARS: 'ARS $', USD: 'USD', EUR: 'EUR', CLP: 'CLP – Peso chileno', UYU: 'UYU – Peso uruguayo', BRL: 'BRL – Real' };
+// Decimales por moneda (todas con 2 por ahora)
+const DECIMALES = {};
 function decDe(moneda) { return DECIMALES[moneda] || 2; }
 const MONEDAS_DEFAULT = ['ARS', 'USD', 'EUR'];
 function setMonedas(tipo, valor) {
