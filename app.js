@@ -15,6 +15,7 @@ const TIPOS = {
   cripto_btc: { label: 'Cripto - BTC',           icon: '₿',  banco: true,  pf: false, cotiz: true, monedas: ['USD'], capital: true, capPesos: true },
   cripto_eth: { label: 'Cripto - ETH',           icon: '💎', banco: true,  pf: false, cotiz: true, monedas: ['USD'], capital: true, capPesos: true },
   inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false },
+  a_cuenta:   { label: 'A cuenta',               icon: '🧾', banco: false, pf: false, cotiz: true },
   otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false },
 };
 
