@@ -12,12 +12,17 @@ const TIPOS = {
   opciones:   { label: 'Opciones',                icon: '🎯', banco: true,  pf: false, cotiz: true },
   inv_online: { label: 'Inversiones Online en pesos', icon: '💻', banco: true, pf: false, monedas: ['ARS'], capital: true },
   inv_online_usd: { label: 'Inversiones Online en USD', icon: '🌐', banco: true, pf: false, cotiz: true, monedas: ['USD'], capital: true },
+  cripto_btc: { label: 'Cripto - BTC',           icon: '₿',  banco: true,  pf: false, cotiz: true, monedas: ['BTC'] },
+  cripto_eth: { label: 'Cripto - ETH',           icon: '💎', banco: true,  pf: false, cotiz: true, monedas: ['ETH'] },
   inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false },
   otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false },
 };
 
 // Monedas disponibles: las de "Moneda extranjera" son solo peso chileno, peso uruguayo y real
-const MONEDAS = { ARS: 'ARS $', USD: 'USD', EUR: 'EUR', CLP: 'CLP – Peso chileno', UYU: 'UYU – Peso uruguayo', BRL: 'BRL – Real' };
+const MONEDAS = { ARS: 'ARS $', USD: 'USD', EUR: 'EUR', CLP: 'CLP – Peso chileno', UYU: 'UYU – Peso uruguayo', BRL: 'BRL – Real', BTC: 'BTC – Bitcoin', ETH: 'ETH – Ether' };
+// Las cripto se cargan en unidades y aceptan hasta 8 decimales (0,00125 BTC)
+const DECIMALES = { BTC: 8, ETH: 8 };
+function decDe(moneda) { return DECIMALES[moneda] || 2; }
 const MONEDAS_DEFAULT = ['ARS', 'USD', 'EUR'];
 function setMonedas(tipo, valor) {
   const lista = (TIPOS[tipo] && TIPOS[tipo].monedas) || MONEDAS_DEFAULT;
@@ -80,7 +85,7 @@ function diasParaVencer(c) { return c.fechaVenc ? Math.round((parseDate(c.fechaV
 const fmtCache = {};
 function money(n, moneda = 'ARS') {
   if (!fmtCache[moneda]) {
-    fmtCache[moneda] = new Intl.NumberFormat('es-AR', { style: 'currency', currency: moneda, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    fmtCache[moneda] = new Intl.NumberFormat('es-AR', { style: 'currency', currency: moneda, minimumFractionDigits: 2, maximumFractionDigits: decDe(moneda) });
   }
   return fmtCache[moneda].format(Number(n) || 0);
 }
@@ -229,6 +234,7 @@ function syncTipo() {
   form.querySelector('[data-show="pf"]').hidden = !t.pf;
   form.querySelector('[data-show="cotiz"]').hidden = !(t.cotiz && F('moneda').value !== 'ARS');
   $('#cotiz-moneda').textContent = F('moneda').value;
+  for (const n of ['monto', 'referencia', 'capitalInicial']) F(n).dataset.dec = decDe(F('moneda').value);
   $('#ref-label').textContent = F('tipo').value === 'moneda_ext' ? 'Valor de referencia en pesos (opcional)' : 'Valor de referencia (opcional)';
   form.querySelector('[data-show="capital"]').hidden = !t.capital;
   $('#cap-moneda').textContent = F('moneda').value === 'ARS' ? '' : ` en ${F('moneda').value}`;
@@ -381,11 +387,11 @@ function openForm(c, title) {
     if (!el || k === 'historial') continue;
     if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
   }
-  F('monto').value = data.monto ? montoATexto(data.monto) : '';
+  F('monto').value = data.monto ? montoATexto(data.monto, decDe(data.moneda)) : '';
   F('interesManual').value = tieneInteresManual(data) ? montoATexto(data.interesManual) : '';
   F('cotizacion').value = Number(data.cotizacion) > 0 ? montoATexto(data.cotizacion, 4) : '';
-  F('referencia').value = cargoReferencia(data) ? montoATexto(data.referencia) : '';
-  F('capitalInicial').value = tieneCapital(data) ? montoATexto(data.capitalInicial) : '';
+  F('referencia').value = cargoReferencia(data) ? montoATexto(data.referencia, refEnPesos(data) ? 2 : decDe(data.moneda)) : '';
+  F('capitalInicial').value = tieneCapital(data) ? montoATexto(data.capitalInicial, decDe(data.moneda)) : '';
   form.dataset.cotizacion = JSON.stringify({ valor: data.cotizacion ?? null, fecha: data.fechaCotizacion || null });
   F('id').value = data.id || ''; // los input hidden no se limpian con form.reset()
   if (!data.fechaInicio) F('fechaInicio').value = fmtISO(today());
