@@ -39,9 +39,17 @@ const AVISO_DIAS = 7; // resaltar vencimientos dentro de esta cantidad de días
 function load() {
   try {
     const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (data && Array.isArray(data.conceptos)) return data;
+    if (data && Array.isArray(data.conceptos)) return normalizar(data);
   } catch (e) { /* datos corruptos: empezar de cero */ }
   return { conceptos: [] };
+}
+// Ajusta conceptos guardados con versiones anteriores (p. ej. cripto cargada en BTC/ETH)
+function normalizar(data) {
+  for (const c of data.conceptos) {
+    const permitidas = TIPOS[c.tipo]?.monedas;
+    if (permitidas && !permitidas.includes(c.moneda)) { c.moneda = permitidas[0]; c.cotizacion = null; }
+  }
+  return data;
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
@@ -202,7 +210,8 @@ function renderList() {
     }
     if (tieneCotizacion(c)) meta.push(`cotiz. ${fmtCotiz(c.cotizacion)}${c.fechaCotizacion ? ` (${fmtDate(c.fechaCotizacion)})` : ''}`);
     const interes = c.tipo === 'plazo_fijo' && (c.tna || tieneInteresManual(c)) ? `<small>+${money(interesPF(c), c.moneda)}</small>` : '';
-    const pesos = tieneCotizacion(c) ? `<small>≈ ${money(enPesos(c, Number(c.monto)), 'ARS')}</small>` : '';
+    const pesos = tieneCotizacion(c) ? `<small>≈ ${money(enPesos(c, Number(c.monto)), 'ARS')}</small>`
+      : t.cotiz && c.moneda !== 'ARS' ? '<small class="sin-cotiz">Falta cotización</small>' : '';
     let dif = '';
     if (tieneReferencia(c)) {
       const n = difRef(c);
@@ -504,7 +513,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
-    state = { conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) };
+    state = normalizar({ conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
     toast('Copia importada');
