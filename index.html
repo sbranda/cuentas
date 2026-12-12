@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=23">
+  <link rel="stylesheet" href="styles.css?v=24">
 </head>
 <body>
   <header class="top">
@@ -39,10 +39,14 @@
     <section class="card">
       <div class="list-head">
         <h2>Conceptos</h2>
-        <select id="filter" aria-label="Filtrar por tipo">
-          <option value="">Todos</option>
-        </select>
+        <div class="list-tools">
+          <select id="filter" aria-label="Filtrar por tipo">
+            <option value="">Todos</option>
+          </select>
+          <button type="button" id="btn-orden" class="small" hidden>Ordenar</button>
+        </div>
       </div>
+      <p id="orden-ayuda" class="orden-ayuda" hidden>Arrastrá desde ⠿ o usá ▲ ▼ para cambiar el orden. Tocá <strong>Listo</strong> al terminar.</p>
       <ul id="list" class="list"></ul>
       <p id="empty" class="empty">Todavía no cargaste conceptos. Tocá <strong>＋</strong> para agregar efectivo, una cuenta o un plazo fijo.</p>
     </section>
@@ -134,6 +138,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=23"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>

@@ -137,3 +137,25 @@ label.check > input { width: 20px; height: 20px; flex: none; margin: 0; padding:
 
 .item .amount small.sin-cotiz { color: #c77d00; font-weight: 500; white-space: normal; }
 .item .amount small { white-space: normal; }
+
+/* Orden manual */
+.list-tools { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 70%; justify-content: flex-end; }
+.list-tools select { max-width: 100%; }
+.list-head .list-tools select { max-width: 100%; }
+.orden-ayuda { margin: 4px 0 8px; color: var(--muted); font-size: .85rem; }
+.list.ordenando .item { cursor: default; }
+.item .asa {
+  flex: none; width: 32px; height: 44px; display: grid; place-items: center; margin-right: -4px;
+  color: var(--muted); font-size: 1.4rem; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.item.arrastrando { background: var(--accent-soft); border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.18); position: relative; z-index: 1; }
+.item.arrastrando .asa { cursor: grabbing; }
+.item .orden { flex: none; display: grid; gap: 4px; }
+.item .orden .mover { width: 40px; height: 32px; padding: 0; font-size: .8rem; line-height: 1; }
+.item:first-child .mover[data-mover="-1"], .item:last-child .mover[data-mover="1"] { visibility: hidden; }
+body.ordenando .fab { display: none; }
+@media (max-width: 600px) {
+  .list.ordenando .item { gap: 8px; }
+  .list.ordenando .item .badge { display: none; }
+  .list.ordenando .item .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

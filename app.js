@@ -42,13 +42,19 @@ function load() {
     const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (data && Array.isArray(data.conceptos)) return normalizar(data);
   } catch (e) { /* datos corruptos: empezar de cero */ }
-  return { conceptos: [] };
+  return { conceptos: [], ordenManual: true };
 }
 // Ajusta conceptos guardados con versiones anteriores (p. ej. cripto cargada en BTC/ETH)
 function normalizar(data) {
   for (const c of data.conceptos) {
     const permitidas = TIPOS[c.tipo]?.monedas;
     if (permitidas && !permitidas.includes(c.moneda)) { c.moneda = permitidas[0]; c.cotizacion = null; }
+  }
+  // El orden de la lista es el del arreglo (se puede cambiar a mano). Los datos de versiones anteriores
+  // se ordenan una sola vez como se mostraban antes: por tipo y, dentro de cada tipo, de mayor a menor monto.
+  if (!data.ordenManual) {
+    data.conceptos.sort((a, b) => (a.tipo.localeCompare(b.tipo)) || (Number(b.monto) - Number(a.monto)));
+    data.ordenManual = true;
   }
   return data;
 }
@@ -200,9 +206,15 @@ function renderUpcoming() {
 
 function renderList() {
   const filtro = $('#filter').value;
-  const items = state.conceptos.filter(c => !filtro || c.tipo === filtro)
-    .sort((a, b) => (a.tipo.localeCompare(b.tipo)) || (Number(b.monto) - Number(a.monto)));
+  const items = state.conceptos.filter(c => !filtro || c.tipo === filtro);
   $('#empty').hidden = state.conceptos.length > 0;
+  $('#btn-orden').hidden = state.conceptos.length < 2;
+  if (state.conceptos.length < 2) ordenando = false;
+  $('#btn-orden').textContent = ordenando ? 'Listo' : 'Ordenar';
+  $('#btn-orden').classList.toggle('primary', ordenando);
+  $('#list').classList.toggle('ordenando', ordenando);
+  document.body.classList.toggle('ordenando', ordenando);
+  $('#orden-ayuda').hidden = !ordenando;
   $('#list').innerHTML = items.map(c => {
     const t = TIPOS[c.tipo] || TIPOS.otro;
     const meta = [t.label, c.banco].filter(Boolean);
@@ -228,10 +240,15 @@ function renderList() {
       const enArs = tieneCotizacion(c) && !refEnPesos(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
       dif = `<small class="${clsDif(n)}">${fmtDif(n, monedaDif(c))}${pct}</small>${enArs ? `<small class="${clsDif(n)}">${enArs.trim()}</small>` : ''}`;
     }
+    const orden = ordenando ? `<div class="orden">
+        <button type="button" class="mover" data-mover="-1" aria-label="Subir ${esc(c.nombre)}">▲</button>
+        <button type="button" class="mover" data-mover="1" aria-label="Bajar ${esc(c.nombre)}">▼</button>
+      </div>` : '';
+    const asa = ordenando ? '<div class="asa" aria-hidden="true" title="Arrastrar para mover">⠿</div>' : '';
     return `<li class="item" data-id="${c.id}">
-      <div class="badge">${t.icon}</div>
+      ${asa}<div class="badge">${t.icon}</div>
       <div class="main"><div class="name">${esc(c.nombre)}${extra}</div><div class="meta">${esc(meta.join(' · '))}</div></div>
-      <div class="amount">${money(c.monto, c.moneda)}${interes}${pesos}${dif}${capHtml(c)}</div>
+      <div class="amount">${money(c.monto, c.moneda)}${interes}${pesos}${dif}${capHtml(c)}</div>${orden}
     </li>`;
   }).join('');
 }
@@ -455,7 +472,12 @@ form.addEventListener('submit', e => {
   const historial = JSON.parse(form.dataset.historial || '[]');
   if (historial.length) c.historial = historial;
   const i = state.conceptos.findIndex(x => x.id === c.id);
-  if (i >= 0) state.conceptos[i] = c; else state.conceptos.push(c);
+  if (i >= 0) state.conceptos[i] = c;
+  else {
+    // Un concepto nuevo va después del último de su mismo tipo (o al final si no hay ninguno)
+    const ult = state.conceptos.map(x => x.tipo).lastIndexOf(c.tipo);
+    state.conceptos.splice(ult >= 0 ? ult + 1 : state.conceptos.length, 0, c);
+  }
   save();
   dlg.close();
   render();
@@ -482,7 +504,83 @@ $('#btn-delete').addEventListener('click', () => {
 $('#btn-add').addEventListener('click', () => openForm());
 $('#list').addEventListener('click', e => {
   const li = e.target.closest('[data-id]');
-  if (li) openForm(state.conceptos.find(x => x.id === li.dataset.id));
+  if (!li) return;
+  if (ordenando) {
+    const b = e.target.closest('[data-mover]');
+    if (b) mover(li.dataset.id, Number(b.dataset.mover));
+    return;
+  }
+  openForm(state.conceptos.find(x => x.id === li.dataset.id));
+});
+
+// ---------- Orden manual ----------
+let ordenando = false;
+$('#btn-orden').addEventListener('click', () => { ordenando = !ordenando; renderList(); });
+
+// Aplica un nuevo orden a los conceptos visibles (con filtro, los ocultos no se mueven de lugar)
+function aplicarOrden(ids) {
+  const set = new Set(ids);
+  const porId = new Map(state.conceptos.map(c => [c.id, c]));
+  let k = 0;
+  state.conceptos = state.conceptos.map(c => set.has(c.id) ? porId.get(ids[k++]) : c);
+  save();
+}
+function idsVisibles() { return [...$('#list').children].map(li => li.dataset.id); }
+
+function mover(id, delta) {
+  const ids = idsVisibles();
+  const i = ids.indexOf(id), j = i + delta;
+  if (i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  aplicarOrden(ids);
+  renderList();
+  // Mantener el foco en el mismo botón para poder seguir moviendo
+  const li = $('#list').querySelector(`[data-id="${id}"]`);
+  li?.querySelector(`[data-mover="${delta}"]`)?.focus();
+  li?.scrollIntoView({ block: 'nearest' });
+}
+
+// Arrastrar desde el asa (⠿): funciona con mouse, dedo o lápiz (pointer events)
+$('#list').addEventListener('pointerdown', e => {
+  const asa = e.target.closest('.asa');
+  if (!ordenando || !asa || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault();
+  const li = asa.closest('.item');
+  const lista = $('#list');
+  const inicial = idsVisibles().join();
+  li.classList.add('arrastrando');
+  asa.setPointerCapture(e.pointerId);
+  let ultimaY = e.clientY, raf = 0;
+  const reubicar = () => {
+    raf = 0;
+    const y = ultimaY;
+    const prev = li.previousElementSibling, next = li.nextElementSibling;
+    // Se mueven los vecinos y no el concepto arrastrado: sacarlo del DOM cortaría el arrastre
+    if (prev && y < prev.getBoundingClientRect().top + prev.offsetHeight / 2) lista.insertBefore(prev, li.nextElementSibling);
+    else if (next && y > next.getBoundingClientRect().top + next.offsetHeight / 2) lista.insertBefore(next, li);
+    else return;
+    raf = requestAnimationFrame(reubicar); // por si el dedo cruzó más de un concepto
+  };
+  const autoScroll = () => {
+    const margen = 60;
+    if (ultimaY < margen) window.scrollBy(0, -12);
+    else if (ultimaY > innerHeight - margen) window.scrollBy(0, 12);
+  };
+  const scrollTimer = setInterval(() => { autoScroll(); if (!raf) raf = requestAnimationFrame(reubicar); }, 30);
+  const mov = ev => { ultimaY = ev.clientY; if (!raf) raf = requestAnimationFrame(reubicar); };
+  const fin = () => {
+    clearInterval(scrollTimer);
+    cancelAnimationFrame(raf);
+    asa.removeEventListener('pointermove', mov);
+    asa.removeEventListener('pointerup', fin);
+    asa.removeEventListener('pointercancel', fin);
+    li.classList.remove('arrastrando');
+    const ids = idsVisibles();
+    if (ids.join() !== inicial) aplicarOrden(ids);
+  };
+  asa.addEventListener('pointermove', mov);
+  asa.addEventListener('pointerup', fin);
+  asa.addEventListener('pointercancel', fin);
 });
 $('#upcoming-list').addEventListener('click', e => {
   const b = e.target.closest('[data-renew]');
@@ -508,7 +606,7 @@ menu.addEventListener('click', e => {
   } else if (action === 'clear') {
     menu.hidden = true;
     if (confirm('¿Borrar todos los conceptos? Esta acción no se puede deshacer. Exportá una copia antes si la necesitás.')) {
-      state = { conceptos: [] };
+      state = { conceptos: [], ordenManual: true };
       save();
       render();
     }
@@ -524,7 +622,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
-    state = normalizar({ conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
     toast('Copia importada');
