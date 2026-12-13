@@ -124,6 +124,77 @@ function render() {
   renderList();
   renderRevision();
   renderHaberes();
+  renderCripto();
+}
+
+// ---------- Criptomonedas: muestra los conceptos BTC y ETH cargados en Resumen (no se cargan de nuevo) ----------
+const CRIPTOS = ['cripto_btc', 'cripto_eth'];
+function filaCripto(label, valor, cls = '') {
+  return `<div class="cr-fila${cls ? ' ' + cls : ''}"><span>${label}</span><span>${valor}</span></div>`;
+}
+function difCriptoHtml(n, moneda, base) {
+  return `<span class="${clsDif(n)}">${fmtDif(n, moneda)}${pctDe(n, base)}</span>`;
+}
+function renderCripto() {
+  const cs = state.conceptos.filter(c => CRIPTOS.includes(c.tipo));
+  $('#cripto-empty').hidden = cs.length > 0;
+  // Totales: en pesos (solo los que tienen cotización), por moneda (BTC / ETH) y ganancias en pesos
+  const tot = (lista) => {
+    const conCot = lista.filter(tieneCotizacion);
+    const conRef = lista.filter(tieneReferencia), conCap = lista.filter(tieneCapital);
+    return {
+      usd: lista.reduce((t, c) => t + (Number(c.monto) || 0), 0),
+      pesos: conCot.reduce((t, c) => t + montoEnPesos(c), 0),
+      sinCot: lista.length - conCot.length,
+      ref: conRef.length ? conRef.reduce((t, c) => t + difRef(c), 0) : null,
+      refBase: conRef.reduce((t, c) => t + Number(c.referencia), 0),
+      cap: conCap.length ? conCap.reduce((t, c) => t + difCap(c), 0) : null,
+      capBase: conCap.reduce((t, c) => t + Number(c.capitalInicial), 0),
+      ant: lista.some(cargoAnterior) ? lista.filter(cargoAnterior).reduce((t, c) => t + difAnt(c), 0) : null,
+    };
+  };
+  const subs = (d) =>
+    (d.ref != null ? `<span><span>Ganancia / pérdida (vs. referencia)</span>${difCriptoHtml(d.ref, 'ARS', d.refBase)}</span>` : '') +
+    (d.cap != null ? `<span><span>Ganancia / pérdida (vs. capital inicial)</span>${difCriptoHtml(d.cap, 'ARS', d.capBase)}</span>` : '') +
+    (d.ant != null ? `<span><span>Vs. revisión anterior</span>${difCriptoHtml(d.ant, 'USD')}</span>` : '') +
+    (d.sinCot ? `<span><span>Sin cotización (no suman en pesos)</span><span>${d.sinCot}</span></span>` : '');
+  if (!cs.length) { $('#cripto-summary').innerHTML = ''; $('#cripto-list').innerHTML = ''; return; }
+  const g = tot(cs);
+  const totalGen = totalGeneralPesos();
+  const parte = totalGen ? `<span><span>Parte del total general</span><span>${(g.pesos / totalGen * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%</span></span>` : '';
+  const hero = `<div class="tile general cripto"><div class="label">Total cripto en pesos</div><div class="value">${money(g.pesos, 'ARS')}</div><div class="sub">` +
+    `<span><span>En dólares</span><span>${money(g.usd, 'USD')}</span></span>${parte}${subs(g)}</div></div>`;
+  const porMoneda = CRIPTOS.filter(t => cs.some(c => c.tipo === t)).map(t => {
+    const d = tot(cs.filter(c => c.tipo === t));
+    const sigla = t === 'cripto_btc' ? 'BTC' : 'ETH';
+    return `<div class="tile moneda" data-moneda="${sigla}"><div class="label">${TIPOS[t].icon} ${sigla}</div><div class="value">${money(d.usd, 'USD')}</div><div class="sub">` +
+      `<span><span>En pesos (a cotización)</span><span>≈ ${money(d.pesos, 'ARS')}</span></span>${subs(d)}</div></div>`;
+  }).join('');
+  $('#cripto-summary').innerHTML = hero + porMoneda;
+
+  $('#cripto-list').innerHTML = cs.map(c => {
+    const t = TIPOS[c.tipo];
+    const cot = tieneCotizacion(c);
+    const filas = [
+      filaCripto('Monto', money(c.monto, c.moneda)),
+      cot ? filaCripto('Cotización', `${fmtCotiz(c.cotizacion)}${c.fechaCotizacion ? `<small>al ${fmtDate(c.fechaCotizacion)}</small>` : ''}`)
+        : filaCripto('Cotización', '<span class="sin-cotiz">Falta cotización</span>'),
+      cot ? filaCripto('En pesos', money(montoEnPesos(c), 'ARS'), 'destacada') : '',
+      cargoReferencia(c) ? filaCripto('Referencia (en pesos)', money(c.referencia, 'ARS')) : '',
+      tieneReferencia(c) ? filaCripto('Vs. referencia', difCriptoHtml(difRef(c), 'ARS', c.referencia)) : '',
+      cargoCapital(c) ? filaCripto('Capital inicial (en pesos)', money(c.capitalInicial, 'ARS')) : '',
+      tieneCapital(c) ? filaCripto('Vs. capital inicial', difCriptoHtml(difCap(c), 'ARS', c.capitalInicial)) : '',
+      cargoAnterior(c) ? filaCripto('Revisión anterior', money(c.saldoAnterior, c.moneda)) : '',
+      cargoAnterior(c) ? filaCripto('Vs. revisión anterior', difCriptoHtml(difAnt(c), c.moneda, c.saldoAnterior)) : '',
+    ].join('');
+    return `<li class="cripto-item" data-id="${c.id}">
+      <div class="cr-head"><div class="badge" data-tipo="${c.tipo}">${t.icon}</div>
+        <div class="main"><div class="name">${esc(c.nombre)}</div><div class="meta">${esc([t.label, c.banco].filter(Boolean).join(' · '))}</div></div>
+        <div class="cr-monto">${money(c.monto, c.moneda)}${cot ? `<small>≈ ${money(montoEnPesos(c), 'ARS')}</small>` : ''}</div></div>
+      <div class="cr-filas">${filas}</div>
+      ${c.notas ? `<p class="cr-notas">${esc(c.notas)}</p>` : ''}
+    </li>`;
+  }).join('');
 }
 
 // ---------- Haberes (sueldos): fecha, monto y detalle, del más reciente al más viejo ----------
@@ -672,6 +743,12 @@ $('#list').addEventListener('click', e => {
   openForm(state.conceptos.find(x => x.id === li.dataset.id));
 });
 
+// Cripto: tocar un concepto abre el mismo formulario de edición de Resumen
+$('#cripto-list').addEventListener('click', e => {
+  const li = e.target.closest('[data-id]');
+  if (li) openForm(state.conceptos.find(x => x.id === li.dataset.id));
+});
+
 // Historial de revisiones: botones y formulario
 $('#rev-total').dataset.dec = 2;
 $('#rev-total').addEventListener('input', onMontoInput);
@@ -734,12 +811,13 @@ $('#hab-form').addEventListener('submit', e => {
   renderHaberes();
 });
 
-// ---------- Pestañas: Resumen / Haberes ----------
+// ---------- Pestañas: Resumen / Haberes / Cripto ----------
 function mostrarPestana(nombre) {
-  if (!['resumen', 'haberes'].includes(nombre)) nombre = 'resumen';
+  if (!['resumen', 'haberes', 'cripto'].includes(nombre)) nombre = 'resumen';
   for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === nombre));
   $('#tab-resumen').hidden = nombre !== 'resumen';
   $('#tab-haberes').hidden = nombre !== 'haberes';
+  $('#tab-cripto').hidden = nombre !== 'cripto';
   $('#btn-add').hidden = nombre !== 'resumen';
   if (location.hash.slice(1) !== nombre) history.replaceState(null, '', nombre === 'resumen' ? location.pathname + location.search : '#' + nombre);
   window.scrollTo(0, 0);
