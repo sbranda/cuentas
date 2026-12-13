@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=27">
+  <link rel="stylesheet" href="styles.css?v=28">
 </head>
 <body>
   <header class="top">
@@ -20,6 +20,10 @@
       <button id="btn-install" class="ghost" hidden>Instalar</button>
       <button id="btn-menu" class="ghost" aria-label="Más opciones">⋯</button>
     </div>
+    <nav class="tabs" role="tablist" aria-label="Secciones">
+      <button type="button" role="tab" data-tab="resumen" aria-selected="true">Resumen</button>
+      <button type="button" role="tab" data-tab="revisiones" aria-selected="false">Revisiones</button>
+    </nav>
   </header>
 
   <div id="menu" class="menu" hidden>
@@ -29,6 +33,7 @@
   </div>
 
   <main>
+    <div id="tab-resumen" class="panel">
     <section id="summary" class="summary" aria-label="Totales"></section>
 
     <section id="upcoming" class="card" hidden>
@@ -51,8 +56,11 @@
       <p id="empty" class="empty">Todavía no cargaste conceptos. Tocá <strong>＋</strong> para agregar efectivo, una cuenta o un plazo fijo.</p>
     </section>
 
-    <section id="revision" class="card" hidden>
-      <h2>Revisiones</h2>
+    </div>
+
+    <div id="tab-revisiones" class="panel" hidden>
+    <section id="revision" class="card">
+      <h2>Historial (la más reciente arriba)</h2>
       <ul id="rev-hist" class="hist"></ul>
       <div class="rev-actions">
         <button type="button" id="btn-guardar-rev" class="primary small">Guardar la revisión de hoy</button>
@@ -80,6 +88,7 @@
         <ul id="revision-list" class="revision"></ul>
       </div>
     </section>
+    </div>
   </main>
 
   <button id="btn-add" class="fab" aria-label="Agregar concepto">＋</button>
@@ -173,6 +182,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=27"></script>
+  <script src="app.js?v=28"></script>
 </body>
 </html>

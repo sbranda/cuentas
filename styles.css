@@ -188,3 +188,14 @@ body.ordenando .fab { display: none; }
 .rev-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .rev-form { padding: 12px 0 0; }
 @media (max-width: 480px) { .hist li { font-size: .85rem; gap: 6px; } }
+
+/* Pestañas */
+.top { flex-wrap: wrap; padding-bottom: 0; }
+.top > h1, .top > .top-actions { margin-bottom: 8px; }
+.tabs { flex-basis: 100%; display: flex; gap: 4px; margin: 0 -16px; padding: 0 8px; }
+.tabs button {
+  flex: 1; max-width: 220px; border: 0; border-radius: 0; background: transparent; color: rgba(255,255,255,.75);
+  padding: 10px 12px; font-weight: 600; border-bottom: 3px solid transparent;
+}
+.tabs button[aria-selected="true"] { color: #fff; border-bottom-color: #fff; }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
