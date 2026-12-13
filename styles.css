@@ -174,9 +174,17 @@ body.ordenando .fab { display: none; }
 .revision li.total { border-top: 2px solid var(--line); }
 .revision li.total .rev-nombre { color: var(--accent); }
 .revision li.general { border-top-color: var(--accent); }
-.total-ant > input {
-  color: var(--text); font-size: 1rem; padding: 10px 12px; border-radius: 10px;
-  border: 1px solid var(--line); background: var(--bg); width: 100%; margin-bottom: 8px;
-}
 .rev-sub { font-size: .9rem; margin: 14px 0 4px; color: var(--muted); }
 #revision .calc { margin-bottom: 4px; }
+
+/* Historial de revisiones */
+.hist { list-style: none; margin: 0; padding: 0; }
+.hist li { display: grid; grid-template-columns: 1.1fr 1.2fr 1.2fr; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; align-items: baseline; }
+.hist li > span:not(:first-child) { text-align: right; }
+.hist li small { display: block; color: var(--muted); font-size: .75rem; font-weight: 400; }
+.hist li.hist-head { border-top: 0; padding: 0 0 4px; color: var(--muted); font-size: .8rem; }
+.hist li.guardada { cursor: pointer; }
+.hist li.actual { font-weight: 600; }
+.rev-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.rev-form { padding: 12px 0 0; }
+@media (max-width: 480px) { .hist li { font-size: .85rem; gap: 6px; } }

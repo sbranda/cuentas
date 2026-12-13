@@ -56,6 +56,12 @@ function normalizar(data) {
     data.conceptos.sort((a, b) => (a.tipo.localeCompare(b.tipo)) || (Number(b.monto) - Number(a.monto)));
     data.ordenManual = true;
   }
+  // El total anterior de una versión previa (un solo número) pasa a ser la primera revisión del historial
+  if (data.totalAnterior != null && data.totalAnterior !== '' && !isNaN(Number(data.totalAnterior)) && !(data.revisiones || []).length) {
+    data.revisiones = [{ id: uid(), fecha: '', total: Number(data.totalAnterior) }];
+  }
+  delete data.totalAnterior;
+  if (!Array.isArray(data.revisiones)) data.revisiones = [];
   return data;
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -143,21 +149,53 @@ function updateAnt() {
 function totalGeneralPesos() {
   return state.conceptos.filter(c => c.moneda === 'ARS' || tieneCotizacion(c)).reduce((t, c) => t + montoEnPesos(c), 0);
 }
-function cargoTotalAnterior() { return state.totalAnterior != null && state.totalAnterior !== '' && !isNaN(Number(state.totalAnterior)); }
-function renderTotalAnterior() {
-  const el = $('#total-anterior');
-  if (document.activeElement !== el) el.value = cargoTotalAnterior() ? montoATexto(state.totalAnterior) : '';
-  const out = $('#total-anterior-calc');
-  out.className = 'calc';
-  if (!cargoTotalAnterior()) { out.textContent = ''; return; }
-  const act = totalGeneralPesos(), n = act - Number(state.totalAnterior);
-  out.textContent = `Anterior: ${money(state.totalAnterior, 'ARS')}\nActual: ${money(act, 'ARS')}\nDiferencia: ${fmtDif(n, 'ARS')}${pctDe(n, state.totalAnterior)}`;
-  if (clsDif(n)) out.classList.add(clsDif(n));
+// ---------- Historial de revisiones ----------
+// Cada revisión guarda la fecha y el total general en pesos. Se muestran de la más nueva a la más vieja,
+// cada una con la diferencia contra la anterior. La de hoy se guarda con el botón; las viejas se pueden cargar a mano.
+function revisionesOrdenadas() {
+  return [...(state.revisiones || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+}
+function ultimaRevisionAntesDeHoy() {
+  const hoy = fmtISO(today());
+  return revisionesOrdenadas().find(r => !r.fecha || r.fecha < hoy) || null;
+}
+function renderHistorial() {
+  const hoy = fmtISO(today());
+  const revs = revisionesOrdenadas();
+  const hayHoy = revs.some(r => r.fecha === hoy);
+  const filas = [];
+  if (!hayHoy) filas.push({ actual: true, fecha: hoy, total: totalGeneralPesos() });
+  filas.push(...revs);
+  $('#rev-hist').innerHTML = `<li class="hist-head"><span>Fecha</span><span>Total en pesos</span><span>Diferencia</span></li>` + filas.map((r, i) => {
+    const prev = filas[i + 1];
+    const n = prev ? Number(r.total) - Number(prev.total) : null;
+    const fecha = r.actual ? `${fmtDate(r.fecha)} <small>actual, sin guardar</small>` : r.fecha ? fmtDate(r.fecha) : '<small>sin fecha</small>';
+    return `<li class="${r.actual ? 'actual' : 'guardada'}"${r.actual ? '' : ` data-rev="${r.id}"`}>
+      <span>${fecha}</span><span>${money(r.total, 'ARS')}</span>
+      <span class="${n == null ? '' : clsDif(n)}">${n == null ? '—' : `${fmtDif(n, 'ARS')}<small>${pctDe(n, prev.total).trim()}</small>`}</span>
+    </li>`;
+  }).join('');
+  $('#btn-guardar-rev').textContent = hayHoy ? 'Actualizar la revisión de hoy' : 'Guardar la revisión de hoy';
+}
+function abrirRevForm(r) {
+  $('#rev-form').hidden = false;
+  $('#rev-form').dataset.id = r?.id || '';
+  $('#rev-fecha').value = r?.fecha || '';
+  $('#rev-total').value = r ? montoATexto(r.total) : '';
+  $('#rev-borrar').hidden = !r;
+  $('#rev-form-titulo').textContent = r ? 'Editar revisión' : 'Cargar una revisión anterior';
+  $('#rev-fecha').focus();
+}
+function guardarRevision(rev) {
+  state.revisiones = (state.revisiones || []).filter(r => r.id !== rev.id && !(rev.fecha && r.fecha === rev.fecha));
+  state.revisiones.push(rev);
+  save();
+  render();
 }
 
 function renderRevision() {
   $('#revision').hidden = !state.conceptos.length;
-  renderTotalAnterior();
+  renderHistorial();
   const con = state.conceptos.filter(cargoAnterior);
   $('#revision-detalle').hidden = !con.length;
   if (!con.length) { $('#revision-list').innerHTML = ''; return; }
@@ -222,8 +260,9 @@ function difGeneralHtml() {
 }
 
 function difTotalAntHtml() {
-  if (!cargoTotalAnterior()) return '';
-  const n = totalGeneralPesos() - Number(state.totalAnterior);
+  const ant = ultimaRevisionAntesDeHoy();
+  if (!ant) return '';
+  const n = totalGeneralPesos() - Number(ant.total);
   return `<span><span>Diferencia vs. revisión anterior</span><span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span></span>`;
 }
 
@@ -605,18 +644,36 @@ $('#list').addEventListener('click', e => {
   openForm(state.conceptos.find(x => x.id === li.dataset.id));
 });
 
-// Total general de la revisión anterior (un solo número, en pesos)
-const totAnt = $('#total-anterior');
-totAnt.dataset.dec = 2;
-totAnt.addEventListener('input', e => {
-  onMontoInput(e);
-  const v = totAnt.value.trim();
-  if (v) state.totalAnterior = parseMonto(v); else delete state.totalAnterior;
-  save();
-  renderSummary();
-  renderTotalAnterior();
+// Historial de revisiones: botones y formulario
+$('#rev-total').dataset.dec = 2;
+$('#rev-total').addEventListener('input', onMontoInput);
+$('#rev-total').addEventListener('blur', e => aplicarFormato(e.target));
+$('#btn-guardar-rev').addEventListener('click', () => {
+  const hoy = fmtISO(today());
+  const prev = (state.revisiones || []).find(r => r.fecha === hoy);
+  guardarRevision({ id: prev?.id || uid(), fecha: hoy, total: Math.round(totalGeneralPesos() * 100) / 100 });
+  toast('Revisión guardada');
 });
-totAnt.addEventListener('blur', () => aplicarFormato(totAnt));
+$('#btn-rev-manual').addEventListener('click', () => abrirRevForm(null));
+$('#rev-hist').addEventListener('click', e => {
+  const li = e.target.closest('[data-rev]');
+  if (li) abrirRevForm((state.revisiones || []).find(r => r.id === li.dataset.rev));
+});
+$('#rev-cancelar').addEventListener('click', () => { $('#rev-form').hidden = true; });
+$('#rev-borrar').addEventListener('click', () => {
+  const id = $('#rev-form').dataset.id;
+  if (!confirm('¿Eliminar esta revisión?')) return;
+  state.revisiones = (state.revisiones || []).filter(r => r.id !== id);
+  $('#rev-form').hidden = true;
+  save();
+  render();
+});
+$('#rev-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!$('#rev-fecha').value || !$('#rev-total').value.trim()) return;
+  guardarRevision({ id: $('#rev-form').dataset.id || uid(), fecha: $('#rev-fecha').value, total: parseMonto($('#rev-total').value) });
+  $('#rev-form').hidden = true;
+});
 
 // ---------- Orden manual ----------
 let ordenando = false;
@@ -727,7 +784,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
-    state = normalizar({ ordenManual: !!data.ordenManual, ...(data.totalAnterior != null ? { totalAnterior: data.totalAnterior } : {}), conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
     toast('Copia importada');
