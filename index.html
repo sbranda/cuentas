@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=30">
+  <link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body>
   <header class="top">
@@ -23,6 +23,7 @@
     <nav class="tabs" role="tablist" aria-label="Secciones">
       <button type="button" role="tab" data-tab="resumen" aria-selected="true">Resumen</button>
       <button type="button" role="tab" data-tab="haberes" aria-selected="false">Haberes</button>
+      <button type="button" role="tab" data-tab="cripto" aria-selected="false">Cripto</button>
     </nav>
   </header>
 
@@ -118,6 +119,15 @@
       </form>
     </section>
     </div>
+
+    <div id="tab-cripto" class="panel" hidden>
+    <section id="cripto-summary" class="summary" aria-label="Totales de criptomonedas"></section>
+    <section class="card">
+      <h2><span class="h-ico" aria-hidden="true">₿</span>Criptomonedas <small class="h-note">(datos de la pestaña Resumen)</small></h2>
+      <ul id="cripto-list" class="cripto-list"></ul>
+      <p id="cripto-empty" class="empty">No hay conceptos de cripto. Cargalos en <strong>Resumen</strong> con el tipo <strong>Cripto - BTC</strong> o <strong>Cripto - ETH</strong> y aparecen acá solos.</p>
+    </section>
+    </div>
   </main>
 
   <button id="btn-add" class="fab" aria-label="Agregar concepto">＋</button>
@@ -211,6 +221,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=30"></script>
+  <script src="app.js?v=31"></script>
 </body>
 </html>
