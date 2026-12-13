@@ -139,10 +139,28 @@ function updateAnt() {
 }
 
 // Al final de la página: saldo anterior, actual y diferencia de cada concepto, con totales por moneda y en pesos
+// Total general actual en pesos: lo que está en pesos + lo convertido con la cotización cargada
+function totalGeneralPesos() {
+  return state.conceptos.filter(c => c.moneda === 'ARS' || tieneCotizacion(c)).reduce((t, c) => t + montoEnPesos(c), 0);
+}
+function cargoTotalAnterior() { return state.totalAnterior != null && state.totalAnterior !== '' && !isNaN(Number(state.totalAnterior)); }
+function renderTotalAnterior() {
+  const el = $('#total-anterior');
+  if (document.activeElement !== el) el.value = cargoTotalAnterior() ? montoATexto(state.totalAnterior) : '';
+  const out = $('#total-anterior-calc');
+  out.className = 'calc';
+  if (!cargoTotalAnterior()) { out.textContent = ''; return; }
+  const act = totalGeneralPesos(), n = act - Number(state.totalAnterior);
+  out.textContent = `Anterior: ${money(state.totalAnterior, 'ARS')}\nActual: ${money(act, 'ARS')}\nDiferencia: ${fmtDif(n, 'ARS')}${pctDe(n, state.totalAnterior)}`;
+  if (clsDif(n)) out.classList.add(clsDif(n));
+}
+
 function renderRevision() {
+  $('#revision').hidden = !state.conceptos.length;
+  renderTotalAnterior();
   const con = state.conceptos.filter(cargoAnterior);
-  $('#revision').hidden = !con.length;
-  if (!con.length) return;
+  $('#revision-detalle').hidden = !con.length;
+  if (!con.length) { $('#revision-list').innerHTML = ''; return; }
   const fila = (nombre, ant, act, n, moneda, cls = '') => `<li class="${cls}">
       <div class="rev-nombre">${nombre}</div>
       <div class="rev-montos">
@@ -203,6 +221,12 @@ function difGeneralHtml() {
   return `<span><span>Ganancia / pérdida (vs. referencia)</span><span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span></span>`;
 }
 
+function difTotalAntHtml() {
+  if (!cargoTotalAnterior()) return '';
+  const n = totalGeneralPesos() - Number(state.totalAnterior);
+  return `<span><span>Diferencia vs. revisión anterior</span><span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span></span>`;
+}
+
 function renderSummary() {
   const porMoneda = {};
   for (const c of state.conceptos) {
@@ -233,7 +257,7 @@ function renderSummary() {
       `<span><span>En pesos</span><span>${money(pesos, 'ARS')}</span></span>` +
       `<span><span>En moneda extranjera (a cotización)</span><span>${money(conv, 'ARS')}</span></span>` +
       (intereses ? `<span><span>Intereses a cobrar</span><span>+${money(intereses, 'ARS')}</span></span>` : '') +
-      difGeneralHtml() + difCapGeneralHtml() +
+      difGeneralHtml() + difCapGeneralHtml() + difTotalAntHtml() +
       `${faltan}</div></div>`;
   }
   $('#summary').innerHTML = general + monedas.map(m => {
@@ -581,6 +605,19 @@ $('#list').addEventListener('click', e => {
   openForm(state.conceptos.find(x => x.id === li.dataset.id));
 });
 
+// Total general de la revisión anterior (un solo número, en pesos)
+const totAnt = $('#total-anterior');
+totAnt.dataset.dec = 2;
+totAnt.addEventListener('input', e => {
+  onMontoInput(e);
+  const v = totAnt.value.trim();
+  if (v) state.totalAnterior = parseMonto(v); else delete state.totalAnterior;
+  save();
+  renderSummary();
+  renderTotalAnterior();
+});
+totAnt.addEventListener('blur', () => aplicarFormato(totAnt));
+
 // ---------- Orden manual ----------
 let ordenando = false;
 $('#btn-orden').addEventListener('click', () => { ordenando = !ordenando; renderList(); });
@@ -690,7 +727,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
-    state = normalizar({ ordenManual: !!data.ordenManual, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, ...(data.totalAnterior != null ? { totalAnterior: data.totalAnterior } : {}), conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
     toast('Copia importada');
