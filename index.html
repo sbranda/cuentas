@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=28">
+  <link rel="stylesheet" href="styles.css?v=29">
 </head>
 <body>
   <header class="top">
@@ -22,7 +22,7 @@
     </div>
     <nav class="tabs" role="tablist" aria-label="Secciones">
       <button type="button" role="tab" data-tab="resumen" aria-selected="true">Resumen</button>
-      <button type="button" role="tab" data-tab="revisiones" aria-selected="false">Revisiones</button>
+      <button type="button" role="tab" data-tab="haberes" aria-selected="false">Haberes</button>
     </nav>
   </header>
 
@@ -56,11 +56,9 @@
       <p id="empty" class="empty">Todavía no cargaste conceptos. Tocá <strong>＋</strong> para agregar efectivo, una cuenta o un plazo fijo.</p>
     </section>
 
-    </div>
 
-    <div id="tab-revisiones" class="panel" hidden>
     <section id="revision" class="card">
-      <h2>Historial (la más reciente arriba)</h2>
+      <h2>Revisiones (la más reciente arriba)</h2>
       <ul id="rev-hist" class="hist"></ul>
       <div class="rev-actions">
         <button type="button" id="btn-guardar-rev" class="primary small">Guardar la revisión de hoy</button>
@@ -87,6 +85,37 @@
         <h3 class="rev-sub">Por concepto</h3>
         <ul id="revision-list" class="revision"></ul>
       </div>
+    </section>
+    </div>
+
+    <div id="tab-haberes" class="panel" hidden>
+    <section class="card">
+      <h2>Haberes (el más reciente arriba)</h2>
+      <ul id="hab-list" class="hist"></ul>
+      <p id="hab-empty" class="empty">Todavía no cargaste haberes. Tocá <strong>Agregar haber</strong> para cargar el primero.</p>
+      <div class="rev-actions">
+        <button type="button" id="btn-hab-nuevo" class="primary small">Agregar haber</button>
+      </div>
+      <form id="hab-form" class="rev-form" hidden>
+        <h3 id="hab-form-titulo" class="rev-sub">Nuevo haber</h3>
+        <div class="row">
+          <label>Fecha
+            <input id="hab-fecha" type="date" required>
+          </label>
+          <label>Monto en pesos
+            <input id="hab-monto" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 1.250.000" required>
+          </label>
+        </div>
+        <label>Detalle (opcional)
+          <input id="hab-detalle" autocomplete="off" placeholder="Ej: Sueldo noviembre">
+        </label>
+        <div class="actions">
+          <button type="button" id="hab-borrar" class="danger ghost" hidden>Eliminar</button>
+          <span class="spacer"></span>
+          <button type="button" id="hab-cancelar" class="ghost">Cancelar</button>
+          <button type="submit" class="primary">Guardar</button>
+        </div>
+      </form>
     </section>
     </div>
   </main>
@@ -182,6 +211,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=28"></script>
+  <script src="app.js?v=29"></script>
 </body>
 </html>

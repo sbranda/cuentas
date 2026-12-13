@@ -62,6 +62,7 @@ function normalizar(data) {
   }
   delete data.totalAnterior;
   if (!Array.isArray(data.revisiones)) data.revisiones = [];
+  if (!Array.isArray(data.haberes)) data.haberes = [];
   return data;
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -122,6 +123,34 @@ function render() {
   renderUpcoming();
   renderList();
   renderRevision();
+  renderHaberes();
+}
+
+// ---------- Haberes (sueldos): fecha, monto y detalle, del más reciente al más viejo ----------
+function haberesOrdenados() {
+  return [...(state.haberes || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+}
+function renderHaberes() {
+  const habs = haberesOrdenados();
+  $('#hab-empty').hidden = habs.length > 0;
+  $('#hab-list').innerHTML = !habs.length ? '' : `<li class="hist-head"><span>Fecha</span><span>Monto</span><span>Diferencia</span></li>` + habs.map((h, i) => {
+    const prev = habs[i + 1];
+    const n = prev ? Number(h.monto) - Number(prev.monto) : null;
+    return `<li class="guardada" data-hab="${h.id}">
+      <span>${fmtDate(h.fecha)}${h.detalle ? `<small>${esc(h.detalle)}</small>` : ''}</span><span>${money(h.monto, 'ARS')}</span>
+      <span class="${n == null ? '' : clsDif(n)}">${n == null ? '—' : `${fmtDif(n, 'ARS')}<small>${pctDe(n, prev.monto).trim()}</small>`}</span>
+    </li>`;
+  }).join('');
+}
+function abrirHabForm(h) {
+  $('#hab-form').hidden = false;
+  $('#hab-form').dataset.id = h?.id || '';
+  $('#hab-fecha').value = h?.fecha || fmtISO(today());
+  $('#hab-monto').value = h ? montoATexto(h.monto) : '';
+  $('#hab-detalle').value = h?.detalle || '';
+  $('#hab-borrar').hidden = !h;
+  $('#hab-form-titulo').textContent = h ? 'Editar haber' : 'Nuevo haber';
+  $('#hab-monto').focus();
 }
 
 // ---------- Revisión anterior ----------
@@ -674,12 +703,43 @@ $('#rev-form').addEventListener('submit', e => {
   $('#rev-form').hidden = true;
 });
 
-// ---------- Pestañas: Resumen / Revisiones ----------
+// Haberes: botones y formulario
+$('#hab-monto').dataset.dec = 2;
+$('#hab-monto').addEventListener('input', onMontoInput);
+$('#hab-monto').addEventListener('blur', e => aplicarFormato(e.target));
+$('#btn-hab-nuevo').addEventListener('click', () => abrirHabForm(null));
+$('#hab-list').addEventListener('click', e => {
+  const li = e.target.closest('[data-hab]');
+  if (li) abrirHabForm((state.haberes || []).find(h => h.id === li.dataset.hab));
+});
+$('#hab-cancelar').addEventListener('click', () => { $('#hab-form').hidden = true; });
+$('#hab-borrar').addEventListener('click', () => {
+  const id = $('#hab-form').dataset.id;
+  if (!confirm('¿Eliminar este haber?')) return;
+  state.haberes = (state.haberes || []).filter(h => h.id !== id);
+  $('#hab-form').hidden = true;
+  save();
+  renderHaberes();
+});
+$('#hab-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!$('#hab-fecha').value || !$('#hab-monto').value.trim()) return;
+  const h = { id: $('#hab-form').dataset.id || uid(), fecha: $('#hab-fecha').value, monto: parseMonto($('#hab-monto').value) };
+  const detalle = $('#hab-detalle').value.trim();
+  if (detalle) h.detalle = detalle;
+  state.haberes = (state.haberes || []).filter(x => x.id !== h.id);
+  state.haberes.push(h);
+  $('#hab-form').hidden = true;
+  save();
+  renderHaberes();
+});
+
+// ---------- Pestañas: Resumen / Haberes ----------
 function mostrarPestana(nombre) {
-  if (!['resumen', 'revisiones'].includes(nombre)) nombre = 'resumen';
+  if (!['resumen', 'haberes'].includes(nombre)) nombre = 'resumen';
   for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === nombre));
   $('#tab-resumen').hidden = nombre !== 'resumen';
-  $('#tab-revisiones').hidden = nombre !== 'revisiones';
+  $('#tab-haberes').hidden = nombre !== 'haberes';
   $('#btn-add').hidden = nombre !== 'resumen';
   if (location.hash.slice(1) !== nombre) history.replaceState(null, '', nombre === 'resumen' ? location.pathname + location.search : '#' + nombre);
   window.scrollTo(0, 0);
@@ -799,7 +859,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
-    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
     toast('Copia importada');
