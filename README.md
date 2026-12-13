@@ -10,6 +10,7 @@ Se publica en GitHub Pages: https://sbranda.github.io/cuentas/
 - Plazos fijos: fecha de constitución, plazo en días, TNA, vencimiento (se calcula solo), renovación automática y si se renueva con intereses. Muestra el interés estimado, el total al vencimiento y la TEA.
 - Totales por moneda y por tipo, intereses a cobrar y próximos vencimientos (resaltados cuando faltan 7 días o menos).
 - Botón **Renovar** en cada vencimiento: arranca un período nuevo desde la fecha de vencimiento (sumando intereses si corresponde) y guarda el período anterior en el historial.
+- Saldo de la revisión anterior (opcional, por concepto): muestra la diferencia con el monto actual y, al final, una comparación con anterior, actual y diferencia de cada concepto, totales por moneda y total general en pesos.
 - Exportar e importar una copia en JSON desde el menú ⋯.
 
 Los datos se guardan solo en el navegador (localStorage) del dispositivo. No se envían a ningún servidor, así que conviene exportar una copia de vez en cuando.

@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=24">
+  <link rel="stylesheet" href="styles.css?v=25">
 </head>
 <body>
   <header class="top">
@@ -50,6 +50,11 @@
       <ul id="list" class="list"></ul>
       <p id="empty" class="empty">Todavía no cargaste conceptos. Tocá <strong>＋</strong> para agregar efectivo, una cuenta o un plazo fijo.</p>
     </section>
+
+    <section id="revision" class="card" hidden>
+      <h2>Comparación con la revisión anterior</h2>
+      <ul id="revision-list" class="revision"></ul>
+    </section>
   </main>
 
   <button id="btn-add" class="fab" aria-label="Agregar concepto">＋</button>
@@ -79,6 +84,11 @@
           <input name="monto" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" required>
         </label>
       </div>
+
+      <label><span>Saldo de la revisión anterior<span id="ant-moneda"></span> (opcional)</span>
+        <input name="saldoAnterior" type="text" inputmode="decimal" autocomplete="off" placeholder="Lo que tenía en la revisión pasada">
+      </label>
+      <p id="ant-calc" class="calc"></p>
 
       <label><span id="ref-label">Valor de referencia (opcional)</span>
         <input name="referencia" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: lo que invertiste">
@@ -138,6 +148,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=24"></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>
