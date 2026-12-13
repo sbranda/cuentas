@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=26">
+  <link rel="stylesheet" href="styles.css?v=27">
 </head>
 <body>
   <header class="top">
@@ -52,11 +52,29 @@
     </section>
 
     <section id="revision" class="card" hidden>
-      <h2>Comparación con la revisión anterior</h2>
-      <label class="total-ant">Total general de la revisión anterior (en pesos)
-        <input id="total-anterior" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 3.500.000">
-      </label>
-      <p id="total-anterior-calc" class="calc"></p>
+      <h2>Revisiones</h2>
+      <ul id="rev-hist" class="hist"></ul>
+      <div class="rev-actions">
+        <button type="button" id="btn-guardar-rev" class="primary small">Guardar la revisión de hoy</button>
+        <button type="button" id="btn-rev-manual" class="small">Cargar una anterior</button>
+      </div>
+      <form id="rev-form" class="rev-form" hidden>
+        <h3 id="rev-form-titulo" class="rev-sub">Cargar una revisión anterior</h3>
+        <div class="row">
+          <label>Fecha
+            <input id="rev-fecha" type="date" required>
+          </label>
+          <label>Total en pesos
+            <input id="rev-total" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 3.500.000" required>
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" id="rev-borrar" class="danger ghost" hidden>Eliminar</button>
+          <span class="spacer"></span>
+          <button type="button" id="rev-cancelar" class="ghost">Cancelar</button>
+          <button type="submit" class="primary">Guardar</button>
+        </div>
+      </form>
       <div id="revision-detalle">
         <h3 class="rev-sub">Por concepto</h3>
         <ul id="revision-list" class="revision"></ul>
@@ -155,6 +173,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=26"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>
