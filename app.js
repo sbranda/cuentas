@@ -337,7 +337,7 @@ function renderSummary() {
     const cap = d.conCap ? `<span><span>Ganancia / pérdida (vs. capital inicial)</span><span class="${clsDif(d.difCap)}">${fmtDif(d.difCap, m)}</span></span>` : '';
     const capArs = d.conCapArs ? `<span><span>Ganancia / pérdida (vs. capital inicial, en pesos)</span><span class="${clsDif(d.difCapArs)}">${fmtDif(d.difCapArs, 'ARS')}</span></span>` : '';
     const pesos = d.pesos ? `<span><span>En pesos (a cotización)</span><span>≈ ${money(d.pesos, 'ARS')}</span></span>` : '';
-    return `<div class="tile"><div class="label">Total ${esc(m)}</div><div class="value">${money(d.total, m)}</div><div class="sub">${sub}${int}${pesos}${dif}${difArs}${cap}${capArs}</div></div>`;
+    return `<div class="tile moneda" data-moneda="${esc(m)}"><div class="label">Total ${esc(m)}</div><div class="value">${money(d.total, m)}</div><div class="sub">${sub}${int}${pesos}${dif}${difArs}${cap}${capArs}</div></div>`;
   }).join('');
 }
 
@@ -399,7 +399,7 @@ function renderList() {
       </div>` : '';
     const asa = ordenando ? '<div class="asa" aria-hidden="true" title="Arrastrar para mover">⠿</div>' : '';
     return `<li class="item" data-id="${c.id}">
-      ${asa}<div class="badge">${t.icon}</div>
+      ${asa}<div class="badge" data-tipo="${c.tipo}">${t.icon}</div>
       <div class="main"><div class="name">${esc(c.nombre)}${extra}</div><div class="meta">${esc(meta.join(' · '))}</div></div>
       <div class="amount">${money(c.monto, c.moneda)}${interes}${pesos}${dif}${capHtml(c)}${antHtml(c)}</div>${orden}
     </li>`;

@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Resumen de Cuentas</title>
   <meta name="description" content="Resumen de efectivo, cuentas y plazos fijos">
-  <meta name="theme-color" content="#1f6f5c">
+  <meta name="theme-color" content="#0f766e">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=29">
+  <link rel="stylesheet" href="styles.css?v=30">
 </head>
 <body>
   <header class="top">
-    <h1>Resumen de Cuentas</h1>
+    <h1><span class="logo" aria-hidden="true">💰</span>Resumen de Cuentas</h1>
     <div class="top-actions">
       <button id="btn-install" class="ghost" hidden>Instalar</button>
       <button id="btn-menu" class="ghost" aria-label="Más opciones">⋯</button>
@@ -37,13 +37,13 @@
     <section id="summary" class="summary" aria-label="Totales"></section>
 
     <section id="upcoming" class="card" hidden>
-      <h2>Próximos vencimientos</h2>
+      <h2><span class="h-ico" aria-hidden="true">⏰</span>Próximos vencimientos</h2>
       <ul id="upcoming-list" class="upcoming"></ul>
     </section>
 
     <section class="card">
       <div class="list-head">
-        <h2>Conceptos</h2>
+        <h2><span class="h-ico" aria-hidden="true">📋</span>Conceptos</h2>
         <div class="list-tools">
           <select id="filter" aria-label="Filtrar por tipo">
             <option value="">Todos</option>
@@ -58,7 +58,7 @@
 
 
     <section id="revision" class="card">
-      <h2>Revisiones (la más reciente arriba)</h2>
+      <h2><span class="h-ico" aria-hidden="true">🔍</span>Revisiones <small class="h-note">(la más reciente arriba)</small></h2>
       <ul id="rev-hist" class="hist"></ul>
       <div class="rev-actions">
         <button type="button" id="btn-guardar-rev" class="primary small">Guardar la revisión de hoy</button>
@@ -90,7 +90,7 @@
 
     <div id="tab-haberes" class="panel" hidden>
     <section class="card">
-      <h2>Haberes (el más reciente arriba)</h2>
+      <h2><span class="h-ico" aria-hidden="true">💼</span>Haberes <small class="h-note">(el más reciente arriba)</small></h2>
       <ul id="hab-list" class="hist"></ul>
       <p id="hab-empty" class="empty">Todavía no cargaste haberes. Tocá <strong>Agregar haber</strong> para cargar el primero.</p>
       <div class="rev-actions">
@@ -211,6 +211,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=29"></script>
+  <script src="app.js?v=30"></script>
 </body>
 </html>
