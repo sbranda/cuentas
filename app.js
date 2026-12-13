@@ -115,6 +115,68 @@ function render() {
   renderSummary();
   renderUpcoming();
   renderList();
+  renderRevision();
+}
+
+// ---------- Revisión anterior ----------
+// Saldo de la revisión anterior: se carga a mano, en la moneda del concepto, y se compara con el monto actual.
+function cargoAnterior(c) { return c.saldoAnterior != null && c.saldoAnterior !== '' && !isNaN(Number(c.saldoAnterior)); }
+function difAnt(c) { return (Number(c.monto) || 0) - Number(c.saldoAnterior); }
+function antHtml(c) {
+  if (!cargoAnterior(c)) return '';
+  const n = difAnt(c);
+  return `<small class="${clsDif(n)}">vs. anterior: ${fmtDif(n, c.moneda)}${pctDe(n, c.saldoAnterior)}</small>`;
+}
+function updateAnt() {
+  const c = readForm();
+  const out = $('#ant-calc');
+  out.className = 'calc';
+  if (!cargoAnterior(c) || !F('monto').value.trim()) { out.textContent = ''; return; }
+  const n = difAnt(c);
+  const enArs = c.moneda !== 'ARS' && tieneCotizacion(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
+  out.textContent = `Desde la revisión anterior: ${fmtDif(n, c.moneda)}${pctDe(n, c.saldoAnterior)}${enArs}`;
+  if (clsDif(n)) out.classList.add(clsDif(n));
+}
+
+// Al final de la página: saldo anterior, actual y diferencia de cada concepto, con totales por moneda y en pesos
+function renderRevision() {
+  const con = state.conceptos.filter(cargoAnterior);
+  $('#revision').hidden = !con.length;
+  if (!con.length) return;
+  const fila = (nombre, ant, act, n, moneda, cls = '') => `<li class="${cls}">
+      <div class="rev-nombre">${nombre}</div>
+      <div class="rev-montos">
+        <span><small>Anterior</small>${ant}</span>
+        <span><small>Actual</small>${act}</span>
+        <span class="${n == null ? '' : clsDif(n)}"><small>Diferencia</small>${n == null ? '—' : fmtDif(n, moneda)}</span>
+      </div>
+    </li>`;
+  const filas = state.conceptos.map(c => {
+    const t = TIPOS[c.tipo] || TIPOS.otro;
+    const nombre = `${t.icon} ${esc(c.nombre)}`;
+    if (!cargoAnterior(c)) return fila(nombre, '—', money(c.monto, c.moneda), null, c.moneda, 'sin-ant');
+    const n = difAnt(c);
+    return fila(nombre, money(c.saldoAnterior, c.moneda), money(c.monto, c.moneda), n, c.moneda);
+  }).join('');
+  // Totales: solo los conceptos que tienen saldo anterior, para que la diferencia sea comparable
+  const porMoneda = {};
+  for (const c of con) {
+    const m = (porMoneda[c.moneda] ||= { ant: 0, act: 0 });
+    m.ant += Number(c.saldoAnterior); m.act += Number(c.monto) || 0;
+  }
+  const monedas = Object.keys(porMoneda).sort((a, b) => (a === 'ARS' ? -1 : b === 'ARS' ? 1 : a.localeCompare(b)));
+  const todos = con.length === state.conceptos.length;
+  let totales = monedas.map(m => {
+    const d = porMoneda[m];
+    return fila(`Total ${esc(m)}${todos ? '' : ' (con saldo anterior)'}`, money(d.ant, m), money(d.act, m), d.act - d.ant, m, 'total');
+  }).join('');
+  const enArs = con.filter(c => c.moneda === 'ARS' || tieneCotizacion(c));
+  if (monedas.length > 1 && enArs.length) {
+    const ant = enArs.reduce((t, c) => t + (c.moneda === 'ARS' ? Number(c.saldoAnterior) : enPesos(c, Number(c.saldoAnterior))), 0);
+    const act = enArs.reduce((t, c) => t + montoEnPesos(c), 0);
+    totales += fila('Total general en pesos (a cotización actual)', money(ant, 'ARS'), money(act, 'ARS'), act - ant, 'ARS', 'total general');
+  }
+  $('#revision-list').innerHTML = filas + totales;
 }
 
 // Capital inicial (Inversiones Online y Cripto): campo aparte del valor de referencia.
@@ -248,7 +310,7 @@ function renderList() {
     return `<li class="item" data-id="${c.id}">
       ${asa}<div class="badge">${t.icon}</div>
       <div class="main"><div class="name">${esc(c.nombre)}${extra}</div><div class="meta">${esc(meta.join(' · '))}</div></div>
-      <div class="amount">${money(c.monto, c.moneda)}${interes}${pesos}${dif}${capHtml(c)}</div>${orden}
+      <div class="amount">${money(c.monto, c.moneda)}${interes}${pesos}${dif}${capHtml(c)}${antHtml(c)}</div>${orden}
     </li>`;
   }).join('');
 }
@@ -269,12 +331,14 @@ function syncTipo() {
   form.querySelector('[data-show="pf"]').hidden = !t.pf;
   form.querySelector('[data-show="cotiz"]').hidden = !(t.cotiz && F('moneda').value !== 'ARS');
   $('#cotiz-moneda').textContent = F('moneda').value;
-  for (const n of ['monto', 'referencia']) F(n).dataset.dec = decDe(F('moneda').value);
+  for (const n of ['monto', 'referencia', 'saldoAnterior']) F(n).dataset.dec = decDe(F('moneda').value);
   $('#ref-label').textContent = refEnPesos({ tipo: F('tipo').value }) ? 'Valor de referencia en pesos (opcional)' : 'Valor de referencia (opcional)';
   form.querySelector('[data-show="capital"]').hidden = !t.capital;
   $('#cap-moneda').textContent = F('moneda').value === 'ARS' ? '' : t.capPesos ? ' en pesos' : ` en ${F('moneda').value}`;
+  $('#ant-moneda').textContent = F('moneda').value === 'ARS' ? '' : ` en ${F('moneda').value}`;
   updateCap();
   updateRef();
+  updateAnt();
   F('fechaInicio').required = t.pf;
   updateCalc();
 }
@@ -388,9 +452,9 @@ function onMontoInput(e) {
   }
   aplicarFormato(el);
 }
-for (const name of ['monto', 'referencia', 'capitalInicial', 'interesManual', 'cotizacion']) {
+for (const name of ['monto', 'saldoAnterior', 'referencia', 'capitalInicial', 'interesManual', 'cotizacion']) {
   F(name).addEventListener('input', onMontoInput);
-  F(name).addEventListener('compositionend', e => { aplicarFormato(e.target); updateCalc(name); updateRef(); updateCap(); });
+  F(name).addEventListener('compositionend', e => { aplicarFormato(e.target); updateCalc(name); updateRef(); updateCap(); updateAnt(); });
   F(name).addEventListener('blur', e => aplicarFormato(e.target));
 }
 
@@ -409,6 +473,7 @@ function readForm() {
     cotizacion: F('cotizacion').value.trim() ? parseMonto(F('cotizacion').value) : null,
     referencia: F('referencia').value.trim() ? parseMonto(F('referencia').value) : null,
     capitalInicial: F('capitalInicial').value.trim() ? parseMonto(F('capitalInicial').value) : null,
+    saldoAnterior: F('saldoAnterior').value.trim() ? parseMonto(F('saldoAnterior').value) : null,
     fechaVenc: F('fechaVenc').value,
     renovAuto: F('renovAuto').checked,
     renovIntereses: F('renovIntereses').checked,
@@ -429,6 +494,7 @@ function openForm(c, title) {
   F('cotizacion').value = Number(data.cotizacion) > 0 ? montoATexto(data.cotizacion, 4) : '';
   F('referencia').value = cargoReferencia(data) ? montoATexto(data.referencia, refEnPesos(data) ? 2 : decDe(data.moneda)) : '';
   F('capitalInicial').value = cargoCapital(data) ? montoATexto(data.capitalInicial) : '';
+  F('saldoAnterior').value = cargoAnterior(data) ? montoATexto(data.saldoAnterior, decDe(data.moneda)) : '';
   form.dataset.cotizacion = JSON.stringify({ valor: data.cotizacion ?? null, fecha: data.fechaCotizacion || null });
   F('id').value = data.id || ''; // los input hidden no se limpian con form.reset()
   if (!data.fechaInicio) F('fechaInicio').value = fmtISO(today());
@@ -461,6 +527,7 @@ form.addEventListener('submit', e => {
   if (c.tipo !== 'plazo_fijo') { for (const k of ['fechaInicio', 'plazo', 'tna', 'fechaVenc', 'renovAuto', 'renovIntereses', 'interesManual']) delete c[k]; }
   if (c.interesManual == null) delete c.interesManual;
   if (c.referencia == null) delete c.referencia;
+  if (c.saldoAnterior == null) delete c.saldoAnterior;
   if (c.capitalInicial == null || !TIPOS[c.tipo].capital) delete c.capitalInicial;
   if (!TIPOS[c.tipo].cotiz || c.moneda === 'ARS' || !(c.cotizacion > 0)) delete c.cotizacion;
   if (c.cotizacion) {
@@ -486,6 +553,7 @@ form.addEventListener('submit', e => {
 form.addEventListener('input', e => {
   if (['monto', 'referencia', 'moneda', 'cotizacion'].includes(e.target.name)) updateRef();
   if (['monto', 'capitalInicial', 'moneda', 'cotizacion'].includes(e.target.name)) updateCap();
+  if (['monto', 'saldoAnterior', 'moneda', 'cotizacion'].includes(e.target.name)) updateAnt();
   if (e.target.name === 'tipo') { setMonedas(e.target.value, F('moneda').value); updateRef(); }
   if (e.target.name === 'tipo' || e.target.name === 'moneda') syncTipo();
   else if (['fechaInicio', 'plazo', 'fechaVenc', 'tna', 'monto', 'interesManual', 'cotizacion'].includes(e.target.name)) updateCalc(e.target.name);

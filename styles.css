@@ -159,3 +159,18 @@ body.ordenando .fab { display: none; }
   .list.ordenando .item .badge { display: none; }
   .list.ordenando .item .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* Comparación con la revisión anterior */
+.revision { list-style: none; margin: 0; padding: 0; }
+.revision li { padding: 10px 0; border-top: 1px solid var(--line); }
+.revision li:first-child { border-top: 0; }
+.revision .rev-nombre { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.revision li.total .rev-nombre { white-space: normal; }
+.revision .rev-montos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 2px; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.revision .rev-montos span { text-align: right; white-space: nowrap; }
+@media (max-width: 480px) { .revision .rev-montos { font-size: .78rem; letter-spacing: -.01em; } }
+.revision .rev-montos small { display: block; color: var(--muted); font-size: .75rem; }
+.revision li.sin-ant { color: var(--muted); }
+.revision li.total { border-top: 2px solid var(--line); }
+.revision li.total .rev-nombre { color: var(--accent); }
+.revision li.general { border-top-color: var(--accent); }
