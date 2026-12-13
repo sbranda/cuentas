@@ -174,3 +174,9 @@ body.ordenando .fab { display: none; }
 .revision li.total { border-top: 2px solid var(--line); }
 .revision li.total .rev-nombre { color: var(--accent); }
 .revision li.general { border-top-color: var(--accent); }
+.total-ant > input {
+  color: var(--text); font-size: 1rem; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--bg); width: 100%; margin-bottom: 8px;
+}
+.rev-sub { font-size: .9rem; margin: 14px 0 4px; color: var(--muted); }
+#revision .calc { margin-bottom: 4px; }

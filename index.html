@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=25">
+  <link rel="stylesheet" href="styles.css?v=26">
 </head>
 <body>
   <header class="top">
@@ -53,7 +53,14 @@
 
     <section id="revision" class="card" hidden>
       <h2>Comparación con la revisión anterior</h2>
-      <ul id="revision-list" class="revision"></ul>
+      <label class="total-ant">Total general de la revisión anterior (en pesos)
+        <input id="total-anterior" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 3.500.000">
+      </label>
+      <p id="total-anterior-calc" class="calc"></p>
+      <div id="revision-detalle">
+        <h3 class="rev-sub">Por concepto</h3>
+        <ul id="revision-list" class="revision"></ul>
+      </div>
     </section>
   </main>
 
@@ -148,6 +155,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=25"></script>
+  <script src="app.js?v=26"></script>
 </body>
 </html>
