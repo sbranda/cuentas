@@ -194,7 +194,6 @@ function guardarRevision(rev) {
 }
 
 function renderRevision() {
-  $('#revision').hidden = !state.conceptos.length;
   renderHistorial();
   const con = state.conceptos.filter(cargoAnterior);
   $('#revision-detalle').hidden = !con.length;
@@ -674,6 +673,22 @@ $('#rev-form').addEventListener('submit', e => {
   guardarRevision({ id: $('#rev-form').dataset.id || uid(), fecha: $('#rev-fecha').value, total: parseMonto($('#rev-total').value) });
   $('#rev-form').hidden = true;
 });
+
+// ---------- Pestañas: Resumen / Revisiones ----------
+function mostrarPestana(nombre) {
+  if (!['resumen', 'revisiones'].includes(nombre)) nombre = 'resumen';
+  for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === nombre));
+  $('#tab-resumen').hidden = nombre !== 'resumen';
+  $('#tab-revisiones').hidden = nombre !== 'revisiones';
+  $('#btn-add').hidden = nombre !== 'resumen';
+  if (location.hash.slice(1) !== nombre) history.replaceState(null, '', nombre === 'resumen' ? location.pathname + location.search : '#' + nombre);
+  window.scrollTo(0, 0);
+}
+document.querySelector('.tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]');
+  if (b) mostrarPestana(b.dataset.tab);
+});
+mostrarPestana(location.hash.slice(1));
 
 // ---------- Orden manual ----------
 let ordenando = false;
