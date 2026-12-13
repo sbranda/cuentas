@@ -63,6 +63,7 @@ function normalizar(data) {
   delete data.totalAnterior;
   if (!Array.isArray(data.revisiones)) data.revisiones = [];
   if (!Array.isArray(data.haberes)) data.haberes = [];
+  if (!Array.isArray(data.criptoSaldos)) data.criptoSaldos = [];
   return data;
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -135,8 +136,53 @@ function filaCripto(label, valor, cls = '') {
 function difCriptoHtml(n, moneda, base) {
   return `<span class="${clsDif(n)}">${fmtDif(n, moneda)}${pctDe(n, base)}</span>`;
 }
+// Historial de saldos de cripto en pesos: el actual (calculado desde Resumen) arriba y los guardados debajo,
+// cada uno con la diferencia contra el anterior, igual que en Haberes.
+function criptoPesosActual() {
+  return state.conceptos.filter(c => CRIPTOS.includes(c.tipo) && tieneCotizacion(c)).reduce((t, c) => t + montoEnPesos(c), 0);
+}
+function criptoSaldosOrdenados() {
+  return [...(state.criptoSaldos || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+}
+function renderCriptoHist(hayCripto) {
+  const hoy = fmtISO(today());
+  const guardados = criptoSaldosOrdenados();
+  $('#cripto-hist-card').hidden = !hayCripto && !guardados.length;
+  const hayHoy = guardados.some(r => r.fecha === hoy);
+  const filas = [];
+  if (!hayHoy && hayCripto) filas.push({ actual: true, fecha: hoy, total: criptoPesosActual() });
+  filas.push(...guardados);
+  $('#cr-hist').innerHTML = `<li class="hist-head"><span>Fecha</span><span>Saldo en pesos</span><span>Diferencia</span></li>` + filas.map((r, i) => {
+    const prev = filas[i + 1];
+    const n = prev ? Number(r.total) - Number(prev.total) : null;
+    const fecha = r.actual ? `${fmtDate(r.fecha)} <small>actual, sin guardar</small>` : fmtDate(r.fecha);
+    return `<li class="${r.actual ? 'actual' : 'guardada'}"${r.actual ? '' : ` data-cr="${r.id}"`}>
+      <span>${fecha}</span><span>${money(r.total, 'ARS')}</span>
+      <span class="${n == null ? '' : clsDif(n)}">${n == null ? '—' : `${fmtDif(n, 'ARS')}<small>${pctDe(n, prev.total).trim()}</small>`}</span>
+    </li>`;
+  }).join('');
+  $('#btn-cr-guardar').hidden = !hayCripto;
+  $('#btn-cr-guardar').textContent = hayHoy ? 'Actualizar el saldo de hoy' : 'Guardar el saldo de hoy';
+}
+function abrirCrForm(r) {
+  $('#cr-form').hidden = false;
+  $('#cr-form').dataset.id = r?.id || '';
+  $('#cr-fecha').value = r?.fecha || '';
+  $('#cr-total').value = r ? montoATexto(r.total) : '';
+  $('#cr-borrar').hidden = !r;
+  $('#cr-form-titulo').textContent = r ? 'Editar saldo' : 'Cargar un saldo anterior';
+  $('#cr-fecha').focus();
+}
+function guardarCriptoSaldo(rev) {
+  state.criptoSaldos = (state.criptoSaldos || []).filter(r => r.id !== rev.id && r.fecha !== rev.fecha);
+  state.criptoSaldos.push(rev);
+  save();
+  render();
+}
+
 function renderCripto() {
   const cs = state.conceptos.filter(c => CRIPTOS.includes(c.tipo));
+  renderCriptoHist(cs.length > 0);
   $('#cripto-empty').hidden = cs.length > 0;
   // Totales: en pesos (solo los que tienen cotización), por moneda (BTC / ETH) y ganancias en pesos
   const tot = (lista) => {
@@ -749,6 +795,37 @@ $('#cripto-list').addEventListener('click', e => {
   if (li) openForm(state.conceptos.find(x => x.id === li.dataset.id));
 });
 
+// Cripto: historial de saldos en pesos
+$('#cr-total').dataset.dec = 2;
+$('#cr-total').addEventListener('input', onMontoInput);
+$('#cr-total').addEventListener('blur', e => aplicarFormato(e.target));
+$('#btn-cr-guardar').addEventListener('click', () => {
+  const hoy = fmtISO(today());
+  const prev = (state.criptoSaldos || []).find(r => r.fecha === hoy);
+  guardarCriptoSaldo({ id: prev?.id || uid(), fecha: hoy, total: Math.round(criptoPesosActual() * 100) / 100 });
+  toast('Saldo guardado');
+});
+$('#btn-cr-manual').addEventListener('click', () => abrirCrForm(null));
+$('#cr-hist').addEventListener('click', e => {
+  const li = e.target.closest('[data-cr]');
+  if (li) abrirCrForm((state.criptoSaldos || []).find(r => r.id === li.dataset.cr));
+});
+$('#cr-cancelar').addEventListener('click', () => { $('#cr-form').hidden = true; });
+$('#cr-borrar').addEventListener('click', () => {
+  const id = $('#cr-form').dataset.id;
+  if (!confirm('¿Eliminar este saldo?')) return;
+  state.criptoSaldos = (state.criptoSaldos || []).filter(r => r.id !== id);
+  $('#cr-form').hidden = true;
+  save();
+  render();
+});
+$('#cr-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!$('#cr-fecha').value || !$('#cr-total').value.trim()) return;
+  guardarCriptoSaldo({ id: $('#cr-form').dataset.id || uid(), fecha: $('#cr-fecha').value, total: parseMonto($('#cr-total').value) });
+  $('#cr-form').hidden = true;
+});
+
 // Historial de revisiones: botones y formulario
 $('#rev-total').dataset.dec = 2;
 $('#rev-total').addEventListener('input', onMontoInput);
@@ -937,7 +1014,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
-    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
     toast('Copia importada');
