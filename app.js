@@ -65,6 +65,7 @@ function normalizar(data) {
   if (!Array.isArray(data.haberes)) data.haberes = [];
   if (!Array.isArray(data.criptoSaldos)) data.criptoSaldos = [];
   if (!Array.isArray(data.ciudad)) data.ciudad = [];
+  if (!Array.isArray(data.galicia)) data.galicia = [];
   return data;
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -127,7 +128,7 @@ function render() {
   renderRevision();
   renderHaberes();
   renderCripto();
-  renderCiudad();
+  renderBancos();
 }
 
 // ---------- Criptomonedas: muestra los conceptos BTC y ETH cargados en Resumen (no se cargan de nuevo) ----------
@@ -272,14 +273,79 @@ function abrirHabForm(h) {
   $('#hab-monto').focus();
 }
 
-// ---------- Banco Ciudad: cuentas cargadas a mano con ingresos, egresos y el saldo que muestra el banco ----------
+// ---------- Bancos (Ciudad y Galicia): cuentas cargadas a mano con ingresos, egresos y el saldo que muestra el banco ----------
+// Cada banco guarda sus cuentas en state[key]: [{id, nombre, ingresos, egresos, fecha?, pantalla?}]
+const BANCOS_MANUALES = [
+  { key: 'ciudad', nombre: 'Banco Ciudad' },
+  { key: 'galicia', nombre: 'Banco Galicia' },
+];
 function cdNum(v) { return v != null && v !== '' && !isNaN(Number(v)); }
 function cdSaldo(c) { return (Number(c.ingresos) || 0) - (Number(c.egresos) || 0); }
 function cdDifHtml(n) { return `<span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span>`; }
-function renderCiudad() {
-  const cs = state.ciudad || [];
-  $('#cd-empty').hidden = cs.length > 0;
-  $('#cd-list').innerHTML = cs.map(c => {
+const bq = (k, sel) => $(`#${k}-${sel}`);
+function htmlBanco({ key: k, nombre }) {
+  return `<section class="card banco" data-banco="${k}">
+      <h2><span class="h-ico" aria-hidden="true">🏦</span>${nombre} <small class="h-note">(cargado a mano)</small></h2>
+      <ul id="${k}-list" class="cd-list"></ul>
+      <p id="${k}-empty" class="empty">Todavía no cargaste cuentas del ${nombre}. Tocá <strong>Agregar cuenta</strong> para cargar la primera.</p>
+      <div class="rev-actions">
+        <button type="button" id="${k}-nueva" class="primary small">Agregar cuenta</button>
+      </div>
+      <form id="${k}-form" class="rev-form" hidden>
+        <h3 id="${k}-form-titulo" class="rev-sub">Nueva cuenta</h3>
+        <label>Cuenta
+          <input id="${k}-nombre" autocomplete="off" placeholder="Ej: Caja de ahorro en pesos" required>
+        </label>
+        <div class="row">
+          <label>Ingresos
+            <input id="${k}-ingresos" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+          </label>
+          <label>Egresos
+            <input id="${k}-egresos" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+          </label>
+        </div>
+        <p id="${k}-calc" class="calc"></p>
+        <div class="row">
+          <label>Fecha de revisión
+            <input id="${k}-fecha" type="date">
+          </label>
+          <label>Saldo en pantalla
+            <input id="${k}-pantalla" type="text" inputmode="decimal" autocomplete="off" placeholder="Lo que muestra el banco">
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" id="${k}-borrar" class="danger ghost" hidden>Eliminar</button>
+          <span class="spacer"></span>
+          <button type="button" id="${k}-cancelar" class="ghost">Cancelar</button>
+          <button type="submit" class="primary">Guardar</button>
+        </div>
+      </form>
+    </section>
+    <section id="${k}-totales" class="summary" aria-label="Totales del ${nombre}"></section>`;
+}
+function totalesBanco(cs) {
+  const conPant = cs.filter(c => cdNum(c.pantalla));
+  const pant = conPant.reduce((t, c) => t + Number(c.pantalla), 0);
+  return {
+    ing: cs.reduce((t, c) => t + (Number(c.ingresos) || 0), 0),
+    egr: cs.reduce((t, c) => t + (Number(c.egresos) || 0), 0),
+    nPant: conPant.length, pant, difPant: pant - conPant.reduce((t, c) => t + cdSaldo(c), 0),
+  };
+}
+function heroBanco(cls, titulo, n, d) {
+  return `<div class="tile general banco-hero ${cls}"><div class="label">${titulo} · ${n} ${n === 1 ? 'cuenta' : 'cuentas'}</div>` +
+    `<div class="value">${money(d.ing - d.egr, 'ARS')}</div><div class="sub">` +
+    `<span><span>Total de ingresos</span><span>${money(d.ing, 'ARS')}</span></span>` +
+    `<span><span>Total de egresos</span><span>${money(d.egr, 'ARS')}</span></span>` +
+    `<span><span>Saldo final (ingresos − egresos)</span><span>${money(d.ing - d.egr, 'ARS')}</span></span>` +
+    (d.nPant ? `<span><span>Saldo en pantalla${d.nPant < n ? ` (${d.nPant} de ${n})` : ''}</span><span>${money(d.pant, 'ARS')}</span></span>` +
+      `<span><span>Diferencia (pantalla − saldo final)</span>${cdDifHtml(d.difPant)}</span>` : '') +
+    `</div></div>`;
+}
+function renderBanco({ key: k, nombre }) {
+  const cs = state[k] || [];
+  bq(k, 'empty').hidden = cs.length > 0;
+  bq(k, 'list').innerHTML = cs.map(c => {
     const saldo = cdSaldo(c);
     const pant = cdNum(c.pantalla);
     const dif = pant ? Number(c.pantalla) - saldo : null;
@@ -304,46 +370,44 @@ function renderCiudad() {
       </div>
     </li>`;
   }).join('');
-  if (!cs.length) { $('#cd-totales').innerHTML = ''; return; }
-  const ing = cs.reduce((t, c) => t + (Number(c.ingresos) || 0), 0);
-  const egr = cs.reduce((t, c) => t + (Number(c.egresos) || 0), 0);
-  const conPant = cs.filter(c => cdNum(c.pantalla));
-  const pant = conPant.reduce((t, c) => t + Number(c.pantalla), 0);
-  const difPant = pant - conPant.reduce((t, c) => t + cdSaldo(c), 0);
-  $('#cd-totales').innerHTML =
-    `<div class="tile general ciudad"><div class="label">Banco Ciudad · ${cs.length} ${cs.length === 1 ? 'cuenta' : 'cuentas'}</div>` +
-    `<div class="value">${money(ing - egr, 'ARS')}</div><div class="sub">` +
-    `<span><span>Total de ingresos</span><span>${money(ing, 'ARS')}</span></span>` +
-    `<span><span>Total de egresos</span><span>${money(egr, 'ARS')}</span></span>` +
-    `<span><span>Saldo final (ingresos − egresos)</span><span>${money(ing - egr, 'ARS')}</span></span>` +
-    (conPant.length ? `<span><span>Saldo en pantalla${conPant.length < cs.length ? ` (${conPant.length} de ${cs.length})` : ''}</span><span>${money(pant, 'ARS')}</span></span>` +
-      `<span><span>Diferencia (pantalla − saldo final)</span>${cdDifHtml(difPant)}</span>` : '') +
-    `</div></div>` +
-    `<div class="tile moneda" data-moneda="ING"><div class="label">⬆ Ingresos de todas las cuentas</div><div class="value">${money(ing, 'ARS')}</div></div>` +
-    `<div class="tile moneda" data-moneda="EGR"><div class="label">⬇ Egresos de todas las cuentas</div><div class="value">${money(egr, 'ARS')}</div></div>`;
+  if (!cs.length) { bq(k, 'totales').innerHTML = ''; return; }
+  const d = totalesBanco(cs);
+  bq(k, 'totales').innerHTML = heroBanco(k, nombre, cs.length, d) +
+    `<div class="tile moneda" data-moneda="ING"><div class="label">⬆ Ingresos de todas las cuentas</div><div class="value">${money(d.ing, 'ARS')}</div></div>` +
+    `<div class="tile moneda" data-moneda="EGR"><div class="label">⬇ Egresos de todas las cuentas</div><div class="value">${money(d.egr, 'ARS')}</div></div>`;
 }
-function abrirCdForm(c) {
-  $('#cd-form').hidden = false;
-  $('#cd-form').dataset.id = c?.id || '';
-  $('#cd-nombre').value = c?.nombre || '';
-  $('#cd-ingresos').value = c && cdNum(c.ingresos) ? montoATexto(c.ingresos) : '';
-  $('#cd-egresos').value = c && cdNum(c.egresos) ? montoATexto(c.egresos) : '';
-  $('#cd-fecha').value = c ? (c.fecha || '') : fmtISO(today());
-  $('#cd-pantalla').value = c && cdNum(c.pantalla) ? montoATexto(c.pantalla) : '';
-  $('#cd-borrar').hidden = !c;
-  $('#cd-form-titulo').textContent = c ? 'Editar cuenta' : 'Nueva cuenta';
-  updateCdCalc();
-  $('#cd-form').scrollIntoView({ block: 'nearest' });
-  $('#cd-nombre').focus();
+function renderBancos() {
+  for (const b of BANCOS_MANUALES) renderBanco(b);
+  // Si hay cuentas en más de un banco, un total de todos los bancos al final
+  const conCuentas = BANCOS_MANUALES.filter(b => (state[b.key] || []).length);
+  const tot = $('#bancos-total');
+  if (conCuentas.length < 2) { tot.innerHTML = ''; tot.hidden = true; return; }
+  const todas = conCuentas.flatMap(b => state[b.key]);
+  tot.hidden = false;
+  tot.innerHTML = heroBanco('todos', conCuentas.map(b => b.nombre.replace('Banco ', '')).join(' + '), todas.length, totalesBanco(todas));
 }
-function updateCdCalc() {
-  const ing = parseMonto($('#cd-ingresos').value), egr = parseMonto($('#cd-egresos').value);
+function abrirCdForm(k, c) {
+  bq(k, 'form').hidden = false;
+  bq(k, 'form').dataset.id = c?.id || '';
+  bq(k, 'nombre').value = c?.nombre || '';
+  bq(k, 'ingresos').value = c && cdNum(c.ingresos) ? montoATexto(c.ingresos) : '';
+  bq(k, 'egresos').value = c && cdNum(c.egresos) ? montoATexto(c.egresos) : '';
+  bq(k, 'fecha').value = c ? (c.fecha || '') : fmtISO(today());
+  bq(k, 'pantalla').value = c && cdNum(c.pantalla) ? montoATexto(c.pantalla) : '';
+  bq(k, 'borrar').hidden = !c;
+  bq(k, 'form-titulo').textContent = c ? 'Editar cuenta' : 'Nueva cuenta';
+  updateCdCalc(k);
+  bq(k, 'form').scrollIntoView({ block: 'nearest' });
+  bq(k, 'nombre').focus();
+}
+function updateCdCalc(k) {
+  const ing = parseMonto(bq(k, 'ingresos').value), egr = parseMonto(bq(k, 'egresos').value);
   let txt = `Saldo final: ${money(ing - egr, 'ARS')}`;
-  if ($('#cd-pantalla').value.trim()) {
-    const d = parseMonto($('#cd-pantalla').value) - (ing - egr);
+  if (bq(k, 'pantalla').value.trim()) {
+    const d = parseMonto(bq(k, 'pantalla').value) - (ing - egr);
     txt += d === 0 ? ' · coincide con la pantalla' : ` · diferencia con la pantalla: ${fmtDif(d, 'ARS')}`;
   }
-  $('#cd-calc').textContent = txt;
+  bq(k, 'calc').textContent = txt;
 }
 
 // ---------- Revisión anterior ----------
@@ -964,49 +1028,54 @@ $('#hab-form').addEventListener('submit', e => {
   renderHaberes();
 });
 
-// Banco Ciudad: botones y formulario
-for (const id of ['#cd-ingresos', '#cd-egresos', '#cd-pantalla']) {
-  $(id).dataset.dec = 2;
-  $(id).addEventListener('input', e => { onMontoInput(e); updateCdCalc(); });
-  $(id).addEventListener('blur', e => { aplicarFormato(e.target); updateCdCalc(); });
+// Bancos: se arma una sección por banco con sus botones y formulario
+$('#tab-bancos').innerHTML = BANCOS_MANUALES.map(htmlBanco).join('') + '<section id="bancos-total" class="summary" aria-label="Total de todos los bancos" hidden></section>';
+for (const { key: k, nombre } of BANCOS_MANUALES) {
+  for (const campo of ['ingresos', 'egresos', 'pantalla']) {
+    const el = bq(k, campo);
+    el.dataset.dec = 2;
+    el.addEventListener('input', e => { onMontoInput(e); updateCdCalc(k); });
+    el.addEventListener('blur', e => { aplicarFormato(e.target); updateCdCalc(k); });
+  }
+  bq(k, 'nueva').addEventListener('click', () => abrirCdForm(k, null));
+  bq(k, 'list').addEventListener('click', e => {
+    const li = e.target.closest('[data-cd]');
+    if (li) abrirCdForm(k, (state[k] || []).find(c => c.id === li.dataset.cd));
+  });
+  bq(k, 'cancelar').addEventListener('click', () => { bq(k, 'form').hidden = true; });
+  bq(k, 'borrar').addEventListener('click', () => {
+    const id = bq(k, 'form').dataset.id;
+    if (!confirm(`¿Eliminar esta cuenta del ${nombre}?`)) return;
+    state[k] = (state[k] || []).filter(c => c.id !== id);
+    bq(k, 'form').hidden = true;
+    save();
+    renderBancos();
+  });
+  bq(k, 'form').addEventListener('submit', e => {
+    e.preventDefault();
+    const nom = bq(k, 'nombre').value.trim();
+    if (!nom) return;
+    const c = { id: bq(k, 'form').dataset.id || uid(), nombre: nom, ingresos: parseMonto(bq(k, 'ingresos').value), egresos: parseMonto(bq(k, 'egresos').value) };
+    if (bq(k, 'fecha').value) c.fecha = bq(k, 'fecha').value;
+    if (bq(k, 'pantalla').value.trim()) c.pantalla = parseMonto(bq(k, 'pantalla').value);
+    state[k] = state[k] || [];
+    const i = state[k].findIndex(x => x.id === c.id);
+    if (i >= 0) state[k][i] = c; else state[k].push(c);
+    bq(k, 'form').hidden = true;
+    save();
+    renderBancos();
+  });
 }
-$('#btn-cd-nueva').addEventListener('click', () => abrirCdForm(null));
-$('#cd-list').addEventListener('click', e => {
-  const li = e.target.closest('[data-cd]');
-  if (li) abrirCdForm((state.ciudad || []).find(c => c.id === li.dataset.cd));
-});
-$('#cd-cancelar').addEventListener('click', () => { $('#cd-form').hidden = true; });
-$('#cd-borrar').addEventListener('click', () => {
-  const id = $('#cd-form').dataset.id;
-  if (!confirm('¿Eliminar esta cuenta del Banco Ciudad?')) return;
-  state.ciudad = (state.ciudad || []).filter(c => c.id !== id);
-  $('#cd-form').hidden = true;
-  save();
-  renderCiudad();
-});
-$('#cd-form').addEventListener('submit', e => {
-  e.preventDefault();
-  const nombre = $('#cd-nombre').value.trim();
-  if (!nombre) return;
-  const c = { id: $('#cd-form').dataset.id || uid(), nombre, ingresos: parseMonto($('#cd-ingresos').value), egresos: parseMonto($('#cd-egresos').value) };
-  if ($('#cd-fecha').value) c.fecha = $('#cd-fecha').value;
-  if ($('#cd-pantalla').value.trim()) c.pantalla = parseMonto($('#cd-pantalla').value);
-  state.ciudad = state.ciudad || [];
-  const i = state.ciudad.findIndex(x => x.id === c.id);
-  if (i >= 0) state.ciudad[i] = c; else state.ciudad.push(c);
-  $('#cd-form').hidden = true;
-  save();
-  renderCiudad();
-});
 
-// ---------- Pestañas: Resumen / Haberes / Cripto / Ciudad ----------
+// ---------- Pestañas: Resumen / Haberes / Cripto / Bancos ----------
 function mostrarPestana(nombre) {
-  if (!['resumen', 'haberes', 'cripto', 'ciudad'].includes(nombre)) nombre = 'resumen';
+  if (['ciudad', 'galicia'].includes(nombre)) nombre = 'bancos';
+  if (!['resumen', 'haberes', 'cripto', 'bancos'].includes(nombre)) nombre = 'resumen';
   for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === nombre));
   $('#tab-resumen').hidden = nombre !== 'resumen';
   $('#tab-haberes').hidden = nombre !== 'haberes';
   $('#tab-cripto').hidden = nombre !== 'cripto';
-  $('#tab-ciudad').hidden = nombre !== 'ciudad';
+  $('#tab-bancos').hidden = nombre !== 'bancos';
   $('#btn-add').hidden = nombre !== 'resumen';
   if (location.hash.slice(1) !== nombre) history.replaceState(null, '', nombre === 'resumen' ? location.pathname + location.search : '#' + nombre);
   window.scrollTo(0, 0);
@@ -1126,7 +1195,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
-    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
     toast('Copia importada');

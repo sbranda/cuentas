@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=33">
+  <link rel="stylesheet" href="styles.css?v=34">
 </head>
 <body>
   <header class="top">
@@ -24,7 +24,7 @@
       <button type="button" role="tab" data-tab="resumen" aria-selected="true">Resumen</button>
       <button type="button" role="tab" data-tab="haberes" aria-selected="false">Haberes</button>
       <button type="button" role="tab" data-tab="cripto" aria-selected="false">Cripto</button>
-      <button type="button" role="tab" data-tab="ciudad" aria-selected="false">Ciudad</button>
+      <button type="button" role="tab" data-tab="bancos" aria-selected="false">Bancos</button>
     </nav>
   </header>
 
@@ -154,46 +154,7 @@
       </form>
     </section>
     </div>
-    <div id="tab-ciudad" class="panel" hidden>
-    <section class="card">
-      <h2><span class="h-ico" aria-hidden="true">🏦</span>Banco Ciudad <small class="h-note">(cargado a mano)</small></h2>
-      <ul id="cd-list" class="cd-list"></ul>
-      <p id="cd-empty" class="empty">Todavía no cargaste cuentas del Banco Ciudad. Tocá <strong>Agregar cuenta</strong> para cargar la primera.</p>
-      <div class="rev-actions">
-        <button type="button" id="btn-cd-nueva" class="primary small">Agregar cuenta</button>
-      </div>
-      <form id="cd-form" class="rev-form" hidden>
-        <h3 id="cd-form-titulo" class="rev-sub">Nueva cuenta</h3>
-        <label>Cuenta
-          <input id="cd-nombre" autocomplete="off" placeholder="Ej: Caja de ahorro en pesos" required>
-        </label>
-        <div class="row">
-          <label>Ingresos
-            <input id="cd-ingresos" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
-          </label>
-          <label>Egresos
-            <input id="cd-egresos" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
-          </label>
-        </div>
-        <p id="cd-calc" class="calc"></p>
-        <div class="row">
-          <label>Fecha de revisión
-            <input id="cd-fecha" type="date">
-          </label>
-          <label>Saldo en pantalla
-            <input id="cd-pantalla" type="text" inputmode="decimal" autocomplete="off" placeholder="Lo que muestra el banco">
-          </label>
-        </div>
-        <div class="actions">
-          <button type="button" id="cd-borrar" class="danger ghost" hidden>Eliminar</button>
-          <span class="spacer"></span>
-          <button type="button" id="cd-cancelar" class="ghost">Cancelar</button>
-          <button type="submit" class="primary">Guardar</button>
-        </div>
-      </form>
-    </section>
-    <section id="cd-totales" class="summary" aria-label="Totales del Banco Ciudad"></section>
-    </div>
+    <div id="tab-bancos" class="panel" hidden></div>
   </main>
 
   <button id="btn-add" class="fab" aria-label="Agregar concepto">＋</button>
@@ -287,6 +248,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=33"></script>
+  <script src="app.js?v=34"></script>
 </body>
 </html>
