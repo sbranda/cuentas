@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=31">
+  <link rel="stylesheet" href="styles.css?v=32">
 </head>
 <body>
   <header class="top">
@@ -127,6 +127,31 @@
       <ul id="cripto-list" class="cripto-list"></ul>
       <p id="cripto-empty" class="empty">No hay conceptos de cripto. Cargalos en <strong>Resumen</strong> con el tipo <strong>Cripto - BTC</strong> o <strong>Cripto - ETH</strong> y aparecen acá solos.</p>
     </section>
+    <section id="cripto-hist-card" class="card">
+      <h2><span class="h-ico" aria-hidden="true">📈</span>Saldos en pesos <small class="h-note">(el más reciente arriba)</small></h2>
+      <ul id="cr-hist" class="hist"></ul>
+      <div class="rev-actions">
+        <button type="button" id="btn-cr-guardar" class="primary small">Guardar el saldo de hoy</button>
+        <button type="button" id="btn-cr-manual" class="small">Cargar uno anterior</button>
+      </div>
+      <form id="cr-form" class="rev-form" hidden>
+        <h3 id="cr-form-titulo" class="rev-sub">Cargar un saldo anterior</h3>
+        <div class="row">
+          <label>Fecha
+            <input id="cr-fecha" type="date" required>
+          </label>
+          <label>Saldo en pesos
+            <input id="cr-total" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 2.500.000" required>
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" id="cr-borrar" class="danger ghost" hidden>Eliminar</button>
+          <span class="spacer"></span>
+          <button type="button" id="cr-cancelar" class="ghost">Cancelar</button>
+          <button type="submit" class="primary">Guardar</button>
+        </div>
+      </form>
+    </section>
     </div>
   </main>
 
@@ -221,6 +246,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=32"></script>
 </body>
 </html>
