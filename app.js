@@ -64,6 +64,7 @@ function normalizar(data) {
   if (!Array.isArray(data.revisiones)) data.revisiones = [];
   if (!Array.isArray(data.haberes)) data.haberes = [];
   if (!Array.isArray(data.criptoSaldos)) data.criptoSaldos = [];
+  if (!Array.isArray(data.ciudad)) data.ciudad = [];
   return data;
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -126,6 +127,7 @@ function render() {
   renderRevision();
   renderHaberes();
   renderCripto();
+  renderCiudad();
 }
 
 // ---------- Criptomonedas: muestra los conceptos BTC y ETH cargados en Resumen (no se cargan de nuevo) ----------
@@ -268,6 +270,80 @@ function abrirHabForm(h) {
   $('#hab-borrar').hidden = !h;
   $('#hab-form-titulo').textContent = h ? 'Editar haber' : 'Nuevo haber';
   $('#hab-monto').focus();
+}
+
+// ---------- Banco Ciudad: cuentas cargadas a mano con ingresos, egresos y el saldo que muestra el banco ----------
+function cdNum(v) { return v != null && v !== '' && !isNaN(Number(v)); }
+function cdSaldo(c) { return (Number(c.ingresos) || 0) - (Number(c.egresos) || 0); }
+function cdDifHtml(n) { return `<span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span>`; }
+function renderCiudad() {
+  const cs = state.ciudad || [];
+  $('#cd-empty').hidden = cs.length > 0;
+  $('#cd-list').innerHTML = cs.map(c => {
+    const saldo = cdSaldo(c);
+    const pant = cdNum(c.pantalla);
+    const dif = pant ? Number(c.pantalla) - saldo : null;
+    return `<li class="cd-item" data-cd="${c.id}">
+      <div class="cd-cuenta">
+        <div class="cr-head"><div class="badge" aria-hidden="true">🏦</div>
+          <div class="main"><div class="name">${esc(c.nombre)}</div><div class="meta">Saldo final</div></div>
+          <div class="cr-monto">${money(saldo, 'ARS')}</div></div>
+        <div class="cr-filas">
+          ${filaCripto('Ingresos', `<span class="cd-ing">${money(c.ingresos, 'ARS')}</span>`)}
+          ${filaCripto('Egresos', `<span class="cd-egr">${money(c.egresos, 'ARS')}</span>`)}
+          ${filaCripto('Saldo final', money(saldo, 'ARS'), 'destacada')}
+        </div>
+      </div>
+      <div class="cd-rev">
+        <div class="cd-rev-tit">Revisión en el banco</div>
+        <div class="cr-filas">
+          ${filaCripto('Fecha', c.fecha ? fmtDate(c.fecha) : '<span class="sin-cotiz">Sin fecha</span>')}
+          ${filaCripto('Saldo en pantalla', pant ? money(c.pantalla, 'ARS') : '<span class="sin-cotiz">Sin cargar</span>')}
+          ${pant ? filaCripto('Diferencia', dif === 0 ? '<span class="cd-ok">✓ Coincide</span>' : cdDifHtml(dif)) : ''}
+        </div>
+      </div>
+    </li>`;
+  }).join('');
+  if (!cs.length) { $('#cd-totales').innerHTML = ''; return; }
+  const ing = cs.reduce((t, c) => t + (Number(c.ingresos) || 0), 0);
+  const egr = cs.reduce((t, c) => t + (Number(c.egresos) || 0), 0);
+  const conPant = cs.filter(c => cdNum(c.pantalla));
+  const pant = conPant.reduce((t, c) => t + Number(c.pantalla), 0);
+  const difPant = pant - conPant.reduce((t, c) => t + cdSaldo(c), 0);
+  $('#cd-totales').innerHTML =
+    `<div class="tile general ciudad"><div class="label">Banco Ciudad · ${cs.length} ${cs.length === 1 ? 'cuenta' : 'cuentas'}</div>` +
+    `<div class="value">${money(ing - egr, 'ARS')}</div><div class="sub">` +
+    `<span><span>Total de ingresos</span><span>${money(ing, 'ARS')}</span></span>` +
+    `<span><span>Total de egresos</span><span>${money(egr, 'ARS')}</span></span>` +
+    `<span><span>Saldo final (ingresos − egresos)</span><span>${money(ing - egr, 'ARS')}</span></span>` +
+    (conPant.length ? `<span><span>Saldo en pantalla${conPant.length < cs.length ? ` (${conPant.length} de ${cs.length})` : ''}</span><span>${money(pant, 'ARS')}</span></span>` +
+      `<span><span>Diferencia (pantalla − saldo final)</span>${cdDifHtml(difPant)}</span>` : '') +
+    `</div></div>` +
+    `<div class="tile moneda" data-moneda="ING"><div class="label">⬆ Ingresos de todas las cuentas</div><div class="value">${money(ing, 'ARS')}</div></div>` +
+    `<div class="tile moneda" data-moneda="EGR"><div class="label">⬇ Egresos de todas las cuentas</div><div class="value">${money(egr, 'ARS')}</div></div>`;
+}
+function abrirCdForm(c) {
+  $('#cd-form').hidden = false;
+  $('#cd-form').dataset.id = c?.id || '';
+  $('#cd-nombre').value = c?.nombre || '';
+  $('#cd-ingresos').value = c && cdNum(c.ingresos) ? montoATexto(c.ingresos) : '';
+  $('#cd-egresos').value = c && cdNum(c.egresos) ? montoATexto(c.egresos) : '';
+  $('#cd-fecha').value = c ? (c.fecha || '') : fmtISO(today());
+  $('#cd-pantalla').value = c && cdNum(c.pantalla) ? montoATexto(c.pantalla) : '';
+  $('#cd-borrar').hidden = !c;
+  $('#cd-form-titulo').textContent = c ? 'Editar cuenta' : 'Nueva cuenta';
+  updateCdCalc();
+  $('#cd-form').scrollIntoView({ block: 'nearest' });
+  $('#cd-nombre').focus();
+}
+function updateCdCalc() {
+  const ing = parseMonto($('#cd-ingresos').value), egr = parseMonto($('#cd-egresos').value);
+  let txt = `Saldo final: ${money(ing - egr, 'ARS')}`;
+  if ($('#cd-pantalla').value.trim()) {
+    const d = parseMonto($('#cd-pantalla').value) - (ing - egr);
+    txt += d === 0 ? ' · coincide con la pantalla' : ` · diferencia con la pantalla: ${fmtDif(d, 'ARS')}`;
+  }
+  $('#cd-calc').textContent = txt;
 }
 
 // ---------- Revisión anterior ----------
@@ -888,13 +964,49 @@ $('#hab-form').addEventListener('submit', e => {
   renderHaberes();
 });
 
-// ---------- Pestañas: Resumen / Haberes / Cripto ----------
+// Banco Ciudad: botones y formulario
+for (const id of ['#cd-ingresos', '#cd-egresos', '#cd-pantalla']) {
+  $(id).dataset.dec = 2;
+  $(id).addEventListener('input', e => { onMontoInput(e); updateCdCalc(); });
+  $(id).addEventListener('blur', e => { aplicarFormato(e.target); updateCdCalc(); });
+}
+$('#btn-cd-nueva').addEventListener('click', () => abrirCdForm(null));
+$('#cd-list').addEventListener('click', e => {
+  const li = e.target.closest('[data-cd]');
+  if (li) abrirCdForm((state.ciudad || []).find(c => c.id === li.dataset.cd));
+});
+$('#cd-cancelar').addEventListener('click', () => { $('#cd-form').hidden = true; });
+$('#cd-borrar').addEventListener('click', () => {
+  const id = $('#cd-form').dataset.id;
+  if (!confirm('¿Eliminar esta cuenta del Banco Ciudad?')) return;
+  state.ciudad = (state.ciudad || []).filter(c => c.id !== id);
+  $('#cd-form').hidden = true;
+  save();
+  renderCiudad();
+});
+$('#cd-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const nombre = $('#cd-nombre').value.trim();
+  if (!nombre) return;
+  const c = { id: $('#cd-form').dataset.id || uid(), nombre, ingresos: parseMonto($('#cd-ingresos').value), egresos: parseMonto($('#cd-egresos').value) };
+  if ($('#cd-fecha').value) c.fecha = $('#cd-fecha').value;
+  if ($('#cd-pantalla').value.trim()) c.pantalla = parseMonto($('#cd-pantalla').value);
+  state.ciudad = state.ciudad || [];
+  const i = state.ciudad.findIndex(x => x.id === c.id);
+  if (i >= 0) state.ciudad[i] = c; else state.ciudad.push(c);
+  $('#cd-form').hidden = true;
+  save();
+  renderCiudad();
+});
+
+// ---------- Pestañas: Resumen / Haberes / Cripto / Ciudad ----------
 function mostrarPestana(nombre) {
-  if (!['resumen', 'haberes', 'cripto'].includes(nombre)) nombre = 'resumen';
+  if (!['resumen', 'haberes', 'cripto', 'ciudad'].includes(nombre)) nombre = 'resumen';
   for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === nombre));
   $('#tab-resumen').hidden = nombre !== 'resumen';
   $('#tab-haberes').hidden = nombre !== 'haberes';
   $('#tab-cripto').hidden = nombre !== 'cripto';
+  $('#tab-ciudad').hidden = nombre !== 'ciudad';
   $('#btn-add').hidden = nombre !== 'resumen';
   if (location.hash.slice(1) !== nombre) history.replaceState(null, '', nombre === 'resumen' ? location.pathname + location.search : '#' + nombre);
   window.scrollTo(0, 0);
@@ -1014,7 +1126,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
-    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
     toast('Copia importada');
