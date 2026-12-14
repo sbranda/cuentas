@@ -409,3 +409,43 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .cr-fila .sin-cotiz { color: #c77d00; }
 .cr-notas { margin: 8px 0 0; color: var(--muted); font-size: .85rem; white-space: pre-wrap; }
 @media (min-width: 700px) { .cripto-list { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); } }
+
+/* ===== Pestaña Bancos (Ciudad y Galicia) ===== */
+.cd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.cd-item {
+  border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; cursor: pointer; transition: background .15s;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
+}
+.cd-item:hover { background: var(--accent-soft); }
+.cd-item .cr-head .badge { --b: 37,99,235; }
+.cd-ing { color: var(--gain); }
+.cd-egr { color: var(--danger); }
+.cd-rev { background: rgba(37,99,235,.07); border: 1px solid rgba(37,99,235,.18); border-radius: 12px; padding: 8px 12px 2px; }
+.cd-rev-tit { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #2563eb; }
+.cd-rev .cr-filas { margin-top: 4px; }
+.cd-rev .cr-fila:first-child { border-top: 0; }
+.cd-ok { color: var(--gain); font-weight: 700; }
+@media (prefers-color-scheme: dark) { .cd-rev-tit { color: #93c5fd; } .cd-rev { background: rgba(96,165,250,.08); border-color: rgba(96,165,250,.22); } }
+@media (min-width: 700px) {
+  .cd-item { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+}
+.tile.general.ciudad { background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 50%, #7c3aed 100%); box-shadow: 0 12px 32px rgba(37, 99, 235, .3); }
+.tile.general.galicia { background: linear-gradient(135deg, #f59e0b 0%, #ea580c 50%, #be123c 100%); box-shadow: 0 12px 32px rgba(234, 88, 12, .3); }
+@media (prefers-color-scheme: dark) {
+  .tile.general.ciudad { background: linear-gradient(135deg, #0369a1 0%, #1d4ed8 50%, #6d28d9 100%); }
+  .tile.general.galicia { background: linear-gradient(135deg, #b45309 0%, #c2410c 50%, #9f1239 100%); }
+}
+.banco[data-banco="galicia"] .cd-item .cr-head .badge, .banco[data-banco="galicia"] .h-ico { --b: 234,88,12; }
+.banco[data-banco="galicia"] .cd-rev { background: rgba(234,88,12,.07); border-color: rgba(234,88,12,.2); }
+.banco[data-banco="galicia"] .cd-rev-tit { color: #c2410c; }
+@media (prefers-color-scheme: dark) {
+  .banco[data-banco="galicia"] .cd-rev-tit { color: #fdba74; }
+  .banco[data-banco="galicia"] .cd-rev { background: rgba(251,146,60,.08); border-color: rgba(251,146,60,.22); }
+}
+.tile.moneda[data-moneda="ING"] { --m: #16a34a; --m-soft: rgba(22,163,74,.1); }
+.tile.moneda[data-moneda="EGR"] { --m: #dc2626; --m-soft: rgba(220,38,38,.1); }
+@media (prefers-color-scheme: dark) {
+  .tile.moneda[data-moneda="ING"] { --m: #4ade80; }
+  .tile.moneda[data-moneda="EGR"] { --m: #f87171; }
+}
+.cd-item .cr-head .name { white-space: normal; overflow-wrap: anywhere; }

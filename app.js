@@ -64,6 +64,8 @@ function normalizar(data) {
   if (!Array.isArray(data.revisiones)) data.revisiones = [];
   if (!Array.isArray(data.haberes)) data.haberes = [];
   if (!Array.isArray(data.criptoSaldos)) data.criptoSaldos = [];
+  if (!Array.isArray(data.ciudad)) data.ciudad = [];
+  if (!Array.isArray(data.galicia)) data.galicia = [];
   return data;
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -126,6 +128,7 @@ function render() {
   renderRevision();
   renderHaberes();
   renderCripto();
+  renderBancos();
 }
 
 // ---------- Criptomonedas: muestra los conceptos BTC y ETH cargados en Resumen (no se cargan de nuevo) ----------
@@ -268,6 +271,151 @@ function abrirHabForm(h) {
   $('#hab-borrar').hidden = !h;
   $('#hab-form-titulo').textContent = h ? 'Editar haber' : 'Nuevo haber';
   $('#hab-monto').focus();
+}
+
+// ---------- Bancos (Ciudad y Galicia): cuentas cargadas a mano con ingresos, egresos y el saldo que muestra el banco ----------
+// Cada banco guarda sus cuentas en state[key]: [{id, nombre, ingresos, egresos, saldoFinal?, fecha?, pantalla?}]
+const BANCOS_MANUALES = [
+  { key: 'ciudad', nombre: 'Banco Ciudad' },
+  { key: 'galicia', nombre: 'Banco Galicia' },
+];
+function cdNum(v) { return v != null && v !== '' && !isNaN(Number(v)); }
+// Todo se carga a mano (Seba suma en el banco): el saldo final no se calcula.
+function cdSaldo(c) { return cdNum(c.saldoFinal) ? Number(c.saldoFinal) : null; }
+function cdDifHtml(n) { return `<span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span>`; }
+const bq = (k, sel) => $(`#${k}-${sel}`);
+function htmlBanco({ key: k, nombre }) {
+  return `<section class="card banco" data-banco="${k}">
+      <h2><span class="h-ico" aria-hidden="true">🏦</span>${nombre} <small class="h-note">(cargado a mano)</small></h2>
+      <ul id="${k}-list" class="cd-list"></ul>
+      <p id="${k}-empty" class="empty">Todavía no cargaste cuentas del ${nombre}. Tocá <strong>Agregar cuenta</strong> para cargar la primera.</p>
+      <div class="rev-actions">
+        <button type="button" id="${k}-nueva" class="primary small">Agregar cuenta</button>
+      </div>
+      <form id="${k}-form" class="rev-form" hidden>
+        <h3 id="${k}-form-titulo" class="rev-sub">Nueva cuenta</h3>
+        <label>Cuenta
+          <input id="${k}-nombre" autocomplete="off" placeholder="Ej: Caja de ahorro en pesos" required>
+        </label>
+        <div class="row">
+          <label>Ingresos
+            <input id="${k}-ingresos" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+          </label>
+          <label>Egresos
+            <input id="${k}-egresos" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+          </label>
+        </div>
+        <label>Saldo final
+          <input id="${k}-saldo" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+        </label>
+        <p id="${k}-calc" class="calc" hidden></p>
+        <div class="row">
+          <label>Fecha de revisión
+            <input id="${k}-fecha" type="date">
+          </label>
+          <label>Saldo en pantalla
+            <input id="${k}-pantalla" type="text" inputmode="decimal" autocomplete="off" placeholder="Lo que muestra el banco">
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" id="${k}-borrar" class="danger ghost" hidden>Eliminar</button>
+          <span class="spacer"></span>
+          <button type="button" id="${k}-cancelar" class="ghost">Cancelar</button>
+          <button type="submit" class="primary">Guardar</button>
+        </div>
+      </form>
+    </section>
+    <section id="${k}-totales" class="summary" aria-label="Totales del ${nombre}"></section>`;
+}
+function totalesBanco(cs) {
+  const conPant = cs.filter(c => cdNum(c.pantalla) && cdSaldo(c) != null);
+  const pant = conPant.reduce((t, c) => t + Number(c.pantalla), 0);
+  return {
+    ing: cs.reduce((t, c) => t + (Number(c.ingresos) || 0), 0),
+    egr: cs.reduce((t, c) => t + (Number(c.egresos) || 0), 0),
+    saldo: cs.reduce((t, c) => t + (cdSaldo(c) || 0), 0), sinSaldo: cs.filter(c => cdSaldo(c) == null).length,
+    nPant: conPant.length, pant, difPant: pant - conPant.reduce((t, c) => t + cdSaldo(c), 0),
+  };
+}
+function heroBanco(cls, titulo, n, d) {
+  return `<div class="tile general banco-hero ${cls}"><div class="label">${titulo} · ${n} ${n === 1 ? 'cuenta' : 'cuentas'}</div>` +
+    `<div class="value">${money(d.saldo, 'ARS')}</div><div class="sub">` +
+    `<span><span>Total de ingresos</span><span>${money(d.ing, 'ARS')}</span></span>` +
+    `<span><span>Total de egresos</span><span>${money(d.egr, 'ARS')}</span></span>` +
+    `<span><span>Suma de saldos finales${d.sinSaldo ? ` (faltan ${d.sinSaldo})` : ''}</span><span>${money(d.saldo, 'ARS')}</span></span>` +
+    (d.nPant ? `<span><span>Saldo en pantalla${d.nPant < n ? ` (${d.nPant} de ${n})` : ''}</span><span>${money(d.pant, 'ARS')}</span></span>` +
+      `<span><span>Diferencia (pantalla − saldo final)</span>${cdDifHtml(d.difPant)}</span>` : '') +
+    `</div></div>`;
+}
+function renderBanco({ key: k, nombre }) {
+  const cs = state[k] || [];
+  bq(k, 'empty').hidden = cs.length > 0;
+  bq(k, 'list').innerHTML = cs.map(c => {
+    const saldo = cdSaldo(c);
+    const tieneSaldo = saldo != null;
+    const saldoHtml = tieneSaldo ? money(saldo, 'ARS') : '<span class="sin-cotiz">Sin cargar</span>';
+    const pant = cdNum(c.pantalla);
+    const dif = pant && tieneSaldo ? Number(c.pantalla) - saldo : null;
+    return `<li class="cd-item" data-cd="${c.id}">
+      <div class="cd-cuenta">
+        <div class="cr-head"><div class="badge" aria-hidden="true">🏦</div>
+          <div class="main"><div class="name">${esc(c.nombre)}</div><div class="meta">Saldo final</div></div>
+          <div class="cr-monto">${saldoHtml}</div></div>
+        <div class="cr-filas">
+          ${filaCripto('Ingresos', `<span class="cd-ing">${money(c.ingresos, 'ARS')}</span>`)}
+          ${filaCripto('Egresos', `<span class="cd-egr">${money(c.egresos, 'ARS')}</span>`)}
+          ${filaCripto('Saldo final', saldoHtml, tieneSaldo ? 'destacada' : '')}
+        </div>
+      </div>
+      <div class="cd-rev">
+        <div class="cd-rev-tit">Revisión en el banco</div>
+        <div class="cr-filas">
+          ${filaCripto('Fecha', c.fecha ? fmtDate(c.fecha) : '<span class="sin-cotiz">Sin fecha</span>')}
+          ${filaCripto('Saldo en pantalla', pant ? money(c.pantalla, 'ARS') : '<span class="sin-cotiz">Sin cargar</span>')}
+          ${dif != null ? filaCripto('Diferencia', dif === 0 ? '<span class="cd-ok">✓ Coincide</span>' : cdDifHtml(dif)) : ''}
+        </div>
+      </div>
+    </li>`;
+  }).join('');
+  if (!cs.length) { bq(k, 'totales').innerHTML = ''; return; }
+  const d = totalesBanco(cs);
+  bq(k, 'totales').innerHTML = heroBanco(k, nombre, cs.length, d) +
+    `<div class="tile moneda" data-moneda="ING"><div class="label">⬆ Ingresos de todas las cuentas</div><div class="value">${money(d.ing, 'ARS')}</div></div>` +
+    `<div class="tile moneda" data-moneda="EGR"><div class="label">⬇ Egresos de todas las cuentas</div><div class="value">${money(d.egr, 'ARS')}</div></div>`;
+}
+function renderBancos() {
+  for (const b of BANCOS_MANUALES) renderBanco(b);
+  // Si hay cuentas en más de un banco, un total de todos los bancos al final
+  const conCuentas = BANCOS_MANUALES.filter(b => (state[b.key] || []).length);
+  const tot = $('#bancos-total');
+  if (conCuentas.length < 2) { tot.innerHTML = ''; tot.hidden = true; return; }
+  const todas = conCuentas.flatMap(b => state[b.key]);
+  tot.hidden = false;
+  tot.innerHTML = heroBanco('todos', conCuentas.map(b => b.nombre.replace('Banco ', '')).join(' + '), todas.length, totalesBanco(todas));
+}
+function abrirCdForm(k, c) {
+  bq(k, 'form').hidden = false;
+  bq(k, 'form').dataset.id = c?.id || '';
+  bq(k, 'nombre').value = c?.nombre || '';
+  bq(k, 'ingresos').value = c && cdNum(c.ingresos) ? montoATexto(c.ingresos) : '';
+  bq(k, 'egresos').value = c && cdNum(c.egresos) ? montoATexto(c.egresos) : '';
+  bq(k, 'fecha').value = c ? (c.fecha || '') : fmtISO(today());
+  bq(k, 'pantalla').value = c && cdNum(c.pantalla) ? montoATexto(c.pantalla) : '';
+  bq(k, 'saldo').value = c && cdNum(c.saldoFinal) ? montoATexto(c.saldoFinal) : '';
+  bq(k, 'borrar').hidden = !c;
+  bq(k, 'form-titulo').textContent = c ? 'Editar cuenta' : 'Nueva cuenta';
+  updateCdCalc(k);
+  bq(k, 'form').scrollIntoView({ block: 'nearest' });
+  bq(k, 'nombre').focus();
+}
+function updateCdCalc(k) {
+  // Solo compara lo cargado: saldo en pantalla − saldo final
+  const out = bq(k, 'calc');
+  const hay = bq(k, 'saldo').value.trim() && bq(k, 'pantalla').value.trim();
+  out.hidden = !hay;
+  if (!hay) return;
+  const d = parseMonto(bq(k, 'pantalla').value) - parseMonto(bq(k, 'saldo').value);
+  out.textContent = d === 0 ? 'El saldo final coincide con la pantalla' : `Diferencia con la pantalla: ${fmtDif(d, 'ARS')}`;
 }
 
 // ---------- Revisión anterior ----------
@@ -888,13 +1036,55 @@ $('#hab-form').addEventListener('submit', e => {
   renderHaberes();
 });
 
-// ---------- Pestañas: Resumen / Haberes / Cripto ----------
+// Bancos: se arma una sección por banco con sus botones y formulario
+$('#tab-bancos').innerHTML = BANCOS_MANUALES.map(htmlBanco).join('') + '<section id="bancos-total" class="summary" aria-label="Total de todos los bancos" hidden></section>';
+for (const { key: k, nombre } of BANCOS_MANUALES) {
+  for (const campo of ['ingresos', 'egresos', 'saldo', 'pantalla']) {
+    const el = bq(k, campo);
+    el.dataset.dec = 2;
+    el.addEventListener('input', e => { onMontoInput(e); updateCdCalc(k); });
+    el.addEventListener('blur', e => { aplicarFormato(e.target); updateCdCalc(k); });
+  }
+  bq(k, 'nueva').addEventListener('click', () => abrirCdForm(k, null));
+  bq(k, 'list').addEventListener('click', e => {
+    const li = e.target.closest('[data-cd]');
+    if (li) abrirCdForm(k, (state[k] || []).find(c => c.id === li.dataset.cd));
+  });
+  bq(k, 'cancelar').addEventListener('click', () => { bq(k, 'form').hidden = true; });
+  bq(k, 'borrar').addEventListener('click', () => {
+    const id = bq(k, 'form').dataset.id;
+    if (!confirm(`¿Eliminar esta cuenta del ${nombre}?`)) return;
+    state[k] = (state[k] || []).filter(c => c.id !== id);
+    bq(k, 'form').hidden = true;
+    save();
+    renderBancos();
+  });
+  bq(k, 'form').addEventListener('submit', e => {
+    e.preventDefault();
+    const nom = bq(k, 'nombre').value.trim();
+    if (!nom) return;
+    const c = { id: bq(k, 'form').dataset.id || uid(), nombre: nom, ingresos: parseMonto(bq(k, 'ingresos').value), egresos: parseMonto(bq(k, 'egresos').value) };
+    if (bq(k, 'fecha').value) c.fecha = bq(k, 'fecha').value;
+    if (bq(k, 'saldo').value.trim()) c.saldoFinal = parseMonto(bq(k, 'saldo').value);
+    if (bq(k, 'pantalla').value.trim()) c.pantalla = parseMonto(bq(k, 'pantalla').value);
+    state[k] = state[k] || [];
+    const i = state[k].findIndex(x => x.id === c.id);
+    if (i >= 0) state[k][i] = c; else state[k].push(c);
+    bq(k, 'form').hidden = true;
+    save();
+    renderBancos();
+  });
+}
+
+// ---------- Pestañas: Resumen / Haberes / Cripto / Bancos ----------
 function mostrarPestana(nombre) {
-  if (!['resumen', 'haberes', 'cripto'].includes(nombre)) nombre = 'resumen';
+  if (['ciudad', 'galicia'].includes(nombre)) nombre = 'bancos';
+  if (!['resumen', 'haberes', 'cripto', 'bancos'].includes(nombre)) nombre = 'resumen';
   for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === nombre));
   $('#tab-resumen').hidden = nombre !== 'resumen';
   $('#tab-haberes').hidden = nombre !== 'haberes';
   $('#tab-cripto').hidden = nombre !== 'cripto';
+  $('#tab-bancos').hidden = nombre !== 'bancos';
   $('#btn-add').hidden = nombre !== 'resumen';
   if (location.hash.slice(1) !== nombre) history.replaceState(null, '', nombre === 'resumen' ? location.pathname + location.search : '#' + nombre);
   window.scrollTo(0, 0);
@@ -1014,7 +1204,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
-    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
     toast('Copia importada');
