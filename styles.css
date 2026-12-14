@@ -484,3 +484,16 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .bm-banco > span:last-child { font-weight: 700; white-space: nowrap; }
 .bm-total.gana, .bm-banco .gana { color: var(--gain); }
 .bm-total.pierde, .bm-banco .pierde { color: var(--danger); }
+
+/* Gastos (generales y de Antonella) */
+.g-ayuda { margin: -4px 0 8px; color: var(--muted); font-size: .82rem; }
+.gastos-hist li small.gana, .gastos-hist li small.pierde { font-weight: 600; }
+
+/* Cinco pestañas: que entren en el celular (y si no, se desplazan de costado) */
+.tabs { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 480px) {
+  .tabs { gap: 3px; padding-left: 6px; padding-right: 6px; }
+  .tabs button { flex: 1 0 auto; padding: 7px 6px; font-size: .82rem; letter-spacing: -.01em; }
+}
