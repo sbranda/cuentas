@@ -274,13 +274,14 @@ function abrirHabForm(h) {
 }
 
 // ---------- Bancos (Ciudad y Galicia): cuentas cargadas a mano con ingresos, egresos y el saldo que muestra el banco ----------
-// Cada banco guarda sus cuentas en state[key]: [{id, nombre, ingresos, egresos, fecha?, pantalla?}]
+// Cada banco guarda sus cuentas en state[key]: [{id, nombre, ingresos, egresos, saldoFinal?, fecha?, pantalla?}]
 const BANCOS_MANUALES = [
   { key: 'ciudad', nombre: 'Banco Ciudad' },
   { key: 'galicia', nombre: 'Banco Galicia' },
 ];
 function cdNum(v) { return v != null && v !== '' && !isNaN(Number(v)); }
-function cdSaldo(c) { return (Number(c.ingresos) || 0) - (Number(c.egresos) || 0); }
+// Todo se carga a mano (Seba suma en el banco): el saldo final no se calcula.
+function cdSaldo(c) { return cdNum(c.saldoFinal) ? Number(c.saldoFinal) : null; }
 function cdDifHtml(n) { return `<span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span>`; }
 const bq = (k, sel) => $(`#${k}-${sel}`);
 function htmlBanco({ key: k, nombre }) {
@@ -304,7 +305,10 @@ function htmlBanco({ key: k, nombre }) {
             <input id="${k}-egresos" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
           </label>
         </div>
-        <p id="${k}-calc" class="calc"></p>
+        <label>Saldo final
+          <input id="${k}-saldo" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+        </label>
+        <p id="${k}-calc" class="calc" hidden></p>
         <div class="row">
           <label>Fecha de revisión
             <input id="${k}-fecha" type="date">
@@ -324,20 +328,21 @@ function htmlBanco({ key: k, nombre }) {
     <section id="${k}-totales" class="summary" aria-label="Totales del ${nombre}"></section>`;
 }
 function totalesBanco(cs) {
-  const conPant = cs.filter(c => cdNum(c.pantalla));
+  const conPant = cs.filter(c => cdNum(c.pantalla) && cdSaldo(c) != null);
   const pant = conPant.reduce((t, c) => t + Number(c.pantalla), 0);
   return {
     ing: cs.reduce((t, c) => t + (Number(c.ingresos) || 0), 0),
     egr: cs.reduce((t, c) => t + (Number(c.egresos) || 0), 0),
+    saldo: cs.reduce((t, c) => t + (cdSaldo(c) || 0), 0), sinSaldo: cs.filter(c => cdSaldo(c) == null).length,
     nPant: conPant.length, pant, difPant: pant - conPant.reduce((t, c) => t + cdSaldo(c), 0),
   };
 }
 function heroBanco(cls, titulo, n, d) {
   return `<div class="tile general banco-hero ${cls}"><div class="label">${titulo} · ${n} ${n === 1 ? 'cuenta' : 'cuentas'}</div>` +
-    `<div class="value">${money(d.ing - d.egr, 'ARS')}</div><div class="sub">` +
+    `<div class="value">${money(d.saldo, 'ARS')}</div><div class="sub">` +
     `<span><span>Total de ingresos</span><span>${money(d.ing, 'ARS')}</span></span>` +
     `<span><span>Total de egresos</span><span>${money(d.egr, 'ARS')}</span></span>` +
-    `<span><span>Saldo final (ingresos − egresos)</span><span>${money(d.ing - d.egr, 'ARS')}</span></span>` +
+    `<span><span>Suma de saldos finales${d.sinSaldo ? ` (faltan ${d.sinSaldo})` : ''}</span><span>${money(d.saldo, 'ARS')}</span></span>` +
     (d.nPant ? `<span><span>Saldo en pantalla${d.nPant < n ? ` (${d.nPant} de ${n})` : ''}</span><span>${money(d.pant, 'ARS')}</span></span>` +
       `<span><span>Diferencia (pantalla − saldo final)</span>${cdDifHtml(d.difPant)}</span>` : '') +
     `</div></div>`;
@@ -347,17 +352,19 @@ function renderBanco({ key: k, nombre }) {
   bq(k, 'empty').hidden = cs.length > 0;
   bq(k, 'list').innerHTML = cs.map(c => {
     const saldo = cdSaldo(c);
+    const tieneSaldo = saldo != null;
+    const saldoHtml = tieneSaldo ? money(saldo, 'ARS') : '<span class="sin-cotiz">Sin cargar</span>';
     const pant = cdNum(c.pantalla);
-    const dif = pant ? Number(c.pantalla) - saldo : null;
+    const dif = pant && tieneSaldo ? Number(c.pantalla) - saldo : null;
     return `<li class="cd-item" data-cd="${c.id}">
       <div class="cd-cuenta">
         <div class="cr-head"><div class="badge" aria-hidden="true">🏦</div>
           <div class="main"><div class="name">${esc(c.nombre)}</div><div class="meta">Saldo final</div></div>
-          <div class="cr-monto">${money(saldo, 'ARS')}</div></div>
+          <div class="cr-monto">${saldoHtml}</div></div>
         <div class="cr-filas">
           ${filaCripto('Ingresos', `<span class="cd-ing">${money(c.ingresos, 'ARS')}</span>`)}
           ${filaCripto('Egresos', `<span class="cd-egr">${money(c.egresos, 'ARS')}</span>`)}
-          ${filaCripto('Saldo final', money(saldo, 'ARS'), 'destacada')}
+          ${filaCripto('Saldo final', saldoHtml, tieneSaldo ? 'destacada' : '')}
         </div>
       </div>
       <div class="cd-rev">
@@ -365,7 +372,7 @@ function renderBanco({ key: k, nombre }) {
         <div class="cr-filas">
           ${filaCripto('Fecha', c.fecha ? fmtDate(c.fecha) : '<span class="sin-cotiz">Sin fecha</span>')}
           ${filaCripto('Saldo en pantalla', pant ? money(c.pantalla, 'ARS') : '<span class="sin-cotiz">Sin cargar</span>')}
-          ${pant ? filaCripto('Diferencia', dif === 0 ? '<span class="cd-ok">✓ Coincide</span>' : cdDifHtml(dif)) : ''}
+          ${dif != null ? filaCripto('Diferencia', dif === 0 ? '<span class="cd-ok">✓ Coincide</span>' : cdDifHtml(dif)) : ''}
         </div>
       </div>
     </li>`;
@@ -394,6 +401,7 @@ function abrirCdForm(k, c) {
   bq(k, 'egresos').value = c && cdNum(c.egresos) ? montoATexto(c.egresos) : '';
   bq(k, 'fecha').value = c ? (c.fecha || '') : fmtISO(today());
   bq(k, 'pantalla').value = c && cdNum(c.pantalla) ? montoATexto(c.pantalla) : '';
+  bq(k, 'saldo').value = c && cdNum(c.saldoFinal) ? montoATexto(c.saldoFinal) : '';
   bq(k, 'borrar').hidden = !c;
   bq(k, 'form-titulo').textContent = c ? 'Editar cuenta' : 'Nueva cuenta';
   updateCdCalc(k);
@@ -401,13 +409,13 @@ function abrirCdForm(k, c) {
   bq(k, 'nombre').focus();
 }
 function updateCdCalc(k) {
-  const ing = parseMonto(bq(k, 'ingresos').value), egr = parseMonto(bq(k, 'egresos').value);
-  let txt = `Saldo final: ${money(ing - egr, 'ARS')}`;
-  if (bq(k, 'pantalla').value.trim()) {
-    const d = parseMonto(bq(k, 'pantalla').value) - (ing - egr);
-    txt += d === 0 ? ' · coincide con la pantalla' : ` · diferencia con la pantalla: ${fmtDif(d, 'ARS')}`;
-  }
-  bq(k, 'calc').textContent = txt;
+  // Solo compara lo cargado: saldo en pantalla − saldo final
+  const out = bq(k, 'calc');
+  const hay = bq(k, 'saldo').value.trim() && bq(k, 'pantalla').value.trim();
+  out.hidden = !hay;
+  if (!hay) return;
+  const d = parseMonto(bq(k, 'pantalla').value) - parseMonto(bq(k, 'saldo').value);
+  out.textContent = d === 0 ? 'El saldo final coincide con la pantalla' : `Diferencia con la pantalla: ${fmtDif(d, 'ARS')}`;
 }
 
 // ---------- Revisión anterior ----------
@@ -1031,7 +1039,7 @@ $('#hab-form').addEventListener('submit', e => {
 // Bancos: se arma una sección por banco con sus botones y formulario
 $('#tab-bancos').innerHTML = BANCOS_MANUALES.map(htmlBanco).join('') + '<section id="bancos-total" class="summary" aria-label="Total de todos los bancos" hidden></section>';
 for (const { key: k, nombre } of BANCOS_MANUALES) {
-  for (const campo of ['ingresos', 'egresos', 'pantalla']) {
+  for (const campo of ['ingresos', 'egresos', 'saldo', 'pantalla']) {
     const el = bq(k, campo);
     el.dataset.dec = 2;
     el.addEventListener('input', e => { onMontoInput(e); updateCdCalc(k); });
@@ -1057,6 +1065,7 @@ for (const { key: k, nombre } of BANCOS_MANUALES) {
     if (!nom) return;
     const c = { id: bq(k, 'form').dataset.id || uid(), nombre: nom, ingresos: parseMonto(bq(k, 'ingresos').value), egresos: parseMonto(bq(k, 'egresos').value) };
     if (bq(k, 'fecha').value) c.fecha = bq(k, 'fecha').value;
+    if (bq(k, 'saldo').value.trim()) c.saldoFinal = parseMonto(bq(k, 'saldo').value);
     if (bq(k, 'pantalla').value.trim()) c.pantalla = parseMonto(bq(k, 'pantalla').value);
     state[k] = state[k] || [];
     const i = state[k].findIndex(x => x.id === c.id);
