@@ -66,6 +66,7 @@ function normalizar(data) {
   if (!Array.isArray(data.criptoSaldos)) data.criptoSaldos = [];
   if (!Array.isArray(data.ciudad)) data.ciudad = [];
   if (!Array.isArray(data.galicia)) data.galicia = [];
+  if (!Array.isArray(data.bancosMeses)) data.bancosMeses = [];
   return data;
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -383,15 +384,77 @@ function renderBanco({ key: k, nombre }) {
     `<div class="tile moneda" data-moneda="ING"><div class="label">⬆ Ingresos de todas las cuentas</div><div class="value">${money(d.ing, 'ARS')}</div></div>` +
     `<div class="tile moneda" data-moneda="EGR"><div class="label">⬇ Egresos de todas las cuentas</div><div class="value">${money(d.egr, 'ARS')}</div></div>`;
 }
+function sumaBanco(k) {
+  const cs = state[k] || [];
+  return { ing: cs.reduce((t, c) => t + (Number(c.ingresos) || 0), 0), egr: cs.reduce((t, c) => t + (Number(c.egresos) || 0), 0) };
+}
 function renderBancos() {
   for (const b of BANCOS_MANUALES) renderBanco(b);
-  // Si hay cuentas en más de un banco, un total de todos los bancos al final
-  const conCuentas = BANCOS_MANUALES.filter(b => (state[b.key] || []).length);
+  // Al final: ingresos de ambos bancos, debajo los egresos y la diferencia
   const tot = $('#bancos-total');
-  if (conCuentas.length < 2) { tot.innerHTML = ''; tot.hidden = true; return; }
-  const todas = conCuentas.flatMap(b => state[b.key]);
-  tot.hidden = false;
-  tot.innerHTML = heroBanco('todos', conCuentas.map(b => b.nombre.replace('Banco ', '')).join(' + '), todas.length, totalesBanco(todas));
+  const hay = BANCOS_MANUALES.some(b => (state[b.key] || []).length);
+  tot.hidden = !hay;
+  if (hay) {
+    const por = BANCOS_MANUALES.map(b => ({ ...b, ...sumaBanco(b.key) }));
+    const ing = por.reduce((t, b) => t + b.ing, 0), egr = por.reduce((t, b) => t + b.egr, 0);
+    const detalle = f => `<small>${por.map(b => `${b.nombre.replace('Banco ', '')} ${f(b)}`).join(' · ')}</small>`;
+    $('#bt-filas').innerHTML =
+      `<div class="bt-fila ing"><span>⬆ Ingresos de ambos bancos</span><strong>${money(ing, 'ARS')}</strong>${detalle(b => money(b.ing, 'ARS'))}</div>` +
+      `<div class="bt-fila egr"><span>⬇ Egresos de ambos bancos</span><strong>${money(egr, 'ARS')}</strong>${detalle(b => money(b.egr, 'ARS'))}</div>` +
+      `<div class="bt-fila dif ${clsDif(ing - egr)}"><span>＝ Diferencia (ingresos − egresos)</span><strong>${fmtDif(ing - egr, 'ARS')}</strong>${detalle(b => fmtDif(b.ing - b.egr, 'ARS'))}</div>`;
+  }
+  renderBancosMeses(hay);
+}
+
+// ---------- Bancos: diferencia (ingresos − egresos) por mes, de cada banco y de ambos ----------
+// state.bancosMeses: [{id, mes: 'AAAA-MM', ciudad: {ing, egr}, galicia: {ing, egr}}]
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function fmtMes(m) { const [y, n] = (m || '').split('-'); return n ? `${MESES[Number(n) - 1]} ${y}` : '—'; }
+function mesActual() { return fmtISO(today()).slice(0, 7); }
+function mesesOrdenados() { return [...(state.bancosMeses || [])].sort((a, b) => (b.mes || '').localeCompare(a.mes || '')); }
+function difMesBanco(r, k) { const d = r[k] || {}; return (Number(d.ing) || 0) - (Number(d.egr) || 0); }
+function renderBancosMeses(hayCuentas) {
+  const guardados = mesesOrdenados();
+  $('#bm-card').hidden = !hayCuentas && !guardados.length;
+  const hoy = mesActual();
+  const filas = [];
+  if (hayCuentas && !guardados.some(r => r.mes === hoy)) {
+    const r = { actual: true, mes: hoy };
+    for (const b of BANCOS_MANUALES) r[b.key] = sumaBanco(b.key);
+    filas.push(r);
+  }
+  filas.push(...guardados);
+  $('#bm-list').innerHTML = filas.map(r => {
+    const total = BANCOS_MANUALES.reduce((t, b) => t + difMesBanco(r, b.key), 0);
+    const bancos = BANCOS_MANUALES.map(b => {
+      const d = r[b.key] || {};
+      const n = difMesBanco(r, b.key);
+      return `<div class="bm-banco" data-banco="${b.key}"><span>${b.nombre}<small>Ingresos ${money(d.ing, 'ARS')}</small><small>Egresos ${money(d.egr, 'ARS')}</small></span><span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span></div>`;
+    }).join('');
+    return `<li class="bm-mes${r.actual ? ' actual' : ''}"${r.actual ? '' : ` data-bm="${r.id}"`}>
+      <div class="bm-head"><span class="bm-nombre">${fmtMes(r.mes)}${r.actual ? '<small>Mes actual, sin guardar</small>' : ''}</span><span class="bm-total ${clsDif(total)}">${fmtDif(total, 'ARS')}</span></div>
+      ${bancos}
+    </li>`;
+  }).join('');
+}
+function abrirBmForm(r) {
+  $('#bm-form').hidden = false;
+  $('#bm-form').dataset.id = r?.id || '';
+  $('#bm-mes').value = r?.mes || '';
+  for (const b of BANCOS_MANUALES) {
+    $(`#bm-${b.key}-ing`).value = r && r[b.key] ? montoATexto(r[b.key].ing) : '';
+    $(`#bm-${b.key}-egr`).value = r && r[b.key] ? montoATexto(r[b.key].egr) : '';
+  }
+  $('#bm-borrar').hidden = !r;
+  $('#bm-form-titulo').textContent = r ? 'Editar mes' : 'Cargar un mes anterior';
+  $('#bm-form').scrollIntoView({ block: 'nearest' });
+  $('#bm-mes').focus();
+}
+function guardarMes(r) {
+  state.bancosMeses = (state.bancosMeses || []).filter(x => x.id !== r.id && x.mes !== r.mes);
+  state.bancosMeses.push(r);
+  save();
+  renderBancosMeses(BANCOS_MANUALES.some(b => (state[b.key] || []).length));
 }
 function abrirCdForm(k, c) {
   bq(k, 'form').hidden = false;
@@ -1037,7 +1100,77 @@ $('#hab-form').addEventListener('submit', e => {
 });
 
 // Bancos: se arma una sección por banco con sus botones y formulario
-$('#tab-bancos').innerHTML = BANCOS_MANUALES.map(htmlBanco).join('') + '<section id="bancos-total" class="summary" aria-label="Total de todos los bancos" hidden></section>';
+$('#tab-bancos').innerHTML = BANCOS_MANUALES.map(htmlBanco).join('') + `
+    <section id="bancos-total" class="card bancos-total" hidden>
+      <h2><span class="h-ico" aria-hidden="true">🧮</span>Ambos bancos</h2>
+      <div id="bt-filas" class="bt-filas"></div>
+    </section>
+    <section id="bm-card" class="card" hidden>
+      <h2><span class="h-ico" aria-hidden="true">📅</span>Diferencia por mes</h2>
+      <ul id="bm-list" class="bm-list"></ul>
+      <div class="rev-actions">
+        <button type="button" id="btn-bm-guardar" class="primary small">Guardar el mes actual</button>
+        <button type="button" id="btn-bm-manual" class="small">Cargar un mes anterior</button>
+      </div>
+      <form id="bm-form" class="rev-form" hidden>
+        <h3 id="bm-form-titulo" class="rev-sub">Cargar un mes anterior</h3>
+        <label>Mes
+          <input id="bm-mes" type="month" required>
+        </label>
+        ${BANCOS_MANUALES.map(b => `<div class="row">
+          <label>${b.nombre}: ingresos
+            <input id="bm-${b.key}-ing" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+          </label>
+          <label>${b.nombre}: egresos
+            <input id="bm-${b.key}-egr" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+          </label>
+        </div>`).join('')}
+        <div class="actions">
+          <button type="button" id="bm-borrar" class="danger ghost" hidden>Eliminar</button>
+          <span class="spacer"></span>
+          <button type="button" id="bm-cancelar" class="ghost">Cancelar</button>
+          <button type="submit" class="primary">Guardar</button>
+        </div>
+      </form>
+    </section>`;
+// Diferencia por mes: guardar el mes actual, cargar o editar uno anterior
+for (const b of BANCOS_MANUALES) for (const t of ['ing', 'egr']) {
+  const el = $(`#bm-${b.key}-${t}`);
+  el.dataset.dec = 2;
+  el.addEventListener('input', onMontoInput);
+  el.addEventListener('blur', e => aplicarFormato(e.target));
+}
+$('#btn-bm-guardar').addEventListener('click', () => {
+  const mes = mesActual();
+  const prev = (state.bancosMeses || []).find(r => r.mes === mes);
+  if (prev && !confirm(`Ya guardaste ${fmtMes(mes)}. ¿Reemplazarlo con los montos actuales?`)) return;
+  const r = { id: prev?.id || uid(), mes };
+  for (const b of BANCOS_MANUALES) r[b.key] = sumaBanco(b.key);
+  guardarMes(r);
+  toast(`${fmtMes(mes)} guardado`);
+});
+$('#btn-bm-manual').addEventListener('click', () => abrirBmForm(null));
+$('#bm-list').addEventListener('click', e => {
+  const li = e.target.closest('[data-bm]');
+  if (li) abrirBmForm((state.bancosMeses || []).find(r => r.id === li.dataset.bm));
+});
+$('#bm-cancelar').addEventListener('click', () => { $('#bm-form').hidden = true; });
+$('#bm-borrar').addEventListener('click', () => {
+  const id = $('#bm-form').dataset.id;
+  if (!confirm('¿Eliminar este mes?')) return;
+  state.bancosMeses = (state.bancosMeses || []).filter(r => r.id !== id);
+  $('#bm-form').hidden = true;
+  save();
+  renderBancos();
+});
+$('#bm-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!$('#bm-mes').value) return;
+  const r = { id: $('#bm-form').dataset.id || uid(), mes: $('#bm-mes').value };
+  for (const b of BANCOS_MANUALES) r[b.key] = { ing: parseMonto($(`#bm-${b.key}-ing`).value), egr: parseMonto($(`#bm-${b.key}-egr`).value) };
+  $('#bm-form').hidden = true;
+  guardarMes(r);
+});
 for (const { key: k, nombre } of BANCOS_MANUALES) {
   for (const campo of ['ingresos', 'egresos', 'saldo', 'pantalla']) {
     const el = bq(k, campo);
@@ -1204,7 +1337,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
-    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, bancosMeses: Array.isArray(data.bancosMeses) ? data.bancosMeses : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
     toast('Copia importada');
