@@ -449,3 +449,38 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
   .tile.moneda[data-moneda="EGR"] { --m: #f87171; }
 }
 .cd-item .cr-head .name { white-space: normal; overflow-wrap: anywhere; }
+
+/* Ambos bancos: ingresos, egresos y diferencia */
+.bt-filas { display: grid; gap: 10px; }
+.bt-fila {
+  --c: 13,148,136; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px;
+  padding: 12px 14px; border-radius: 14px; background: rgba(var(--c), .08); border-left: 5px solid rgb(var(--c));
+}
+.bt-fila > span { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: rgb(var(--c)); }
+.bt-fila > strong { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bt-fila > small { grid-column: 1 / -1; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.bt-fila.ing { --c: 22,163,74; }
+.bt-fila.egr { --c: 220,38,38; }
+.bt-fila.dif { --c: 79,70,229; background: linear-gradient(135deg, rgba(14,165,233,.12), rgba(124,58,237,.12)); }
+.bt-fila.dif.gana > strong { color: var(--gain); }
+.bt-fila.dif.pierde > strong { color: var(--danger); }
+@media (prefers-color-scheme: dark) {
+  .bt-fila.ing { --c: 74,222,128; } .bt-fila.egr { --c: 248,113,113; } .bt-fila.dif { --c: 165,180,252; }
+}
+@media (max-width: 420px) { .bt-fila { grid-template-columns: minmax(0, 1fr); } .bt-fila > strong { font-size: 1.5rem; } }
+
+/* Diferencia por mes */
+.bm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.bm-mes { border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; cursor: pointer; transition: background .15s; }
+.bm-mes[data-bm]:hover { background: var(--accent-soft); }
+.bm-mes.actual { cursor: default; background: var(--accent-soft); border-style: dashed; }
+.bm-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 6px; }
+.bm-nombre { font-weight: 750; text-transform: capitalize; }
+.bm-nombre small { display: block; text-transform: none; color: var(--muted); font-weight: 400; font-size: .75rem; }
+.bm-total { font-weight: 800; font-size: 1.15rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bm-banco { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 6px 0 6px 10px; border-top: 1px dashed var(--line); font-size: .9rem; font-variant-numeric: tabular-nums; border-left: 3px solid #2563eb; }
+.bm-banco[data-banco="galicia"] { border-left-color: #ea580c; }
+.bm-banco small { display: block; color: var(--muted); font-size: .75rem; }
+.bm-banco > span:last-child { font-weight: 700; white-space: nowrap; }
+.bm-total.gana, .bm-banco .gana { color: var(--gain); }
+.bm-total.pierde, .bm-banco .pierde { color: var(--danger); }
