@@ -67,6 +67,8 @@ function normalizar(data) {
   if (!Array.isArray(data.ciudad)) data.ciudad = [];
   if (!Array.isArray(data.galicia)) data.galicia = [];
   if (!Array.isArray(data.bancosMeses)) data.bancosMeses = [];
+  if (!Array.isArray(data.gastos)) data.gastos = [];
+  if (!Array.isArray(data.gastosAnto)) data.gastosAnto = [];
   return data;
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -130,6 +132,7 @@ function render() {
   renderHaberes();
   renderCripto();
   renderBancos();
+  renderGastos();
 }
 
 // ---------- Criptomonedas: muestra los conceptos BTC y ETH cargados en Resumen (no se cargan de nuevo) ----------
@@ -272,6 +275,80 @@ function abrirHabForm(h) {
   $('#hab-borrar').hidden = !h;
   $('#hab-form-titulo').textContent = h ? 'Editar haber' : 'Nuevo haber';
   $('#hab-monto').focus();
+}
+
+// ---------- Gastos: generales y de Antonella. Todo a mano: fecha, total de gastos y sobrante ----------
+// state[key]: [{id, fecha, total, sobrante?}], del más reciente al más viejo.
+// En las secciones con conDif se muestra además la diferencia contra el registro anterior.
+const GASTOS = [
+  { key: 'gastos', id: 'gg', titulo: 'Gastos generales', ico: '🧾', conDif: false },
+  { key: 'gastosAnto', id: 'ga', titulo: 'Gastos de Antonella', ico: '👩', conDif: true },
+];
+function gastosOrdenados(k) {
+  return [...(state[k] || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+}
+function htmlGastos({ id: p, titulo, ico, conDif }) {
+  return `<section class="card gastos-card" data-gastos="${p}">
+      <h2><span class="h-ico" aria-hidden="true">${ico}</span>${titulo} <small class="h-note">(el más reciente arriba)</small></h2>
+      ${conDif ? '<p class="g-ayuda">Debajo de cada monto, la diferencia con el registro anterior.</p>' : ''}
+      <ul id="${p}-list" class="hist gastos-hist"></ul>
+      <p id="${p}-empty" class="empty">Todavía no cargaste ${titulo.toLowerCase()}. Tocá <strong>Agregar</strong> para cargar el primero.</p>
+      <div class="rev-actions">
+        <button type="button" id="btn-${p}-nuevo" class="primary small">Agregar</button>
+      </div>
+      <form id="${p}-form" class="rev-form" hidden>
+        <h3 id="${p}-form-titulo" class="rev-sub">Nuevo registro</h3>
+        <label>Fecha
+          <input id="${p}-fecha" type="date" required>
+        </label>
+        <div class="row">
+          <label>Total de gastos
+            <input id="${p}-total" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 850.000" required>
+          </label>
+          <label>Sobrante
+            <input id="${p}-sobrante" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 150.000">
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" id="${p}-borrar" class="danger ghost" hidden>Eliminar</button>
+          <span class="spacer"></span>
+          <button type="button" id="${p}-cancelar" class="ghost">Cancelar</button>
+          <button type="submit" class="primary">Guardar</button>
+        </div>
+      </form>
+    </section>`;
+}
+function gNum(v) { return v != null && v !== '' && !isNaN(Number(v)); }
+// En el total de gastos, gastar más se marca en rojo (invertir); en el sobrante, tener más es verde.
+function gDifHtml(a, b, invertir = false) {
+  if (!gNum(a) || !gNum(b)) return '';
+  const n = Number(a) - Number(b);
+  return `<small class="${clsDif(invertir ? -n : n)}">${fmtDif(n, 'ARS')}</small>`;
+}
+function renderGastos() {
+  for (const { key: k, id: p, conDif } of GASTOS) {
+    const rs = gastosOrdenados(k);
+    $(`#${p}-empty`).hidden = rs.length > 0;
+    $(`#${p}-list`).innerHTML = !rs.length ? '' : `<li class="hist-head"><span>Fecha</span><span>Gastos</span><span>Sobrante</span></li>` + rs.map((r, i) => {
+      const prev = conDif ? rs[i + 1] : null;
+      return `<li class="guardada" data-g="${r.id}">
+        <span>${fmtDate(r.fecha)}</span>
+        <span>${money(r.total, 'ARS')}${prev ? gDifHtml(r.total, prev.total, true) : ''}</span>
+        <span>${gNum(r.sobrante) ? money(r.sobrante, 'ARS') : '—'}${prev ? gDifHtml(r.sobrante, prev.sobrante) : ''}</span>
+      </li>`;
+    }).join('');
+  }
+}
+function abrirGForm(p, r) {
+  const f = $(`#${p}-form`);
+  f.hidden = false;
+  f.dataset.id = r?.id || '';
+  $(`#${p}-fecha`).value = r?.fecha || fmtISO(today());
+  $(`#${p}-total`).value = r ? montoATexto(r.total) : '';
+  $(`#${p}-sobrante`).value = r && gNum(r.sobrante) ? montoATexto(r.sobrante) : '';
+  $(`#${p}-borrar`).hidden = !r;
+  $(`#${p}-form-titulo`).textContent = r ? 'Editar registro' : 'Nuevo registro';
+  $(`#${p}-total`).focus();
 }
 
 // ---------- Bancos (Ciudad y Galicia): cuentas cargadas a mano con ingresos, egresos y el saldo que muestra el banco ----------
@@ -1099,6 +1176,42 @@ $('#hab-form').addEventListener('submit', e => {
   renderHaberes();
 });
 
+// Gastos: se arma una sección por tipo de gasto con sus botones y formulario
+$('#tab-gastos').innerHTML = GASTOS.map(htmlGastos).join('');
+for (const { key: k, id: p } of GASTOS) {
+  for (const t of ['total', 'sobrante']) {
+    const el = $(`#${p}-${t}`);
+    el.dataset.dec = 2;
+    el.addEventListener('input', onMontoInput);
+    el.addEventListener('blur', e => aplicarFormato(e.target));
+  }
+  $(`#btn-${p}-nuevo`).addEventListener('click', () => abrirGForm(p, null));
+  $(`#${p}-list`).addEventListener('click', e => {
+    const li = e.target.closest('[data-g]');
+    if (li) abrirGForm(p, (state[k] || []).find(r => r.id === li.dataset.g));
+  });
+  $(`#${p}-cancelar`).addEventListener('click', () => { $(`#${p}-form`).hidden = true; });
+  $(`#${p}-borrar`).addEventListener('click', () => {
+    const id = $(`#${p}-form`).dataset.id;
+    if (!confirm('¿Eliminar este registro?')) return;
+    state[k] = (state[k] || []).filter(r => r.id !== id);
+    $(`#${p}-form`).hidden = true;
+    save();
+    renderGastos();
+  });
+  $(`#${p}-form`).addEventListener('submit', e => {
+    e.preventDefault();
+    if (!$(`#${p}-fecha`).value || !$(`#${p}-total`).value.trim()) return;
+    const r = { id: $(`#${p}-form`).dataset.id || uid(), fecha: $(`#${p}-fecha`).value, total: parseMonto($(`#${p}-total`).value) };
+    if ($(`#${p}-sobrante`).value.trim()) r.sobrante = parseMonto($(`#${p}-sobrante`).value);
+    state[k] = (state[k] || []).filter(x => x.id !== r.id);
+    state[k].push(r);
+    $(`#${p}-form`).hidden = true;
+    save();
+    renderGastos();
+  });
+}
+
 // Bancos: se arma una sección por banco con sus botones y formulario
 $('#tab-bancos').innerHTML = BANCOS_MANUALES.map(htmlBanco).join('') + `
     <section id="bancos-total" class="card bancos-total" hidden>
@@ -1209,15 +1322,16 @@ for (const { key: k, nombre } of BANCOS_MANUALES) {
   });
 }
 
-// ---------- Pestañas: Resumen / Haberes / Cripto / Bancos ----------
+// ---------- Pestañas: Resumen / Haberes / Cripto / Bancos / Gastos ----------
 function mostrarPestana(nombre) {
   if (['ciudad', 'galicia'].includes(nombre)) nombre = 'bancos';
-  if (!['resumen', 'haberes', 'cripto', 'bancos'].includes(nombre)) nombre = 'resumen';
+  if (!['resumen', 'haberes', 'cripto', 'bancos', 'gastos'].includes(nombre)) nombre = 'resumen';
   for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === nombre));
   $('#tab-resumen').hidden = nombre !== 'resumen';
   $('#tab-haberes').hidden = nombre !== 'haberes';
   $('#tab-cripto').hidden = nombre !== 'cripto';
   $('#tab-bancos').hidden = nombre !== 'bancos';
+  $('#tab-gastos').hidden = nombre !== 'gastos';
   $('#btn-add').hidden = nombre !== 'resumen';
   if (location.hash.slice(1) !== nombre) history.replaceState(null, '', nombre === 'resumen' ? location.pathname + location.search : '#' + nombre);
   window.scrollTo(0, 0);
