@@ -418,11 +418,11 @@ function totalesBanco(cs) {
   };
 }
 function heroBanco(cls, titulo, n, d) {
-  return `<div class="tile general banco-hero ${cls}"><div class="label">${titulo} · ${n} ${n === 1 ? 'cuenta' : 'cuentas'}</div>` +
-    `<div class="value">${money(d.saldo, 'ARS')}</div><div class="sub">` +
+  return `<div class="tile general banco-hero ${cls}"><div class="label">${titulo} · Saldo final (ingresos − egresos) · ${n} ${n === 1 ? 'cuenta' : 'cuentas'}</div>` +
+    `<div class="value">${money(d.ing - d.egr, 'ARS')}</div><div class="sub">` +
     `<span><span>Total de ingresos</span><span>${money(d.ing, 'ARS')}</span></span>` +
     `<span><span>Total de egresos</span><span>${money(d.egr, 'ARS')}</span></span>` +
-    `<span><span>Suma de saldos finales${d.sinSaldo ? ` (faltan ${d.sinSaldo})` : ''}</span><span>${money(d.saldo, 'ARS')}</span></span>` +
+    `<span><span>Suma de saldos finales de las cuentas${d.sinSaldo ? ` (faltan ${d.sinSaldo})` : ''}</span><span>${money(d.saldo, 'ARS')}</span></span>` +
     (d.nPant ? `<span><span>Saldo en pantalla${d.nPant < n ? ` (${d.nPant} de ${n})` : ''}</span><span>${money(d.pant, 'ARS')}</span></span>` +
       `<span><span>Diferencia (pantalla − saldo final)</span>${cdDifHtml(d.difPant)}</span>` : '') +
     `</div></div>`;
@@ -467,11 +467,6 @@ function sumaBanco(k) {
   const cs = state[k] || [];
   return { ing: cs.reduce((t, c) => t + (Number(c.ingresos) || 0), 0), egr: cs.reduce((t, c) => t + (Number(c.egresos) || 0), 0) };
 }
-// Saldo final de cada banco: suma de los saldos finales cargados a mano en sus cuentas
-function saldoBanco(k) {
-  const cs = state[k] || [];
-  return { saldo: cs.reduce((t, c) => t + (cdSaldo(c) || 0), 0), sinSaldo: cs.filter(c => cdSaldo(c) == null).length };
-}
 function renderBancos() {
   for (const b of BANCOS_MANUALES) renderBanco(b);
   // Al final: ingresos de ambos bancos, debajo los egresos y la diferencia
@@ -479,15 +474,13 @@ function renderBancos() {
   const hay = BANCOS_MANUALES.some(b => (state[b.key] || []).length);
   tot.hidden = !hay;
   if (hay) {
-    const por = BANCOS_MANUALES.map(b => ({ ...b, ...sumaBanco(b.key), ...saldoBanco(b.key) }));
+    const por = BANCOS_MANUALES.map(b => ({ ...b, ...sumaBanco(b.key) }));
     const ing = por.reduce((t, b) => t + b.ing, 0), egr = por.reduce((t, b) => t + b.egr, 0);
-    const saldo = por.reduce((t, b) => t + b.saldo, 0), faltan = por.reduce((t, b) => t + b.sinSaldo, 0);
     const detalle = f => `<small>${por.map(b => `${b.nombre.replace('Banco ', '')} ${f(b)}`).join(' · ')}</small>`;
     $('#bt-filas').innerHTML =
       `<div class="bt-fila ing"><span>⬆ Ingresos de ambos bancos</span><strong>${money(ing, 'ARS')}</strong>${detalle(b => money(b.ing, 'ARS'))}</div>` +
       `<div class="bt-fila egr"><span>⬇ Egresos de ambos bancos</span><strong>${money(egr, 'ARS')}</strong>${detalle(b => money(b.egr, 'ARS'))}</div>` +
-      `<div class="bt-fila dif ${clsDif(ing - egr)}"><span>＝ Diferencia (ingresos − egresos)</span><strong>${fmtDif(ing - egr, 'ARS')}</strong>${detalle(b => fmtDif(b.ing - b.egr, 'ARS'))}</div>` +
-      `<div class="bt-fila saldo"><span>🏦 Saldo final de ambos bancos${faltan ? ` (falta en ${faltan} ${faltan === 1 ? 'cuenta' : 'cuentas'})` : ''}</span><strong>${money(saldo, 'ARS')}</strong>${detalle(b => money(b.saldo, 'ARS'))}</div>`;
+      `<div class="bt-fila dif ${clsDif(ing - egr)}"><span>＝ Saldo final (ingresos − egresos)</span><strong>${fmtDif(ing - egr, 'ARS')}</strong>${detalle(b => fmtDif(b.ing - b.egr, 'ARS'))}</div>`;
   }
   renderBancosMeses(hay);
 }
