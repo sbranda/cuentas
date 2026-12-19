@@ -101,7 +101,9 @@ function enPesos(c, n) { return n * Number(c.cotizacion); }
 // Valor de referencia: diferencia entre el monto actual y lo que se tomó como base (ganancia o pérdida)
 // En "Moneda extranjera" la referencia está en pesos y se compara contra el monto convertido con la cotización.
 // Tipos cuyo valor de referencia se carga en pesos (se compara contra monto × cotización)
-function refEnPesos(c) { return ['moneda_ext', 'cripto_btc', 'cripto_eth'].includes(c.tipo); }
+// Plazo fijo en moneda extranjera: referencia y saldo de la revisión anterior en pesos
+function pfEnPesos(c) { return c.tipo === 'plazo_fijo' && !!c.moneda && c.moneda !== 'ARS'; }
+function refEnPesos(c) { return ['moneda_ext', 'cripto_btc', 'cripto_eth'].includes(c.tipo) || pfEnPesos(c); }
 function cargoReferencia(c) { return c.referencia != null && c.referencia !== '' && !isNaN(Number(c.referencia)); }
 function tieneReferencia(c) { return cargoReferencia(c) && (!refEnPesos(c) || tieneCotizacion(c)); }
 function difRef(c) { return (refEnPesos(c) ? enPesos(c, Number(c.monto) || 0) : (Number(c.monto) || 0)) - Number(c.referencia); }
@@ -561,20 +563,27 @@ function updateCdCalc(k) {
 // ---------- Revisión anterior ----------
 // Saldo de la revisión anterior: se carga a mano, en la moneda del concepto, y se compara con el monto actual.
 function cargoAnterior(c) { return c.saldoAnterior != null && c.saldoAnterior !== '' && !isNaN(Number(c.saldoAnterior)); }
-function difAnt(c) { return (Number(c.monto) || 0) - Number(c.saldoAnterior); }
+// Plazo fijo en moneda extranjera: el saldo anterior se carga en pesos y se compara contra monto × cotización
+function antEnPesos(c) { return pfEnPesos(c); }
+function monedaAnt(c) { return antEnPesos(c) ? 'ARS' : c.moneda; }
+function tieneAnterior(c) { return cargoAnterior(c) && (!antEnPesos(c) || tieneCotizacion(c)); }
+function actualAnt(c) { return antEnPesos(c) ? enPesos(c, Number(c.monto) || 0) : (Number(c.monto) || 0); }
+function difAnt(c) { return actualAnt(c) - Number(c.saldoAnterior); }
 function antHtml(c) {
-  if (!cargoAnterior(c)) return '';
+  if (!tieneAnterior(c)) return '';
   const n = difAnt(c);
-  return `<small class="${clsDif(n)}">vs. anterior: ${fmtDif(n, c.moneda)}${pctDe(n, c.saldoAnterior)}</small>`;
+  return `<small class="${clsDif(n)}">vs. anterior: ${fmtDif(n, monedaAnt(c))}${pctDe(n, c.saldoAnterior)}</small>`;
 }
 function updateAnt() {
   const c = readForm();
   const out = $('#ant-calc');
   out.className = 'calc';
-  if (!cargoAnterior(c) || !F('monto').value.trim()) { out.textContent = ''; return; }
+  if (cargoAnterior(c) && antEnPesos(c) && !tieneCotizacion(c) && F('monto').value.trim()) { out.textContent = 'Cargá la cotización para comparar en pesos.'; return; }
+  if (!tieneAnterior(c) || !F('monto').value.trim()) { out.textContent = ''; return; }
   const n = difAnt(c);
-  const enArs = c.moneda !== 'ARS' && tieneCotizacion(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
-  out.textContent = `Desde la revisión anterior: ${fmtDif(n, c.moneda)}${pctDe(n, c.saldoAnterior)}${enArs}`;
+  const enArs = c.moneda !== 'ARS' && !antEnPesos(c) && tieneCotizacion(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
+  const base = antEnPesos(c) ? ` (en pesos: ${money(actualAnt(c), 'ARS')} vs. ${money(c.saldoAnterior, 'ARS')})` : '';
+  out.textContent = `Desde la revisión anterior: ${fmtDif(n, monedaAnt(c))}${pctDe(n, c.saldoAnterior)}${enArs}${base}`;
   if (clsDif(n)) out.classList.add(clsDif(n));
 }
 
@@ -629,7 +638,7 @@ function guardarRevision(rev) {
 
 function renderRevision() {
   renderHistorial();
-  const con = state.conceptos.filter(cargoAnterior);
+  const con = state.conceptos.filter(tieneAnterior);
   $('#revision-detalle').hidden = !con.length;
   if (!con.length) { $('#revision-list').innerHTML = ''; return; }
   const fila = (nombre, ant, act, n, moneda, cls = '') => `<li class="${cls}">
@@ -643,15 +652,15 @@ function renderRevision() {
   const filas = state.conceptos.map(c => {
     const t = TIPOS[c.tipo] || TIPOS.otro;
     const nombre = `${t.icon} ${esc(c.nombre)}`;
-    if (!cargoAnterior(c)) return fila(nombre, '—', money(c.monto, c.moneda), null, c.moneda, 'sin-ant');
-    const n = difAnt(c);
-    return fila(nombre, money(c.saldoAnterior, c.moneda), money(c.monto, c.moneda), n, c.moneda);
+    if (!tieneAnterior(c)) return fila(nombre, '—', money(c.monto, c.moneda), null, c.moneda, 'sin-ant');
+    const n = difAnt(c), m = monedaAnt(c);
+    return fila(nombre, money(c.saldoAnterior, m), money(actualAnt(c), m), n, m);
   }).join('');
   // Totales: solo los conceptos que tienen saldo anterior, para que la diferencia sea comparable
   const porMoneda = {};
   for (const c of con) {
-    const m = (porMoneda[c.moneda] ||= { ant: 0, act: 0 });
-    m.ant += Number(c.saldoAnterior); m.act += Number(c.monto) || 0;
+    const m = (porMoneda[monedaAnt(c)] ||= { ant: 0, act: 0 });
+    m.ant += Number(c.saldoAnterior); m.act += actualAnt(c);
   }
   const monedas = Object.keys(porMoneda).sort((a, b) => (a === 'ARS' ? -1 : b === 'ARS' ? 1 : a.localeCompare(b)));
   const todos = con.length === state.conceptos.length;
@@ -661,7 +670,7 @@ function renderRevision() {
   }).join('');
   const enArs = con.filter(c => c.moneda === 'ARS' || tieneCotizacion(c));
   if (monedas.length > 1 && enArs.length) {
-    const ant = enArs.reduce((t, c) => t + (c.moneda === 'ARS' ? Number(c.saldoAnterior) : enPesos(c, Number(c.saldoAnterior))), 0);
+    const ant = enArs.reduce((t, c) => t + (c.moneda === 'ARS' || antEnPesos(c) ? Number(c.saldoAnterior) : enPesos(c, Number(c.saldoAnterior))), 0);
     const act = enArs.reduce((t, c) => t + montoEnPesos(c), 0);
     totales += fila('Total general en pesos (a cotización actual)', money(ant, 'ARS'), money(act, 'ARS'), act - ant, 'ARS', 'total general');
   }
@@ -828,10 +837,11 @@ function syncTipo() {
   form.querySelector('[data-show="cotiz"]').hidden = !(t.cotiz && F('moneda').value !== 'ARS');
   $('#cotiz-moneda').textContent = F('moneda').value;
   for (const n of ['monto', 'referencia', 'saldoAnterior']) F(n).dataset.dec = decDe(F('moneda').value);
-  $('#ref-label').textContent = refEnPesos({ tipo: F('tipo').value }) ? 'Valor de referencia en pesos (opcional)' : 'Valor de referencia (opcional)';
+  const enPesosForm = { tipo: F('tipo').value, moneda: F('moneda').value };
+  $('#ref-label').textContent = refEnPesos(enPesosForm) ? 'Valor de referencia en pesos (opcional)' : 'Valor de referencia (opcional)';
   form.querySelector('[data-show="capital"]').hidden = !t.capital;
   $('#cap-moneda').textContent = F('moneda').value === 'ARS' ? '' : t.capPesos ? ' en pesos' : ` en ${F('moneda').value}`;
-  $('#ant-moneda').textContent = F('moneda').value === 'ARS' ? '' : ` en ${F('moneda').value}`;
+  $('#ant-moneda').textContent = F('moneda').value === 'ARS' ? '' : antEnPesos(enPesosForm) ? ' en pesos' : ` en ${F('moneda').value}`;
   updateCap();
   updateRef();
   updateAnt();
@@ -990,7 +1000,7 @@ function openForm(c, title) {
   F('cotizacion').value = Number(data.cotizacion) > 0 ? montoATexto(data.cotizacion, 4) : '';
   F('referencia').value = cargoReferencia(data) ? montoATexto(data.referencia, refEnPesos(data) ? 2 : decDe(data.moneda)) : '';
   F('capitalInicial').value = cargoCapital(data) ? montoATexto(data.capitalInicial) : '';
-  F('saldoAnterior').value = cargoAnterior(data) ? montoATexto(data.saldoAnterior, decDe(data.moneda)) : '';
+  F('saldoAnterior').value = cargoAnterior(data) ? montoATexto(data.saldoAnterior, antEnPesos(data) ? 2 : decDe(data.moneda)) : '';
   form.dataset.cotizacion = JSON.stringify({ valor: data.cotizacion ?? null, fecha: data.fechaCotizacion || null });
   F('id').value = data.id || ''; // los input hidden no se limpian con form.reset()
   if (!data.fechaInicio) F('fechaInicio').value = fmtISO(today());
