@@ -4,8 +4,8 @@
 const STORAGE_KEY = 'cuentas.v1';
 
 const TIPOS = {
-  efectivo:   { label: 'Efectivo',               icon: '💵', banco: false, pf: false },
-  cuenta:     { label: 'Cuenta / billetera',     icon: '🏦', banco: true,  pf: false },
+  efectivo:   { label: 'Efectivo',               icon: '💵', banco: false, pf: false, cotiz: true },
+  cuenta:     { label: 'Cuenta / billetera',     icon: '🏦', banco: true,  pf: false, cotiz: true },
   plazo_fijo: { label: 'Plazo fijo',             icon: '📅', banco: true,  pf: true,  cotiz: true },
   moneda_ext: { label: 'Moneda extranjera',      icon: '💱', banco: true,  pf: false, cotiz: true, monedas: ['CLP', 'UYU', 'BRL', 'USD'] },
   fci:        { label: 'FCI',                    icon: '📊', banco: true,  pf: false, cotiz: true },
@@ -14,9 +14,9 @@ const TIPOS = {
   inv_online_usd: { label: 'Inversiones Online en USD', icon: '🌐', banco: true, pf: false, cotiz: true, monedas: ['USD'], capital: true },
   cripto_btc: { label: 'Cripto - BTC',           icon: '₿',  banco: true,  pf: false, cotiz: true, monedas: ['USD'], capital: true, capPesos: true },
   cripto_eth: { label: 'Cripto - ETH',           icon: '💎', banco: true,  pf: false, cotiz: true, monedas: ['USD'], capital: true, capPesos: true },
-  inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false },
+  inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false, cotiz: true },
   a_cuenta:   { label: 'A cuenta',               icon: '🧾', banco: false, pf: false, cotiz: true },
-  otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false },
+  otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false, cotiz: true },
 };
 
 // Monedas disponibles: las de "Moneda extranjera" son solo peso chileno, peso uruguayo y real
