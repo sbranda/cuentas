@@ -636,44 +636,8 @@ function guardarRevision(rev) {
 }
 
 function renderRevision() {
+  // Debajo de las revisiones no se muestra nada más (sin detalle por concepto).
   renderHistorial();
-  const con = state.conceptos.filter(tieneAnterior);
-  $('#revision-detalle').hidden = !con.length;
-  if (!con.length) { $('#revision-list').innerHTML = ''; return; }
-  const fila = (nombre, ant, act, n, moneda, cls = '') => `<li class="${cls}">
-      <div class="rev-nombre">${nombre}</div>
-      <div class="rev-montos">
-        <span><small>Anterior</small>${ant}</span>
-        <span><small>Actual</small>${act}</span>
-        <span class="${n == null ? '' : clsDif(n)}"><small>Diferencia</small>${n == null ? '—' : fmtDif(n, moneda)}</span>
-      </div>
-    </li>`;
-  const filas = state.conceptos.map(c => {
-    const t = TIPOS[c.tipo] || TIPOS.otro;
-    const nombre = `${t.icon} ${esc(c.nombre)}`;
-    if (!tieneAnterior(c)) return fila(nombre, '—', money(c.monto, c.moneda), null, c.moneda, 'sin-ant');
-    const n = difAnt(c), m = monedaAnt(c);
-    return fila(nombre, money(c.saldoAnterior, m), money(actualAnt(c), m), n, m);
-  }).join('');
-  // Totales: solo los conceptos que tienen saldo anterior, para que la diferencia sea comparable
-  const porMoneda = {};
-  for (const c of con) {
-    const m = (porMoneda[monedaAnt(c)] ||= { ant: 0, act: 0 });
-    m.ant += Number(c.saldoAnterior); m.act += actualAnt(c);
-  }
-  const monedas = Object.keys(porMoneda).sort((a, b) => (a === 'ARS' ? -1 : b === 'ARS' ? 1 : a.localeCompare(b)));
-  const todos = con.length === state.conceptos.length;
-  let totales = monedas.map(m => {
-    const d = porMoneda[m];
-    return fila(`Total ${esc(m)}${todos ? '' : ' (con saldo anterior)'}`, money(d.ant, m), money(d.act, m), d.act - d.ant, m, 'total');
-  }).join('');
-  const enArs = con.filter(c => c.moneda === 'ARS' || tieneCotizacion(c));
-  if (monedas.length > 1 && enArs.length) {
-    const ant = enArs.reduce((t, c) => t + (c.moneda === 'ARS' || antEnPesos(c) ? Number(c.saldoAnterior) : enPesos(c, Number(c.saldoAnterior))), 0);
-    const act = enArs.reduce((t, c) => t + montoEnPesos(c), 0);
-    totales += fila('Total general en pesos (a cotización actual)', money(ant, 'ARS'), money(act, 'ARS'), act - ant, 'ARS', 'total general');
-  }
-  $('#revision-list').innerHTML = filas + totales;
 }
 
 // Capital inicial (Inversiones Online y Cripto): campo aparte del valor de referencia.
