@@ -101,8 +101,8 @@ function enPesos(c, n) { return n * Number(c.cotizacion); }
 // Valor de referencia: diferencia entre el monto actual y lo que se tomó como base (ganancia o pérdida)
 // En "Moneda extranjera" la referencia está en pesos y se compara contra el monto convertido con la cotización.
 // Tipos cuyo valor de referencia se carga en pesos (se compara contra monto × cotización)
-// Plazo fijo en moneda extranjera: referencia y saldo de la revisión anterior en pesos
-function pfEnPesos(c) { return c.tipo === 'plazo_fijo' && !!c.moneda && c.moneda !== 'ARS'; }
+// Plazo fijo y FCI en moneda extranjera: referencia y saldo de la revisión anterior en pesos
+function pfEnPesos(c) { return ['plazo_fijo', 'fci'].includes(c.tipo) && !!c.moneda && c.moneda !== 'ARS'; }
 function refEnPesos(c) { return ['moneda_ext', 'cripto_btc', 'cripto_eth'].includes(c.tipo) || pfEnPesos(c); }
 function cargoReferencia(c) { return c.referencia != null && c.referencia !== '' && !isNaN(Number(c.referencia)); }
 function tieneReferencia(c) { return cargoReferencia(c) && (!refEnPesos(c) || tieneCotizacion(c)); }
