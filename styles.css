@@ -464,6 +464,7 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .bt-fila.dif { --c: 79,70,229; background: linear-gradient(135deg, rgba(14,165,233,.12), rgba(124,58,237,.12)); }
 .bt-fila.dif.gana > strong { color: var(--gain); }
 .bt-fila.dif.pierde > strong { color: var(--danger); }
+.bt-fila.saldo { --c: 13,148,136; background: rgba(13,148,136,.10); }
 @media (prefers-color-scheme: dark) {
   .bt-fila.ing { --c: 74,222,128; } .bt-fila.egr { --c: 248,113,113; } .bt-fila.dif { --c: 165,180,252; }
 }
