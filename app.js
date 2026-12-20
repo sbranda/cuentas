@@ -69,6 +69,7 @@ function normalizar(data) {
   if (!Array.isArray(data.bancosMeses)) data.bancosMeses = [];
   if (!Array.isArray(data.gastos)) data.gastos = [];
   if (!Array.isArray(data.gastosAnto)) data.gastosAnto = [];
+  if (!Array.isArray(data.interesesRevisiones)) data.interesesRevisiones = [];
   return data;
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -139,8 +140,51 @@ function render() {
 }
 
 // ---------- Intereses: suma los intereses de los plazos fijos de Resumen (pesos + moneda extranjera a cotización) ----------
+// Total de intereses en pesos (lo mismo que muestra la tarjeta de arriba)
+function interesesPesosActual() {
+  return state.conceptos.filter(c => c.tipo === 'plazo_fijo' && (c.moneda === 'ARS' || tieneCotizacion(c)))
+    .reduce((t, c) => t + (c.moneda === 'ARS' ? interesPF(c) : enPesos(c, interesPF(c))), 0);
+}
+// Revisiones de intereses: la actual (en vivo) arriba y las guardadas debajo, cada una con la diferencia contra la anterior
+function renderInteresesHist(hay) {
+  const hoy = fmtISO(today());
+  const guardadas = [...(state.interesesRevisiones || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+  $('#int-hist-card').hidden = !hay && !guardadas.length;
+  const hayHoy = guardadas.some(r => r.fecha === hoy);
+  const filas = [];
+  if (!hayHoy && hay) filas.push({ actual: true, fecha: hoy, total: interesesPesosActual() });
+  filas.push(...guardadas);
+  $('#int-hist').innerHTML = `<li class="hist-head"><span>Fecha</span><span>Intereses en pesos</span><span>Diferencia</span></li>` + filas.map((r, i) => {
+    const prev = filas[i + 1];
+    const n = prev ? Number(r.total) - Number(prev.total) : null;
+    const fecha = r.actual ? `${fmtDate(r.fecha)} <small>actual, sin guardar</small>` : fmtDate(r.fecha);
+    return `<li class="${r.actual ? 'actual' : 'guardada'}"${r.actual ? '' : ` data-int="${r.id}"`}>
+      <span>${fecha}</span><span>${money(r.total, 'ARS')}</span>
+      <span class="${n == null ? '' : clsDif(n)}">${n == null ? '—' : `${fmtDif(n, 'ARS')}<small>${pctDe(n, prev.total).trim()}</small>`}</span>
+    </li>`;
+  }).join('');
+  $('#btn-int-guardar').hidden = !hay;
+  $('#btn-int-guardar').textContent = hayHoy ? 'Actualizar la revisión de hoy' : 'Guardar la revisión de hoy';
+}
+function abrirIntForm(r) {
+  $('#int-form').hidden = false;
+  $('#int-form').dataset.id = r?.id || '';
+  $('#int-fecha').value = r?.fecha || '';
+  $('#int-total').value = r ? montoATexto(r.total) : '';
+  $('#int-borrar').hidden = !r;
+  $('#int-form-titulo').textContent = r ? 'Editar revisión' : 'Cargar una revisión anterior';
+  $('#int-fecha').focus();
+}
+function guardarIntRevision(rev) {
+  state.interesesRevisiones = (state.interesesRevisiones || []).filter(r => r.id !== rev.id && r.fecha !== rev.fecha);
+  state.interesesRevisiones.push(rev);
+  save();
+  render();
+}
+
 function renderIntereses() {
   const pfs = state.conceptos.filter(c => c.tipo === 'plazo_fijo' && interesPF(c));
+  renderInteresesHist(pfs.length > 0);
   $('#int-empty').hidden = pfs.length > 0;
   if (!pfs.length) { $('#int-summary').innerHTML = ''; $('#int-list').innerHTML = ''; return; }
   const enArs = pfs.filter(c => c.moneda === 'ARS');
@@ -1139,6 +1183,37 @@ $('#cr-form').addEventListener('submit', e => {
   $('#cr-form').hidden = true;
 });
 
+// Intereses: revisiones (total de intereses en pesos)
+$('#int-total').dataset.dec = 2;
+$('#int-total').addEventListener('input', onMontoInput);
+$('#int-total').addEventListener('blur', e => aplicarFormato(e.target));
+$('#btn-int-guardar').addEventListener('click', () => {
+  const hoy = fmtISO(today());
+  const prev = (state.interesesRevisiones || []).find(r => r.fecha === hoy);
+  guardarIntRevision({ id: prev?.id || uid(), fecha: hoy, total: Math.round(interesesPesosActual() * 100) / 100 });
+  toast('Revisión guardada');
+});
+$('#btn-int-manual').addEventListener('click', () => abrirIntForm(null));
+$('#int-hist').addEventListener('click', e => {
+  const li = e.target.closest('[data-int]');
+  if (li) abrirIntForm((state.interesesRevisiones || []).find(r => r.id === li.dataset.int));
+});
+$('#int-cancelar').addEventListener('click', () => { $('#int-form').hidden = true; });
+$('#int-borrar').addEventListener('click', () => {
+  const id = $('#int-form').dataset.id;
+  if (!confirm('¿Eliminar esta revisión?')) return;
+  state.interesesRevisiones = (state.interesesRevisiones || []).filter(r => r.id !== id);
+  $('#int-form').hidden = true;
+  save();
+  render();
+});
+$('#int-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!$('#int-fecha').value || !$('#int-total').value.trim()) return;
+  guardarIntRevision({ id: $('#int-form').dataset.id || uid(), fecha: $('#int-fecha').value, total: parseMonto($('#int-total').value) });
+  $('#int-form').hidden = true;
+});
+
 // Historial de revisiones: botones y formulario
 $('#rev-total').dataset.dec = 2;
 $('#rev-total').addEventListener('input', onMontoInput);
@@ -1476,7 +1551,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
-    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, bancosMeses: Array.isArray(data.bancosMeses) ? data.bancosMeses : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, bancosMeses: Array.isArray(data.bancosMeses) ? data.bancosMeses : undefined, gastos: Array.isArray(data.gastos) ? data.gastos : undefined, gastosAnto: Array.isArray(data.gastosAnto) ? data.gastosAnto : undefined, interesesRevisiones: Array.isArray(data.interesesRevisiones) ? data.interesesRevisiones : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
     toast('Copia importada');

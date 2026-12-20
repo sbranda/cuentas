@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=45">
+  <link rel="stylesheet" href="styles.css?v=46">
 </head>
 <body>
   <header class="top">
@@ -162,6 +162,31 @@
       <ul id="int-list" class="cripto-list"></ul>
       <p id="int-empty" class="empty">No hay plazos fijos con intereses. Cargalos en <strong>Resumen</strong> con el tipo <strong>Plazo fijo</strong> (con TNA o intereses a mano) y aparecen acá solos.</p>
     </section>
+    <section id="int-hist-card" class="card">
+      <h2><span class="h-ico" aria-hidden="true">📈</span>Revisiones <small class="h-note">(la más reciente arriba)</small></h2>
+      <ul id="int-hist" class="hist"></ul>
+      <div class="rev-actions">
+        <button type="button" id="btn-int-guardar" class="primary small">Guardar la revisión de hoy</button>
+        <button type="button" id="btn-int-manual" class="small">Cargar una anterior</button>
+      </div>
+      <form id="int-form" class="rev-form" hidden>
+        <h3 id="int-form-titulo" class="rev-sub">Cargar una revisión anterior</h3>
+        <div class="row">
+          <label>Fecha
+            <input id="int-fecha" type="date" required>
+          </label>
+          <label>Total de intereses en pesos
+            <input id="int-total" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 150.000" required>
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" id="int-borrar" class="danger ghost" hidden>Eliminar</button>
+          <span class="spacer"></span>
+          <button type="button" id="int-cancelar" class="ghost">Cancelar</button>
+          <button type="submit" class="primary">Guardar</button>
+        </div>
+      </form>
+    </section>
     </div>
   </main>
 
@@ -256,6 +281,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=45"></script>
+  <script src="app.js?v=46"></script>
 </body>
 </html>
