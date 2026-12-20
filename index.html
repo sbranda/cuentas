@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=47">
+  <link rel="stylesheet" href="styles.css?v=48">
 </head>
 <body>
   <header class="top">
@@ -197,7 +197,7 @@
       <p id="op-empty" class="empty">No hay conceptos de Opciones. Cargalos en <strong>Resumen</strong> con el tipo <strong>Opciones</strong> y aparecen acá solos.</p>
     </section>
     <section class="card">
-      <h2><span class="h-ico" aria-hidden="true">📅</span>Obtenido por mes <small class="h-note">(el más reciente arriba)</small></h2>
+      <h2><span class="h-ico" aria-hidden="true">📈</span>Revisiones <small class="h-note">(lo obtenido cada mes, el más reciente arriba)</small></h2>
       <ul id="opm-list" class="hist"></ul>
       <p id="opm-empty" class="empty">Todavía no cargaste ningún mes. Tocá <strong>Cargar un mes</strong> para anotar cuánto obtuviste.</p>
       <div id="opm-total" class="opm-total" hidden></div>
@@ -222,31 +222,6 @@
           <button type="button" id="opm-borrar" class="danger ghost" hidden>Eliminar</button>
           <span class="spacer"></span>
           <button type="button" id="opm-cancelar" class="ghost">Cancelar</button>
-          <button type="submit" class="primary">Guardar</button>
-        </div>
-      </form>
-    </section>
-    <section id="op-hist-card" class="card">
-      <h2><span class="h-ico" aria-hidden="true">📈</span>Revisiones <small class="h-note">(la más reciente arriba)</small></h2>
-      <ul id="op-hist" class="hist"></ul>
-      <div class="rev-actions">
-        <button type="button" id="btn-op-guardar" class="primary small">Guardar la revisión de hoy</button>
-        <button type="button" id="btn-op-manual" class="small">Cargar una anterior</button>
-      </div>
-      <form id="op-form" class="rev-form" hidden>
-        <h3 id="op-form-titulo" class="rev-sub">Cargar una revisión anterior</h3>
-        <div class="row">
-          <label>Fecha
-            <input id="op-fecha" type="date" required>
-          </label>
-          <label>Saldo en pesos
-            <input id="op-total" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 1.200.000" required>
-          </label>
-        </div>
-        <div class="actions">
-          <button type="button" id="op-borrar" class="danger ghost" hidden>Eliminar</button>
-          <span class="spacer"></span>
-          <button type="button" id="op-cancelar" class="ghost">Cancelar</button>
           <button type="submit" class="primary">Guardar</button>
         </div>
       </form>
@@ -345,6 +320,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=47"></script>
+  <script src="app.js?v=48"></script>
 </body>
 </html>
