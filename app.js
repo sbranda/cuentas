@@ -70,6 +70,8 @@ function normalizar(data) {
   if (!Array.isArray(data.gastos)) data.gastos = [];
   if (!Array.isArray(data.gastosAnto)) data.gastosAnto = [];
   if (!Array.isArray(data.interesesRevisiones)) data.interesesRevisiones = [];
+  if (!Array.isArray(data.opcionesMeses)) data.opcionesMeses = [];
+  if (!Array.isArray(data.opcionesRevisiones)) data.opcionesRevisiones = [];
   return data;
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -137,6 +139,7 @@ function render() {
   renderBancos();
   renderGastos();
   renderIntereses();
+  renderOpciones();
 }
 
 // ---------- Intereses: suma los intereses de los plazos fijos de Resumen (pesos + moneda extranjera a cotización) ----------
@@ -225,6 +228,128 @@ function renderIntereses() {
         <div class="main"><div class="name">${esc(c.nombre)}</div><div class="meta">${esc([t.label, c.banco, c.moneda].filter(Boolean).join(' · '))}</div></div>
         <div class="cr-monto">+${money(i, c.moneda)}${ext && cot ? `<small>≈ ${money(enPesos(c, i), 'ARS')}</small>` : ''}</div></div>
       <div class="cr-filas">${filas}</div>
+    </li>`;
+  }).join('');
+}
+
+// ---------- Opciones: saldo de los conceptos "Opciones" de Resumen, lo obtenido cada mes (a mano) y revisiones ----------
+// Diferencia en pastilla y el porcentaje debajo, para que entre en el celular
+function difOpHtml(n, moneda, base) {
+  return `<span><span class="${clsDif(n)}">${fmtDif(n, moneda)}</span>${Number(base) ? `<small>${pctDe(n, base).trim()}</small>` : ''}</span>`;
+}
+function opcionesConceptos() { return state.conceptos.filter(c => c.tipo === 'opciones'); }
+// Saldo en pesos (pesos + moneda extranjera a cotización; sin cotización no suma)
+function opcionesPesosActual() {
+  return opcionesConceptos().filter(c => c.moneda === 'ARS' || tieneCotizacion(c)).reduce((t, c) => t + montoEnPesos(c), 0);
+}
+function opcionesMesesOrdenados() {
+  return [...(state.opcionesMeses || [])].sort((a, b) => (b.mes || '').localeCompare(a.mes || ''));
+}
+function renderOpcionesMeses() {
+  const ms = opcionesMesesOrdenados();
+  $('#opm-empty').hidden = ms.length > 0;
+  const total = ms.reduce((t, m) => t + (Number(m.monto) || 0), 0);
+  $('#opm-total').hidden = !ms.length;
+  $('#opm-total').innerHTML = `<span>Total obtenido${ms.length > 1 ? ` (${ms.length} meses)` : ''}</span><span class="${clsDif(total)}">${fmtDif(total, 'ARS')}</span>`;
+  $('#opm-list').innerHTML = !ms.length ? '' : `<li class="hist-head"><span>Mes</span><span>Obtenido</span><span>Vs. mes anterior</span></li>` + ms.map((m, i) => {
+    const prev = ms[i + 1];
+    const n = prev ? Number(m.monto) - Number(prev.monto) : null;
+    return `<li class="guardada" data-opm="${m.id}">
+      <span class="mes-cap">${fmtMes(m.mes)}${m.detalle ? `<small>${esc(m.detalle)}</small>` : ''}</span><span class="${clsDif(Number(m.monto))}">${fmtDif(Number(m.monto), 'ARS')}</span>
+      <span class="${n == null ? '' : clsDif(n)}">${n == null ? '—' : fmtDif(n, 'ARS')}</span>
+    </li>`;
+  }).join('');
+}
+function abrirOpmForm(m) {
+  $('#opm-form').hidden = false;
+  $('#opm-form').dataset.id = m?.id || '';
+  $('#opm-mes').value = m?.mes || fmtISO(today()).slice(0, 7);
+  $('#opm-monto').value = m ? montoATexto(Math.abs(Number(m.monto))) : '';
+  $('#opm-perdida').checked = !!m && Number(m.monto) < 0;
+  $('#opm-detalle').value = m?.detalle || '';
+  $('#opm-borrar').hidden = !m;
+  $('#opm-form-titulo').textContent = m ? 'Editar mes' : 'Cargar un mes';
+  $('#opm-monto').focus();
+}
+// Revisiones del saldo en pesos: la actual (en vivo) arriba y las guardadas debajo, con la diferencia contra la anterior
+function renderOpcionesHist(hay) {
+  const hoy = fmtISO(today());
+  const guardadas = [...(state.opcionesRevisiones || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+  $('#op-hist-card').hidden = !hay && !guardadas.length;
+  const hayHoy = guardadas.some(r => r.fecha === hoy);
+  const filas = [];
+  if (!hayHoy && hay) filas.push({ actual: true, fecha: hoy, total: opcionesPesosActual() });
+  filas.push(...guardadas);
+  $('#op-hist').innerHTML = `<li class="hist-head"><span>Fecha</span><span>Saldo en pesos</span><span>Diferencia</span></li>` + filas.map((r, i) => {
+    const prev = filas[i + 1];
+    const n = prev ? Number(r.total) - Number(prev.total) : null;
+    const fecha = r.actual ? `${fmtDate(r.fecha)} <small>actual, sin guardar</small>` : fmtDate(r.fecha);
+    return `<li class="${r.actual ? 'actual' : 'guardada'}"${r.actual ? '' : ` data-oprev="${r.id}"`}>
+      <span>${fecha}</span><span>${money(r.total, 'ARS')}</span>
+      <span class="${n == null ? '' : clsDif(n)}">${n == null ? '—' : `${fmtDif(n, 'ARS')}<small>${pctDe(n, prev.total).trim()}</small>`}</span>
+    </li>`;
+  }).join('');
+  $('#btn-op-guardar').hidden = !hay;
+  $('#btn-op-guardar').textContent = hayHoy ? 'Actualizar la revisión de hoy' : 'Guardar la revisión de hoy';
+}
+function abrirOpRevForm(r) {
+  $('#op-form').hidden = false;
+  $('#op-form').dataset.id = r?.id || '';
+  $('#op-fecha').value = r?.fecha || '';
+  $('#op-total').value = r ? montoATexto(r.total) : '';
+  $('#op-borrar').hidden = !r;
+  $('#op-form-titulo').textContent = r ? 'Editar revisión' : 'Cargar una revisión anterior';
+  $('#op-fecha').focus();
+}
+function guardarOpRevision(rev) {
+  state.opcionesRevisiones = (state.opcionesRevisiones || []).filter(r => r.id !== rev.id && r.fecha !== rev.fecha);
+  state.opcionesRevisiones.push(rev);
+  save();
+  render();
+}
+function renderOpciones() {
+  const os = opcionesConceptos();
+  renderOpcionesMeses();
+  renderOpcionesHist(os.length > 0);
+  $('#op-empty').hidden = os.length > 0;
+  if (!os.length) { $('#op-summary').innerHTML = ''; $('#op-list').innerHTML = ''; return; }
+  const pesos = opcionesPesosActual();
+  const enArs = os.filter(c => c.moneda === 'ARS').reduce((t, c) => t + (Number(c.monto) || 0), 0);
+  const porMoneda = {};
+  for (const c of os.filter(c => c.moneda !== 'ARS')) {
+    const m = (porMoneda[c.moneda] ||= { orig: 0, pesos: 0, sinCot: 0 });
+    m.orig += Number(c.monto) || 0;
+    if (tieneCotizacion(c)) m.pesos += montoEnPesos(c); else m.sinCot += Number(c.monto) || 0;
+  }
+  const extranjera = Object.entries(porMoneda).map(([m, d]) =>
+    `<span><span>En ${m === 'USD' ? 'dólares' : esc(m)} (${money(d.orig, m)})</span><span>${money(d.pesos, 'ARS')}</span></span>` +
+    (d.sinCot ? `<span><span>No incluido (sin cotización)</span><span>${money(d.sinCot, m)}</span></span>` : '')).join('');
+  const totalGen = totalGeneralPesos();
+  const parte = totalGen ? `<span><span>Parte del total general</span><span>${(pesos / totalGen * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%</span></span>` : '';
+  const obt = (state.opcionesMeses || []).reduce((t, m) => t + (Number(m.monto) || 0), 0);
+  $('#op-summary').innerHTML = `<div class="tile general opciones"><div class="label">Saldo de Opciones en pesos</div><div class="value">${money(pesos, 'ARS')}</div><div class="sub">` +
+    (enArs && extranjera ? `<span><span>En pesos</span><span>${money(enArs, 'ARS')}</span></span>` : '') + extranjera + parte +
+    ((state.opcionesMeses || []).length ? `<span><span>Total obtenido (por mes)</span><span>${fmtDif(obt, 'ARS')}</span></span>` : '') + `</div></div>`;
+
+  $('#op-list').innerHTML = os.map(c => {
+    const t = TIPOS[c.tipo];
+    const ext = c.moneda !== 'ARS';
+    const cot = tieneCotizacion(c);
+    const filas = [
+      filaCripto('Saldo', money(c.monto, c.moneda)),
+      ext ? (cot ? filaCripto('Cotización', `${fmtCotiz(c.cotizacion)}${c.fechaCotizacion ? `<small>al ${fmtDate(c.fechaCotizacion)}</small>` : ''}`)
+        : filaCripto('Cotización', '<span class="sin-cotiz">Falta cotización</span>')) : '',
+      ext && cot ? filaCripto('En pesos', money(montoEnPesos(c), 'ARS'), 'destacada') : '',
+      tieneReferencia(c) ? filaCripto('Vs. referencia', difOpHtml(difRef(c), monedaDif(c), c.referencia)) : '',
+      cargoAnterior(c) ? filaCripto('Revisión anterior', money(c.saldoAnterior, c.moneda)) : '',
+      cargoAnterior(c) ? filaCripto('Vs. revisión anterior', difOpHtml(difAnt(c), c.moneda, c.saldoAnterior)) : '',
+    ].join('');
+    return `<li class="cripto-item" data-id="${c.id}">
+      <div class="cr-head"><div class="badge" data-tipo="${c.tipo}">${t.icon}</div>
+        <div class="main"><div class="name">${esc(c.nombre)}</div><div class="meta">${esc([t.label, c.banco, c.moneda].filter(Boolean).join(' · '))}</div></div>
+        <div class="cr-monto">${money(c.monto, c.moneda)}${ext && cot ? `<small>≈ ${money(montoEnPesos(c), 'ARS')}</small>` : ''}</div></div>
+      <div class="cr-filas">${filas}</div>
+      ${c.notas ? `<p class="cr-notas">${esc(c.notas)}</p>` : ''}
     </li>`;
   }).join('');
 }
@@ -1214,6 +1339,71 @@ $('#int-form').addEventListener('submit', e => {
   $('#int-form').hidden = true;
 });
 
+// Opciones: lo obtenido cada mes y revisiones del saldo
+for (const id of ['#opm-monto', '#op-total']) {
+  $(id).dataset.dec = 2;
+  $(id).addEventListener('input', onMontoInput);
+  $(id).addEventListener('blur', e => aplicarFormato(e.target));
+}
+$('#op-list').addEventListener('click', e => {
+  const li = e.target.closest('[data-id]');
+  if (li) openForm(state.conceptos.find(x => x.id === li.dataset.id));
+});
+$('#btn-opm-nuevo').addEventListener('click', () => abrirOpmForm(null));
+$('#opm-list').addEventListener('click', e => {
+  const li = e.target.closest('[data-opm]');
+  if (li) abrirOpmForm((state.opcionesMeses || []).find(m => m.id === li.dataset.opm));
+});
+$('#opm-cancelar').addEventListener('click', () => { $('#opm-form').hidden = true; });
+$('#opm-borrar').addEventListener('click', () => {
+  const id = $('#opm-form').dataset.id;
+  if (!confirm('¿Eliminar este mes?')) return;
+  state.opcionesMeses = (state.opcionesMeses || []).filter(m => m.id !== id);
+  $('#opm-form').hidden = true;
+  save();
+  render();
+});
+$('#opm-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const mes = $('#opm-mes').value;
+  if (!mes || !$('#opm-monto').value.trim()) return;
+  const id = $('#opm-form').dataset.id || uid();
+  const monto = parseMonto($('#opm-monto').value) * ($('#opm-perdida').checked ? -1 : 1);
+  const detalle = $('#opm-detalle').value.trim();
+  // Un registro por mes: si el mes ya estaba cargado, se reemplaza
+  state.opcionesMeses = (state.opcionesMeses || []).filter(m => m.id !== id && m.mes !== mes);
+  state.opcionesMeses.push({ id, mes, monto, ...(detalle ? { detalle } : {}) });
+  $('#opm-form').hidden = true;
+  save();
+  render();
+});
+$('#btn-op-guardar').addEventListener('click', () => {
+  const hoy = fmtISO(today());
+  const prev = (state.opcionesRevisiones || []).find(r => r.fecha === hoy);
+  guardarOpRevision({ id: prev?.id || uid(), fecha: hoy, total: Math.round(opcionesPesosActual() * 100) / 100 });
+  toast('Revisión guardada');
+});
+$('#btn-op-manual').addEventListener('click', () => abrirOpRevForm(null));
+$('#op-hist').addEventListener('click', e => {
+  const li = e.target.closest('[data-oprev]');
+  if (li) abrirOpRevForm((state.opcionesRevisiones || []).find(r => r.id === li.dataset.oprev));
+});
+$('#op-cancelar').addEventListener('click', () => { $('#op-form').hidden = true; });
+$('#op-borrar').addEventListener('click', () => {
+  const id = $('#op-form').dataset.id;
+  if (!confirm('¿Eliminar esta revisión?')) return;
+  state.opcionesRevisiones = (state.opcionesRevisiones || []).filter(r => r.id !== id);
+  $('#op-form').hidden = true;
+  save();
+  render();
+});
+$('#op-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!$('#op-fecha').value || !$('#op-total').value.trim()) return;
+  guardarOpRevision({ id: $('#op-form').dataset.id || uid(), fecha: $('#op-fecha').value, total: parseMonto($('#op-total').value) });
+  $('#op-form').hidden = true;
+});
+
 // Historial de revisiones: botones y formulario
 $('#rev-total').dataset.dec = 2;
 $('#rev-total').addEventListener('input', onMontoInput);
@@ -1421,10 +1611,10 @@ for (const { key: k, nombre } of BANCOS_MANUALES) {
   });
 }
 
-// ---------- Pestañas: Resumen / Haberes / Cripto / Bancos / Gastos / Intereses ----------
+// ---------- Pestañas: Resumen / Haberes / Cripto / Bancos / Gastos / Intereses / Opciones ----------
 function mostrarPestana(nombre) {
   if (['ciudad', 'galicia'].includes(nombre)) nombre = 'bancos';
-  if (!['resumen', 'haberes', 'cripto', 'bancos', 'gastos', 'intereses'].includes(nombre)) nombre = 'resumen';
+  if (!['resumen', 'haberes', 'cripto', 'bancos', 'gastos', 'intereses', 'opciones'].includes(nombre)) nombre = 'resumen';
   for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === nombre));
   $('#tab-resumen').hidden = nombre !== 'resumen';
   $('#tab-haberes').hidden = nombre !== 'haberes';
@@ -1432,6 +1622,7 @@ function mostrarPestana(nombre) {
   $('#tab-bancos').hidden = nombre !== 'bancos';
   $('#tab-gastos').hidden = nombre !== 'gastos';
   $('#tab-intereses').hidden = nombre !== 'intereses';
+  $('#tab-opciones').hidden = nombre !== 'opciones';
   $('#btn-add').hidden = nombre !== 'resumen';
   if (location.hash.slice(1) !== nombre) history.replaceState(null, '', nombre === 'resumen' ? location.pathname + location.search : '#' + nombre);
   window.scrollTo(0, 0);
@@ -1551,7 +1742,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
-    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, bancosMeses: Array.isArray(data.bancosMeses) ? data.bancosMeses : undefined, gastos: Array.isArray(data.gastos) ? data.gastos : undefined, gastosAnto: Array.isArray(data.gastosAnto) ? data.gastosAnto : undefined, interesesRevisiones: Array.isArray(data.interesesRevisiones) ? data.interesesRevisiones : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, bancosMeses: Array.isArray(data.bancosMeses) ? data.bancosMeses : undefined, gastos: Array.isArray(data.gastos) ? data.gastos : undefined, gastosAnto: Array.isArray(data.gastosAnto) ? data.gastosAnto : undefined, interesesRevisiones: Array.isArray(data.interesesRevisiones) ? data.interesesRevisiones : undefined, opcionesMeses: Array.isArray(data.opcionesMeses) ? data.opcionesMeses : undefined, opcionesRevisiones: Array.isArray(data.opcionesRevisiones) ? data.opcionesRevisiones : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
     toast('Copia importada');

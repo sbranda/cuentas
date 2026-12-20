@@ -501,3 +501,13 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
   .tabs { gap: 2px; padding-left: 4px; padding-right: 4px; }
   .tabs button { flex: 1 0 auto; padding: 7px 4px; font-size: .74rem; letter-spacing: -.02em; }
 }
+
+/* Pestaña Opciones */
+.tile.general.opciones { background: linear-gradient(135deg, #db2777 0%, #9333ea 50%, #4f46e5 100%); box-shadow: 0 12px 32px rgba(147, 51, 234, .3); }
+@media (prefers-color-scheme: dark) { .tile.general.opciones { background: linear-gradient(135deg, #be185d 0%, #7e22ce 50%, #4338ca 100%); } }
+.mes-cap::first-letter { text-transform: uppercase; }
+.opm-total { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-weight: 700; }
+@media (max-width: 480px) { .tabs button { font-size: .7rem; padding-left: 3px; padding-right: 3px; } }
+@media (max-width: 400px) { .tabs { gap: 1px; padding-left: 2px; padding-right: 2px; } .tabs button { font-size: .64rem; padding-left: 2px; padding-right: 2px; letter-spacing: -.03em; } }
+#op-list { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 700px) { #op-list { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); } }
