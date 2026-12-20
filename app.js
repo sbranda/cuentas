@@ -271,46 +271,9 @@ function abrirOpmForm(m) {
   $('#opm-form-titulo').textContent = m ? 'Editar mes' : 'Cargar un mes';
   $('#opm-monto').focus();
 }
-// Revisiones del saldo en pesos: la actual (en vivo) arriba y las guardadas debajo, con la diferencia contra la anterior
-function renderOpcionesHist(hay) {
-  const hoy = fmtISO(today());
-  const guardadas = [...(state.opcionesRevisiones || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
-  $('#op-hist-card').hidden = !hay && !guardadas.length;
-  const hayHoy = guardadas.some(r => r.fecha === hoy);
-  const filas = [];
-  if (!hayHoy && hay) filas.push({ actual: true, fecha: hoy, total: opcionesPesosActual() });
-  filas.push(...guardadas);
-  $('#op-hist').innerHTML = `<li class="hist-head"><span>Fecha</span><span>Saldo en pesos</span><span>Diferencia</span></li>` + filas.map((r, i) => {
-    const prev = filas[i + 1];
-    const n = prev ? Number(r.total) - Number(prev.total) : null;
-    const fecha = r.actual ? `${fmtDate(r.fecha)} <small>actual, sin guardar</small>` : fmtDate(r.fecha);
-    return `<li class="${r.actual ? 'actual' : 'guardada'}"${r.actual ? '' : ` data-oprev="${r.id}"`}>
-      <span>${fecha}</span><span>${money(r.total, 'ARS')}</span>
-      <span class="${n == null ? '' : clsDif(n)}">${n == null ? '—' : `${fmtDif(n, 'ARS')}<small>${pctDe(n, prev.total).trim()}</small>`}</span>
-    </li>`;
-  }).join('');
-  $('#btn-op-guardar').hidden = !hay;
-  $('#btn-op-guardar').textContent = hayHoy ? 'Actualizar la revisión de hoy' : 'Guardar la revisión de hoy';
-}
-function abrirOpRevForm(r) {
-  $('#op-form').hidden = false;
-  $('#op-form').dataset.id = r?.id || '';
-  $('#op-fecha').value = r?.fecha || '';
-  $('#op-total').value = r ? montoATexto(r.total) : '';
-  $('#op-borrar').hidden = !r;
-  $('#op-form-titulo').textContent = r ? 'Editar revisión' : 'Cargar una revisión anterior';
-  $('#op-fecha').focus();
-}
-function guardarOpRevision(rev) {
-  state.opcionesRevisiones = (state.opcionesRevisiones || []).filter(r => r.id !== rev.id && r.fecha !== rev.fecha);
-  state.opcionesRevisiones.push(rev);
-  save();
-  render();
-}
 function renderOpciones() {
   const os = opcionesConceptos();
   renderOpcionesMeses();
-  renderOpcionesHist(os.length > 0);
   $('#op-empty').hidden = os.length > 0;
   if (!os.length) { $('#op-summary').innerHTML = ''; $('#op-list').innerHTML = ''; return; }
   const pesos = opcionesPesosActual();
@@ -329,7 +292,7 @@ function renderOpciones() {
   const obt = (state.opcionesMeses || []).reduce((t, m) => t + (Number(m.monto) || 0), 0);
   $('#op-summary').innerHTML = `<div class="tile general opciones"><div class="label">Saldo de Opciones en pesos</div><div class="value">${money(pesos, 'ARS')}</div><div class="sub">` +
     (enArs && extranjera ? `<span><span>En pesos</span><span>${money(enArs, 'ARS')}</span></span>` : '') + extranjera + parte +
-    ((state.opcionesMeses || []).length ? `<span><span>Total obtenido (por mes)</span><span>${fmtDif(obt, 'ARS')}</span></span>` : '') + `</div></div>`;
+    ((state.opcionesMeses || []).length ? `<span><span>Total obtenido (revisiones)</span><span>${fmtDif(obt, 'ARS')}</span></span>` : '') + `</div></div>`;
 
   $('#op-list').innerHTML = os.map(c => {
     const t = TIPOS[c.tipo];
@@ -1339,8 +1302,8 @@ $('#int-form').addEventListener('submit', e => {
   $('#int-form').hidden = true;
 });
 
-// Opciones: lo obtenido cada mes y revisiones del saldo
-for (const id of ['#opm-monto', '#op-total']) {
+// Opciones: revisiones = lo obtenido cada mes
+for (const id of ['#opm-monto']) {
   $(id).dataset.dec = 2;
   $(id).addEventListener('input', onMontoInput);
   $(id).addEventListener('blur', e => aplicarFormato(e.target));
@@ -1377,33 +1340,6 @@ $('#opm-form').addEventListener('submit', e => {
   save();
   render();
 });
-$('#btn-op-guardar').addEventListener('click', () => {
-  const hoy = fmtISO(today());
-  const prev = (state.opcionesRevisiones || []).find(r => r.fecha === hoy);
-  guardarOpRevision({ id: prev?.id || uid(), fecha: hoy, total: Math.round(opcionesPesosActual() * 100) / 100 });
-  toast('Revisión guardada');
-});
-$('#btn-op-manual').addEventListener('click', () => abrirOpRevForm(null));
-$('#op-hist').addEventListener('click', e => {
-  const li = e.target.closest('[data-oprev]');
-  if (li) abrirOpRevForm((state.opcionesRevisiones || []).find(r => r.id === li.dataset.oprev));
-});
-$('#op-cancelar').addEventListener('click', () => { $('#op-form').hidden = true; });
-$('#op-borrar').addEventListener('click', () => {
-  const id = $('#op-form').dataset.id;
-  if (!confirm('¿Eliminar esta revisión?')) return;
-  state.opcionesRevisiones = (state.opcionesRevisiones || []).filter(r => r.id !== id);
-  $('#op-form').hidden = true;
-  save();
-  render();
-});
-$('#op-form').addEventListener('submit', e => {
-  e.preventDefault();
-  if (!$('#op-fecha').value || !$('#op-total').value.trim()) return;
-  guardarOpRevision({ id: $('#op-form').dataset.id || uid(), fecha: $('#op-fecha').value, total: parseMonto($('#op-total').value) });
-  $('#op-form').hidden = true;
-});
-
 // Historial de revisiones: botones y formulario
 $('#rev-total').dataset.dec = 2;
 $('#rev-total').addEventListener('input', onMontoInput);
