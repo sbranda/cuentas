@@ -489,11 +489,15 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .g-ayuda { margin: -4px 0 8px; color: var(--muted); font-size: .82rem; }
 .gastos-hist li small.gana, .gastos-hist li small.pierde { font-weight: 600; }
 
-/* Cinco pestañas: que entren en el celular (y si no, se desplazan de costado) */
+/* Intereses */
+.tile.general.intereses { background: linear-gradient(135deg, #16a34a 0%, #0d9488 50%, #0369a1 100%); box-shadow: 0 12px 32px rgba(13, 148, 136, .3); }
+@media (prefers-color-scheme: dark) { .tile.general.intereses { background: linear-gradient(135deg, #15803d 0%, #0f766e 50%, #075985 100%); } }
+
+/* Seis pestañas: que entren en el celular (y si no, se desplazan de costado) */
 .tabs { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs button { flex-shrink: 0; white-space: nowrap; }
 @media (max-width: 480px) {
-  .tabs { gap: 3px; padding-left: 6px; padding-right: 6px; }
-  .tabs button { flex: 1 0 auto; padding: 7px 6px; font-size: .82rem; letter-spacing: -.01em; }
+  .tabs { gap: 2px; padding-left: 4px; padding-right: 4px; }
+  .tabs button { flex: 1 0 auto; padding: 7px 4px; font-size: .74rem; letter-spacing: -.02em; }
 }

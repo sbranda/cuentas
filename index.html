@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=44">
+  <link rel="stylesheet" href="styles.css?v=45">
 </head>
 <body>
   <header class="top">
@@ -26,6 +26,7 @@
       <button type="button" role="tab" data-tab="cripto" aria-selected="false">Cripto</button>
       <button type="button" role="tab" data-tab="bancos" aria-selected="false">Bancos</button>
       <button type="button" role="tab" data-tab="gastos" aria-selected="false">Gastos</button>
+      <button type="button" role="tab" data-tab="intereses" aria-selected="false">Intereses</button>
     </nav>
   </header>
 
@@ -153,6 +154,15 @@
     </div>
     <div id="tab-bancos" class="panel" hidden></div>
     <div id="tab-gastos" class="panel" hidden></div>
+
+    <div id="tab-intereses" class="panel" hidden>
+    <section id="int-summary" class="summary" aria-label="Total de intereses"></section>
+    <section class="card">
+      <h2><span class="h-ico" aria-hidden="true">💹</span>Intereses de plazos fijos <small class="h-note">(datos de la pestaña Resumen)</small></h2>
+      <ul id="int-list" class="cripto-list"></ul>
+      <p id="int-empty" class="empty">No hay plazos fijos con intereses. Cargalos en <strong>Resumen</strong> con el tipo <strong>Plazo fijo</strong> (con TNA o intereses a mano) y aparecen acá solos.</p>
+    </section>
+    </div>
   </main>
 
   <button id="btn-add" class="fab" aria-label="Agregar concepto">＋</button>
@@ -246,6 +256,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=44"></script>
+  <script src="app.js?v=45"></script>
 </body>
 </html>
