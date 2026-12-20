@@ -135,6 +135,54 @@ function render() {
   renderCripto();
   renderBancos();
   renderGastos();
+  renderIntereses();
+}
+
+// ---------- Intereses: suma los intereses de los plazos fijos de Resumen (pesos + moneda extranjera a cotización) ----------
+function renderIntereses() {
+  const pfs = state.conceptos.filter(c => c.tipo === 'plazo_fijo' && interesPF(c));
+  $('#int-empty').hidden = pfs.length > 0;
+  if (!pfs.length) { $('#int-summary').innerHTML = ''; $('#int-list').innerHTML = ''; return; }
+  const enArs = pfs.filter(c => c.moneda === 'ARS');
+  const conv = pfs.filter(tieneCotizacion);
+  const sinCot = pfs.filter(c => c.moneda !== 'ARS' && !tieneCotizacion(c));
+  const pesos = enArs.reduce((t, c) => t + interesPF(c), 0);
+  const convPesos = conv.reduce((t, c) => t + enPesos(c, interesPF(c)), 0);
+  // Intereses en moneda extranjera, agrupados por moneda (con su equivalente en pesos)
+  const porMoneda = {};
+  for (const c of pfs.filter(c => c.moneda !== 'ARS')) {
+    const m = (porMoneda[c.moneda] ||= { orig: 0, pesos: 0, sinCot: 0 });
+    m.orig += interesPF(c);
+    if (tieneCotizacion(c)) m.pesos += enPesos(c, interesPF(c)); else m.sinCot += interesPF(c);
+  }
+  const extranjera = Object.entries(porMoneda).map(([m, d]) =>
+    `<span><span>En ${m === 'USD' ? 'dólares' : esc(m)} (${money(d.orig, m)})</span><span>${money(d.pesos, 'ARS')}</span></span>` +
+    (d.sinCot ? `<span><span>No incluido (sin cotización)</span><span>${money(d.sinCot, m)}</span></span>` : '')).join('');
+  $('#int-summary').innerHTML = `<div class="tile general intereses"><div class="label">Total intereses en pesos</div><div class="value">${money(pesos + convPesos, 'ARS')}</div><div class="sub">` +
+    `<span><span>En pesos</span><span>${money(pesos, 'ARS')}</span></span>${extranjera}</div></div>`;
+
+  $('#int-list').innerHTML = pfs.map(c => {
+    const t = TIPOS[c.tipo];
+    const i = interesPF(c);
+    const cot = tieneCotizacion(c);
+    const ext = c.moneda !== 'ARS';
+    const d = diasParaVencer(c);
+    const filas = [
+      filaCripto('Capital', money(c.monto, c.moneda)),
+      c.tna ? filaCripto('TNA', `${Number(c.tna).toLocaleString('es-AR')}%`) : '',
+      c.fechaVenc ? filaCripto('Vence', `${fmtDate(c.fechaVenc)}${d != null ? `<small>${d < 0 ? `hace ${-d} d` : d === 0 ? 'hoy' : `en ${d} d`}</small>` : ''}`) : '',
+      filaCripto(tieneInteresManual(c) ? 'Intereses (a mano)' : 'Intereses (con la TNA)', money(i, c.moneda)),
+      ext ? (cot ? filaCripto('Cotización', `${fmtCotiz(c.cotizacion)}${c.fechaCotizacion ? `<small>al ${fmtDate(c.fechaCotizacion)}</small>` : ''}`)
+        : filaCripto('Cotización', '<span class="sin-cotiz">Falta cotización</span>')) : '',
+      !ext || cot ? filaCripto('Intereses en pesos', money(ext ? enPesos(c, i) : i, 'ARS'), 'destacada') : '',
+    ].join('');
+    return `<li class="cripto-item" data-id="${c.id}">
+      <div class="cr-head"><div class="badge" data-tipo="${c.tipo}">${t.icon}</div>
+        <div class="main"><div class="name">${esc(c.nombre)}</div><div class="meta">${esc([t.label, c.banco, c.moneda].filter(Boolean).join(' · '))}</div></div>
+        <div class="cr-monto">+${money(i, c.moneda)}${ext && cot ? `<small>≈ ${money(enPesos(c, i), 'ARS')}</small>` : ''}</div></div>
+      <div class="cr-filas">${filas}</div>
+    </li>`;
+  }).join('');
 }
 
 // ---------- Criptomonedas: muestra los conceptos BTC y ETH cargados en Resumen (no se cargan de nuevo) ----------
@@ -1051,6 +1099,10 @@ $('#list').addEventListener('click', e => {
 });
 
 // Cripto: tocar un concepto abre el mismo formulario de edición de Resumen
+$('#int-list').addEventListener('click', e => {
+  const li = e.target.closest('.cripto-item');
+  if (li) openForm(state.conceptos.find(x => x.id === li.dataset.id));
+});
 $('#cripto-list').addEventListener('click', e => {
   const li = e.target.closest('[data-id]');
   if (li) openForm(state.conceptos.find(x => x.id === li.dataset.id));
@@ -1294,16 +1346,17 @@ for (const { key: k, nombre } of BANCOS_MANUALES) {
   });
 }
 
-// ---------- Pestañas: Resumen / Haberes / Cripto / Bancos / Gastos ----------
+// ---------- Pestañas: Resumen / Haberes / Cripto / Bancos / Gastos / Intereses ----------
 function mostrarPestana(nombre) {
   if (['ciudad', 'galicia'].includes(nombre)) nombre = 'bancos';
-  if (!['resumen', 'haberes', 'cripto', 'bancos', 'gastos'].includes(nombre)) nombre = 'resumen';
+  if (!['resumen', 'haberes', 'cripto', 'bancos', 'gastos', 'intereses'].includes(nombre)) nombre = 'resumen';
   for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === nombre));
   $('#tab-resumen').hidden = nombre !== 'resumen';
   $('#tab-haberes').hidden = nombre !== 'haberes';
   $('#tab-cripto').hidden = nombre !== 'cripto';
   $('#tab-bancos').hidden = nombre !== 'bancos';
   $('#tab-gastos').hidden = nombre !== 'gastos';
+  $('#tab-intereses').hidden = nombre !== 'intereses';
   $('#btn-add').hidden = nombre !== 'resumen';
   if (location.hash.slice(1) !== nombre) history.replaceState(null, '', nombre === 'resumen' ? location.pathname + location.search : '#' + nombre);
   window.scrollTo(0, 0);
