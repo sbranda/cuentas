@@ -185,6 +185,7 @@ body.ordenando .fab { display: none; }
 .hist li.hist-head { border-top: 0; padding: 0 0 4px; color: var(--muted); font-size: .8rem; }
 .hist li.guardada { cursor: pointer; }
 .hist li.actual { font-weight: 600; }
+.hist .rev-max { font-size: .85em; }
 .rev-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .rev-form { padding: 12px 0 0; }
 @media (max-width: 480px) { .hist li { font-size: .85rem; gap: 6px; } }
