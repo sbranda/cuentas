@@ -122,7 +122,7 @@ label.check > input { width: 20px; height: 20px; flex: none; margin: 0; padding:
 .calc { margin: 0; padding: 10px 12px; background: var(--accent-soft); border-radius: 10px; font-size: .9rem; }
 .calc:empty { display: none; }
 .calc { white-space: pre-line; }
-[data-show="ant-usd"]:not([hidden]) { display: grid; gap: 12px; }
+[data-show="ant-usd"]:not([hidden]), [data-show="ant-pesos"]:not([hidden]) { display: grid; gap: 12px; }
 .actions { display: flex; gap: 8px; align-items: center; }
 .spacer { flex: 1; }
 [hidden] { display: none !important; }

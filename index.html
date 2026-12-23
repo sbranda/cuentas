@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=70">
+  <link rel="stylesheet" href="styles.css?v=71">
 </head>
 <body>
   <header class="top">
@@ -291,6 +291,13 @@
         <input name="cantidad" type="text" inputmode="decimal" data-dec="8" autocomplete="off" placeholder="Ej: 0,015">
       </label>
       <p id="cantidad-nota" class="calc"></p>
+
+      <div data-show="ant-pesos" hidden>
+        <label>Saldo de la revisión anterior en pesos (opcional)
+          <input name="saldoAnteriorPesos" type="text" inputmode="decimal" autocomplete="off" placeholder="Lo que valía en pesos en la revisión pasada">
+        </label>
+        <p id="ant-pesos-calc" class="calc"></p>
+      </div>
 
       <label><span>Saldo de la revisión anterior<span id="ant-moneda"></span> (opcional)</span>
         <input name="saldoAnterior" type="text" inputmode="decimal" autocomplete="off" placeholder="Lo que tenía en la revisión pasada">
@@ -687,6 +694,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=70"></script>
+  <script src="app.js?v=71"></script>
 </body>
 </html>
