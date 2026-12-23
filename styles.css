@@ -186,8 +186,6 @@ body.ordenando .fab { display: none; }
 .hist li.guardada { cursor: pointer; }
 .hist li.actual { font-weight: 600; }
 .rev-max { font-size: .85em; }
-.rev-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.rev-form { padding: 12px 0 0; }
 @media (max-width: 480px) { .hist li { font-size: .85rem; gap: 6px; } }
 
 /* Pestañas */
@@ -322,17 +320,17 @@ body { background: var(--bg); }
 .item:hover { background: var(--accent-soft); }
 .list .item + .item { border-top: 1px solid var(--line); }
 .item .badge { width: 44px; height: 44px; border-radius: 14px; font-size: 1.3rem; --b: 13,148,136; background: rgba(var(--b), .14); box-shadow: inset 0 0 0 1px rgba(var(--b), .25); }
-.item .badge[data-tipo="efectivo"]   { --b: 22,163,74; }
-.item .badge[data-tipo="cuenta"]     { --b: 37,99,235; }
-.item .badge[data-tipo="plazo_fijo"] { --b: 234,88,12; }
-.item .badge[data-tipo="moneda_ext"] { --b: 8,145,178; }
-.item .badge[data-tipo="fci"]        { --b: 124,58,237; }
-.item .badge[data-tipo="opciones"]   { --b: 219,39,119; }
-.item .badge[data-tipo="inv_online"], .item .badge[data-tipo="inv_online_usd"] { --b: 79,70,229; }
-.item .badge[data-tipo="cripto_btc"] { --b: 245,158,11; color: #f59e0b; font-weight: 800; }
-.item .badge[data-tipo="cripto_eth"] { --b: 99,102,241; }
-.item .badge[data-tipo="inversion"]  { --b: 5,150,105; }
-.item .badge[data-tipo="a_cuenta"]   { --b: 100,116,139; }
+.badge[data-tipo="efectivo"]   { --b: 22,163,74; }
+.badge[data-tipo="cuenta"]     { --b: 37,99,235; }
+.badge[data-tipo="plazo_fijo"] { --b: 234,88,12; }
+.badge[data-tipo="moneda_ext"] { --b: 8,145,178; }
+.badge[data-tipo="fci"]        { --b: 124,58,237; }
+.badge[data-tipo="opciones"]   { --b: 219,39,119; }
+.badge[data-tipo="inv_online"], .badge[data-tipo="inv_online_usd"] { --b: 79,70,229; }
+.badge[data-tipo="cripto_btc"] { --b: 245,158,11; color: #f59e0b; font-weight: 800; }
+.badge[data-tipo="cripto_eth"] { --b: 99,102,241; }
+.badge[data-tipo="inversion"]  { --b: 5,150,105; }
+.badge[data-tipo="a_cuenta"]   { --b: 100,116,139; }
 .item .amount { font-size: 1.02rem; font-weight: 700; }
 .item .amount small.gana, .item .amount small.pierde { font-weight: 600; }
 
@@ -390,7 +388,7 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .cr-head { display: flex; gap: 12px; align-items: center; }
 .cr-head .badge {
   flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 1.3rem;
-  --b: 99,102,241; background: rgba(var(--b), .14); box-shadow: inset 0 0 0 1px rgba(var(--b), .25);
+  background: rgba(var(--b, 99,102,241), .14); box-shadow: inset 0 0 0 1px rgba(var(--b), .25);
 }
 .cr-head .badge[data-tipo="cripto_btc"] { --b: 245,158,11; color: #f59e0b; font-weight: 800; }
 .cr-head .main { flex: 1; min-width: 0; }
@@ -430,12 +428,6 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 @media (min-width: 700px) {
   .cd-item { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 }
-.tile.general.ciudad { background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 50%, #7c3aed 100%); box-shadow: 0 12px 32px rgba(37, 99, 235, .3); }
-.tile.general.galicia { background: linear-gradient(135deg, #f59e0b 0%, #ea580c 50%, #be123c 100%); box-shadow: 0 12px 32px rgba(234, 88, 12, .3); }
-@media (prefers-color-scheme: dark) {
-  .tile.general.ciudad { background: linear-gradient(135deg, #0369a1 0%, #1d4ed8 50%, #6d28d9 100%); }
-  .tile.general.galicia { background: linear-gradient(135deg, #b45309 0%, #c2410c 50%, #9f1239 100%); }
-}
 .banco[data-banco="galicia"] .cd-item .cr-head .badge, .banco[data-banco="galicia"] .h-ico { --b: 234,88,12; }
 .banco[data-banco="galicia"] .cd-rev { background: rgba(234,88,12,.07); border-color: rgba(234,88,12,.2); }
 .banco[data-banco="galicia"] .cd-rev-tit { color: #c2410c; }
@@ -443,48 +435,13 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
   .banco[data-banco="galicia"] .cd-rev-tit { color: #fdba74; }
   .banco[data-banco="galicia"] .cd-rev { background: rgba(251,146,60,.08); border-color: rgba(251,146,60,.22); }
 }
-.tile.moneda[data-moneda="ING"] { --m: #16a34a; --m-soft: rgba(22,163,74,.1); }
-.tile.moneda[data-moneda="EGR"] { --m: #dc2626; --m-soft: rgba(220,38,38,.1); }
-@media (prefers-color-scheme: dark) {
-  .tile.moneda[data-moneda="ING"] { --m: #4ade80; }
-  .tile.moneda[data-moneda="EGR"] { --m: #f87171; }
-}
 .cd-item .cr-head .name { white-space: normal; overflow-wrap: anywhere; }
 
-/* Ambos bancos: ingresos, egresos y diferencia */
-.bt-filas { display: grid; gap: 10px; }
-.bt-fila {
-  --c: 13,148,136; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px;
-  padding: 12px 14px; border-radius: 14px; background: rgba(var(--c), .08); border-left: 5px solid rgb(var(--c));
-}
-.bt-fila > span { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: rgb(var(--c)); }
-.bt-fila > strong { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bt-fila > small { grid-column: 1 / -1; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
-.bt-fila.ing { --c: 22,163,74; }
-.bt-fila.egr { --c: 220,38,38; }
-.bt-fila.dif { --c: 79,70,229; background: linear-gradient(135deg, rgba(14,165,233,.12), rgba(124,58,237,.12)); }
-.bt-fila.dif.gana > strong { color: var(--gain); }
-.bt-fila.dif.pierde > strong { color: var(--danger); }
-@media (prefers-color-scheme: dark) {
-  .bt-fila.ing { --c: 74,222,128; } .bt-fila.egr { --c: 248,113,113; } .bt-fila.dif { --c: 165,180,252; }
-}
-@media (max-width: 420px) { .bt-fila { grid-template-columns: minmax(0, 1fr); } .bt-fila > strong { font-size: 1.5rem; } }
-
 /* Diferencia por mes */
-.bm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.bm-mes { border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; cursor: pointer; transition: background .15s; }
-.bm-mes[data-bm]:hover { background: var(--accent-soft); }
-.bm-mes.actual { cursor: default; background: var(--accent-soft); border-style: dashed; }
-.bm-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 6px; }
-.bm-nombre { font-weight: 750; text-transform: capitalize; }
-.bm-nombre small { display: block; text-transform: none; color: var(--muted); font-weight: 400; font-size: .75rem; }
-.bm-total { font-weight: 800; font-size: 1.15rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bm-banco { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 6px 0 6px 10px; border-top: 1px dashed var(--line); font-size: .9rem; font-variant-numeric: tabular-nums; border-left: 3px solid #2563eb; }
 .bm-banco[data-banco="galicia"] { border-left-color: #ea580c; }
 .bm-banco small { display: block; color: var(--muted); font-size: .75rem; }
 .bm-banco > span:last-child { font-weight: 700; white-space: nowrap; }
-.bm-total.gana, .bm-banco .gana { color: var(--gain); }
-.bm-total.pierde, .bm-banco .pierde { color: var(--danger); }
 
 /* Intereses */
 .tile.general.intereses { background: linear-gradient(135deg, #16a34a 0%, #0d9488 50%, #0369a1 100%); box-shadow: 0 12px 32px rgba(13, 148, 136, .3); }
@@ -502,6 +459,7 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 /* Pestaña Opciones */
 .tile.general.opciones { background: linear-gradient(135deg, #db2777 0%, #9333ea 50%, #4f46e5 100%); box-shadow: 0 12px 32px rgba(147, 51, 234, .3); }
 @media (prefers-color-scheme: dark) { .tile.general.opciones { background: linear-gradient(135deg, #be185d 0%, #7e22ce 50%, #4338ca 100%); } }
+.mes-cap { display: inline-block; }
 .mes-cap::first-letter { text-transform: uppercase; }
 .opm-total { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-weight: 700; }
 @media (max-width: 480px) { .tabs button { font-size: .7rem; padding-left: 3px; padding-right: 3px; } }
@@ -510,18 +468,9 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 /* Pestaña Haberes */
 .tile.general.haberes .sub > span { align-items: center; }
 .hab-ult { color: rgba(255,255,255,.9); font-size: .95rem; margin-bottom: 12px; overflow-wrap: anywhere; }
-.hab-nuevo { width: 100%; padding: 13px 16px; border-radius: 14px; font-size: 1rem; }
-.hab-lectura { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 12px; color: var(--muted); }
-.hab-lectura strong { color: var(--text); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-.hab-chart { display: flex; justify-content: center; }
-.hab-chart button { flex: 1 1 0; min-width: 0; max-width: 72px; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; }
-.hab-pista { display: flex; align-items: flex-end; justify-content: center; height: 130px; border-bottom: 1px solid var(--line); }
-.hab-barra { width: 60%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--accent); opacity: .45; transition: opacity .15s; }
-.hab-chart [aria-pressed="true"] .hab-barra { opacity: 1; }
 .hab-mes { display: block; padding: 6px 0 2px; font-size: .72rem; color: var(--muted); }
-.hab-chart [aria-pressed="true"] .hab-mes { color: var(--text); font-weight: 700; }
 .hab-anio + .hab-anio { margin-top: 18px; }
-.hab-anio h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 4px; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.hab-anio summary { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 4px; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); font-size: .9rem; font-variant-numeric: tabular-nums; }
 .hab-anio ul { list-style: none; margin: 0; padding: 0; }
 .hab-anio li + li { border-top: 1px solid var(--line); }
 .hab-item { display: grid; gap: 4px; width: 100%; padding: 12px; border: 0; background: none; box-shadow: none; text-align: left; }
@@ -532,7 +481,7 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .hab-fecha { color: var(--muted); font-size: .85rem; }
 .hab-dif { color: var(--muted); font-size: .8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hab-item .hab-dif { font-weight: 600; }
-#hab-form .hab-monto, #g-form .hab-monto, #rev-form .hab-monto, #cr-form .hab-monto, #int-form .hab-monto, #opm-form .hab-monto { font-size: 1.5rem; font-weight: 700; }
+label > input.hab-monto { font-size: 1.5rem; font-weight: 700; }
 .tile.general .hab-dif:not(.gana):not(.pierde) { color: inherit; font-size: inherit; }
 
 /* Pestaña Gastos: selector de grupo + tarjeta, gráfico e historial de cada uno */
@@ -554,21 +503,7 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .g-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .g-panel[hidden] { display: none; }
 .tile.general.g-tile { background: var(--g-hero); box-shadow: 0 12px 32px var(--g-sombra); }
-.g-panel .hab-nuevo { background: var(--g-hero) border-box; box-shadow: 0 4px 12px var(--g-sombra); }
-.g-lectura { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; margin: 0 0 14px; }
-.g-lectura-fecha { grid-column: 1 / -1; color: var(--muted); }
-.g-chart .hab-barra { background: var(--g); }
-.g-chart .hab-mes { line-height: 1.25; }
-.g-item { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
-.g-item > .hab-nombre { grid-column: 1 / -1; }
-@media (max-width: 480px) { .g-item .hab-valor { font-size: clamp(.85rem, 4vw, 1rem); } }
-.g-dato { display: grid; align-content: start; justify-items: start; }
-.g-dato small { color: var(--muted); font-size: .75rem; }
 .g-form-grupo { margin: -6px 0 0; color: var(--muted); }
-@media (min-width: 600px) {
-  .g-item { grid-template-columns: 1fr repeat(2, minmax(0, 1.2fr)); align-items: center; }
-  .g-item > .hab-nombre { grid-column: auto; }
-}
 
 /* Resumen: cambio desde la última revisión, gráfico de evolución y revisiones por año */
 .tile.general .gen-dif { margin: 0 0 12px; }
@@ -595,12 +530,10 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .rc-max { position: absolute; transform: translate(-50%, calc(-100% - 8px)); font-size: .85rem; line-height: 1; }
 .rc-fecha { position: absolute; top: calc(100% + 8px); transform: translateX(-50%); font-size: .72rem; color: var(--muted); white-space: nowrap; }
 .rev-desde { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 10px; margin: 6px 0 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
-.rev-botones { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 4px 0 16px; }
-.rev-botones button { padding: 12px 14px; }
 .rev-actual { margin: 6px 0; padding: 11px; border-radius: 12px; border: 1px dashed var(--accent); }
-#rev-hist .hab-item, #cr-hist .hab-item, #int-hist .hab-item, #opm-list .hab-item { grid-template-columns: minmax(0, 1fr); }
-#rev-hist .hab-linea, #cr-hist .hab-linea, #int-hist .hab-linea, #opm-list .hab-linea { flex-wrap: wrap; gap: 0 6px; }
-#rev-hist .hab-linea > :last-child, #cr-hist .hab-linea > :last-child, #int-hist .hab-linea > :last-child, #opm-list .hab-linea > :last-child { margin-left: auto; }
+.hab-item { grid-template-columns: minmax(0, 1fr); }
+.hab-linea { flex-wrap: wrap; gap: 0 6px; }
+.hab-linea > :last-child:not(:first-child) { margin-left: auto; }
 .rev-actual:hover { background: none; }
 .hab-anio li:has(.rev-actual) + li { border-top: 0; }
 .rev-actual .hab-fecha { white-space: nowrap; }
@@ -655,7 +588,6 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .itg-barra { background: var(--accent); }
 .itg-total { border-radius: 4px; background: var(--accent-soft); overflow: hidden; }
 .itg-pie .pill { margin-left: 0; }
-#int-list .name { white-space: normal; overflow-wrap: anywhere; }
 
 /* Opciones: obtenido por mes (barras desde el cero), acumulado, reparto y referencia */
 #tab-opciones { --op: #9333ea; --cr: var(--op); }
@@ -671,13 +603,13 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .opb-barra.pierde { background: var(--danger); border-radius: 0 0 4px 4px; }
 .opb-area [aria-pressed="true"] .opb-barra { opacity: 1; }
 .opb-area [aria-pressed="true"] .hab-mes { color: var(--text); font-weight: 700; }
-#opm-lectura strong.gana, #opm-list .hab-valor.gana, .opm-total .gana { color: var(--gain); }
-#opm-lectura strong.pierde, #opm-list .hab-valor.pierde, .opm-total .pierde { color: var(--danger); }
-#opm-list .hab-fecha { min-width: 0; overflow-wrap: anywhere; }
+.rev-lectura strong.gana, .hab-valor.gana, .opm-total .gana { color: var(--gain); }
+.rev-lectura strong.pierde, .hab-valor.pierde, .opm-total .pierde { color: var(--danger); }
+.hab-item .hab-fecha { min-width: 0; overflow-wrap: anywhere; }
 #opa-chart .rc-area path { stroke: var(--op); }
 #opa-chart .rc-punto { background: var(--op); }
 #tab-opciones .itg-barra { background: var(--op); }
-#op-list .name { white-space: normal; overflow-wrap: anywhere; }
+.cr-head .name { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 480px) {
   .opb { gap: 8px; }
   .opb .rc-ejey { width: 40px; }
@@ -685,3 +617,70 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 }
 .opb .rc-guia { left: 0; right: 0; }
 .opm-total > :last-child { white-space: nowrap; }
+
+/* ===== Experiencia uniforme: las siete pestañas usan las mismas piezas =====
+   Tarjeta principal, acciones, gráficos, detalle e historial, siempre en ese orden. */
+/* Al bajar queda fija solo la fila de pestañas */
+.top { top: -54px; padding-top: calc(10px + env(safe-area-inset-top)); }
+.top > h1, .top > .top-actions { height: 38px; margin-bottom: 6px; }
+.top .ghost { padding: 6px 14px; }
+.tabs { flex: 0 0 calc(100% + 32px); padding-top: 4px; padding-bottom: 8px; }
+.tabs button { display: grid; justify-items: center; gap: 2px; padding: 7px 10px; border-radius: 14px; }
+.tab-ico { font-size: 1.15rem; line-height: 1.2; }
+@media (max-width: 480px) { .tabs button { min-height: 50px; padding: 6px 2px; font-size: .7rem; border-radius: 12px; } }
+@media (max-width: 400px) { .tabs button { font-size: .66rem; } }
+.tabs button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+/* Títulos: la aclaración va debajo, así el título no se parte */
+.card h2 { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 10px; align-items: center; line-height: 1.25; margin-bottom: 14px; }
+.card h2 .h-ico { grid-row: 1 / -1; }
+.card h2:has(.h-note) .h-ico { grid-row: 1 / span 2; }
+.card h2 .h-note { grid-column: 2; }
+.list-head { margin-bottom: 8px; }
+.list-head h2 { flex: none; grid-template-columns: 32px auto; margin-bottom: 0; }
+
+/* Acciones de la pestaña, debajo de la tarjeta principal */
+.acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.acciones button { flex: 1 1 auto; min-height: 48px; padding: 10px 12px; border-radius: 14px; font-weight: 600; }
+.acciones button.primary { flex-grow: 3; }
+@media (max-width: 480px) { .acciones button { padding: 10px 6px; font-size: .92rem; } }
+.panel > .summary:empty { display: none; }
+.empty button { margin-top: 12px; min-height: 48px; padding: 10px 20px; border-radius: 14px; }
+.empty p { margin: 0; }
+
+/* Barras: cada pestaña con su color */
+.opb-barra { background: var(--serie, var(--accent)); border-radius: 4px 4px 0 0; }
+.opb-barra.actual { outline: 1px dashed currentColor; outline-offset: 1px; }
+[data-gastos] { --serie: var(--g); }
+.opb .hab-mes { line-height: 1.25; }
+
+/* Historial: años que se abren y se cierran */
+.hab-anio summary { cursor: pointer; align-items: center; min-height: 44px; font-weight: 700; list-style: none; }
+.hab-anio summary::-webkit-details-marker { display: none; }
+.hab-anio summary > :first-child::after { content: "▾"; display: inline-block; margin-left: 8px; color: var(--muted); transition: transform .15s; }
+.hab-anio:not([open]) summary > :first-child::after { transform: rotate(-90deg); }
+.hab-anio + .hab-anio { margin-top: 10px; }
+.hab-anio summary:focus-visible, .hab-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Bancos */
+.tile.general.bancos { background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 50%, #7c3aed 100%); box-shadow: 0 12px 32px rgba(37, 99, 235, .3); }
+.tile.moneda[data-moneda="ciudad"] { --m: #2563eb; --m-soft: rgba(37,99,235,.1); }
+.tile.moneda[data-moneda="galicia"] { --m: #c2410c; --m-soft: rgba(234,88,12,.1); }
+@media (prefers-color-scheme: dark) {
+  .tile.general.bancos { background: linear-gradient(135deg, #0369a1 0%, #1d4ed8 50%, #6d28d9 100%); }
+  .tile.moneda[data-moneda="ciudad"] { --m: #93c5fd; }
+  .tile.moneda[data-moneda="galicia"] { --m: #fdba74; }
+}
+.cd-nueva { width: 100%; min-height: 48px; margin-top: 12px; border-style: dashed; border-color: var(--accent); font-weight: 600; }
+.hab-item .bm-banco { margin-top: 2px; }
+.bm-campos { display: grid; gap: 12px; }
+#cd-saldo { background: var(--accent-soft); border-color: transparent; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Conceptos en el celular: el nombre completo, sin cortarlo */
+.item .name { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .item { gap: 10px; }
+  .item .badge { width: 38px; height: 38px; font-size: 1.15rem; }
+  .item .amount { max-width: 54%; }
+}

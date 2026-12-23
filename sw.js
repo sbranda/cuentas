@@ -1,11 +1,11 @@
 // Service worker: guarda la app en caché para que funcione sin conexión.
 // Subí la versión cada vez que cambien los archivos para que los clientes se actualicen.
-const CACHE = 'cuentas-v58';
+const CACHE = 'cuentas-v59';
 const ASSETS = [
   './',
   'index.html',
-  'styles.css?v=58',
-  'app.js?v=58',
+  'styles.css?v=59',
+  'app.js?v=59',
   'manifest.webmanifest',
   'icons/icon.svg',
   'icons/icon-192.png',

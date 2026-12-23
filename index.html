@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=58">
+  <link rel="stylesheet" href="styles.css?v=59">
 </head>
 <body>
   <header class="top">
@@ -21,13 +21,13 @@
       <button id="btn-menu" class="ghost" aria-label="Más opciones">⋯</button>
     </div>
     <nav class="tabs" role="tablist" aria-label="Secciones">
-      <button type="button" role="tab" data-tab="resumen" aria-selected="true">Resumen</button>
-      <button type="button" role="tab" data-tab="haberes" aria-selected="false">Haberes</button>
-      <button type="button" role="tab" data-tab="cripto" aria-selected="false">Cripto</button>
-      <button type="button" role="tab" data-tab="bancos" aria-selected="false">Bancos</button>
-      <button type="button" role="tab" data-tab="gastos" aria-selected="false">Gastos</button>
-      <button type="button" role="tab" data-tab="intereses" aria-selected="false">Intereses</button>
-      <button type="button" role="tab" data-tab="opciones" aria-selected="false">Opciones</button>
+      <button type="button" role="tab" id="pest-resumen" aria-controls="tab-resumen" data-tab="resumen" aria-selected="true"><span class="tab-ico" aria-hidden="true">🏠</span>Resumen</button>
+      <button type="button" role="tab" id="pest-haberes" aria-controls="tab-haberes" data-tab="haberes" aria-selected="false"><span class="tab-ico" aria-hidden="true">💼</span>Haberes</button>
+      <button type="button" role="tab" id="pest-cripto" aria-controls="tab-cripto" data-tab="cripto" aria-selected="false"><span class="tab-ico" aria-hidden="true">🪙</span>Cripto</button>
+      <button type="button" role="tab" id="pest-bancos" aria-controls="tab-bancos" data-tab="bancos" aria-selected="false"><span class="tab-ico" aria-hidden="true">🏦</span>Bancos</button>
+      <button type="button" role="tab" id="pest-gastos" aria-controls="tab-gastos" data-tab="gastos" aria-selected="false"><span class="tab-ico" aria-hidden="true">🧾</span>Gastos</button>
+      <button type="button" role="tab" id="pest-intereses" aria-controls="tab-intereses" data-tab="intereses" aria-selected="false"><span class="tab-ico" aria-hidden="true">💹</span>Intereses</button>
+      <button type="button" role="tab" id="pest-opciones" aria-controls="tab-opciones" data-tab="opciones" aria-selected="false"><span class="tab-ico" aria-hidden="true">🎯</span>Opciones</button>
     </nav>
   </header>
 
@@ -38,8 +38,12 @@
   </div>
 
   <main>
-    <div id="tab-resumen" class="panel">
+    <div id="tab-resumen" class="panel" role="tabpanel" aria-labelledby="pest-resumen">
     <section id="general" class="summary" aria-label="Total general" hidden></section>
+    <div id="rev-acciones" class="acciones">
+      <button type="button" id="btn-guardar-rev" class="primary">Guardar revisión de hoy</button>
+      <button type="button" id="btn-rev-manual">Cargar anterior</button>
+    </div>
     <section id="rev-chart-card" class="card" hidden>
       <h2><span class="h-ico" aria-hidden="true">📈</span>Evolución <small class="h-note">(total en pesos)</small></h2>
       <div id="rev-lectura" class="rev-lectura" aria-live="polite"></div>
@@ -65,37 +69,38 @@
       </div>
       <p id="orden-ayuda" class="orden-ayuda" hidden>Arrastrá desde ⠿ o usá ▲ ▼ para cambiar el orden. Tocá <strong>Listo</strong> al terminar.</p>
       <ul id="list" class="list"></ul>
-      <p id="empty" class="empty">Todavía no cargaste conceptos. Tocá <strong>＋</strong> para agregar efectivo, una cuenta o un plazo fijo.</p>
+      <div id="empty" class="empty"><p>Todavía no cargaste conceptos: efectivo, una cuenta, un plazo fijo o una inversión.</p><button type="button" data-nuevo="" class="primary">＋ Agregar concepto</button></div>
     </section>
 
-
     <section id="revision" class="card">
-      <h2><span class="h-ico" aria-hidden="true">🔍</span>Revisiones <small class="h-note">(la más reciente arriba)</small></h2>
-      <div class="rev-botones">
-        <button type="button" id="btn-guardar-rev" class="primary">Guardar la revisión de hoy</button>
-        <button type="button" id="btn-rev-manual">Cargar una anterior</button>
-      </div>
+      <h2><span class="h-ico" aria-hidden="true">🗓️</span>Revisiones <small class="h-note">(la más reciente arriba)</small></h2>
       <div id="rev-hist"></div>
     </section>
     </div>
 
-    <div id="tab-haberes" class="panel" hidden>
+    <div id="tab-haberes" class="panel" role="tabpanel" aria-labelledby="pest-haberes" hidden>
     <section id="hab-summary" class="summary" aria-label="Último haber y total del año"></section>
-    <button type="button" id="btn-hab-nuevo" class="primary hab-nuevo">＋ Agregar haber</button>
+    <div class="acciones">
+      <button type="button" id="btn-hab-nuevo" class="primary">＋ Agregar haber</button>
+    </div>
     <section id="hab-chart-card" class="card" hidden>
-      <h2><span class="h-ico" aria-hidden="true">📊</span>Cobrado por mes</h2>
-      <p id="hab-lectura" class="hab-lectura" aria-live="polite"></p>
-      <div id="hab-chart" class="hab-chart"></div>
+      <h2><span class="h-ico" aria-hidden="true">📊</span>Cobrado por mes <small class="h-note">(en pesos)</small></h2>
+      <div id="hab-lectura" class="rev-lectura" aria-live="polite"></div>
+      <div id="hab-chart" class="opb"></div>
     </section>
     <section class="card">
-      <h2><span class="h-ico" aria-hidden="true">💼</span>Historial <small class="h-note">(el más reciente arriba)</small></h2>
+      <h2><span class="h-ico" aria-hidden="true">🗓️</span>Historial <small class="h-note">(el más reciente arriba)</small></h2>
       <div id="hab-list"></div>
       <p id="hab-empty" class="empty">Todavía no cargaste haberes. Tocá <strong>Agregar haber</strong> para cargar el primero.</p>
     </section>
     </div>
 
-    <div id="tab-cripto" class="panel" hidden>
+    <div id="tab-cripto" class="panel" role="tabpanel" aria-labelledby="pest-cripto" hidden>
     <section id="cripto-summary" class="summary" aria-label="Total de criptomonedas"></section>
+    <div id="cr-acciones" class="acciones">
+      <button type="button" id="btn-cr-guardar" class="primary">Guardar saldo de hoy</button>
+      <button type="button" id="btn-cr-manual">Cargar anterior</button>
+    </div>
     <section id="cr-chart-card" class="card" hidden>
       <h2><span class="h-ico" aria-hidden="true">📈</span>Evolución <small class="h-note">(saldo en pesos)</small></h2>
       <div id="cr-lectura" class="rev-lectura" aria-live="polite"></div>
@@ -116,22 +121,22 @@
     <section class="card">
       <h2><span class="h-ico" aria-hidden="true">₿</span>Criptomonedas <small class="h-note">(datos de la pestaña Resumen)</small></h2>
       <ul id="cripto-list" class="cripto-list"></ul>
-      <p id="cripto-empty" class="empty">No hay conceptos de cripto. Cargalos en <strong>Resumen</strong> con el tipo <strong>Cripto - BTC</strong> o <strong>Cripto - ETH</strong> y aparecen acá solos.</p>
+      <div id="cripto-empty" class="empty"><p>No hay conceptos de cripto. Los que cargues en <strong>Resumen</strong> aparecen acá solos.</p><button type="button" data-nuevo="cripto_btc" class="primary">＋ Agregar cripto</button></div>
     </section>
     <section id="cripto-hist-card" class="card">
       <h2><span class="h-ico" aria-hidden="true">🗓️</span>Saldos en pesos <small class="h-note">(el más reciente arriba)</small></h2>
-      <div class="rev-botones">
-        <button type="button" id="btn-cr-guardar" class="primary">Guardar el saldo de hoy</button>
-        <button type="button" id="btn-cr-manual">Cargar uno anterior</button>
-      </div>
       <div id="cr-hist"></div>
     </section>
     </div>
-    <div id="tab-bancos" class="panel" hidden></div>
-    <div id="tab-gastos" class="panel" hidden></div>
+    <div id="tab-bancos" class="panel" role="tabpanel" aria-labelledby="pest-bancos" hidden></div>
+    <div id="tab-gastos" class="panel" role="tabpanel" aria-labelledby="pest-gastos" hidden></div>
 
-    <div id="tab-intereses" class="panel" hidden>
+    <div id="tab-intereses" class="panel" role="tabpanel" aria-labelledby="pest-intereses" hidden>
     <section id="int-summary" class="summary" aria-label="Total de intereses"></section>
+    <div id="int-acciones" class="acciones">
+      <button type="button" id="btn-int-guardar" class="primary">Guardar revisión de hoy</button>
+      <button type="button" id="btn-int-manual">Cargar anterior</button>
+    </div>
     <section id="int-chart-card" class="card" hidden>
       <h2><span class="h-ico" aria-hidden="true">📈</span>Evolución <small class="h-note">(intereses en pesos)</small></h2>
       <div id="int-lectura" class="rev-lectura" aria-live="polite"></div>
@@ -151,19 +156,18 @@
     <section class="card">
       <h2><span class="h-ico" aria-hidden="true">💹</span>Intereses de plazos fijos <small class="h-note">(datos de la pestaña Resumen)</small></h2>
       <ul id="int-list" class="cripto-list"></ul>
-      <p id="int-empty" class="empty">No hay plazos fijos con intereses. Cargalos en <strong>Resumen</strong> con el tipo <strong>Plazo fijo</strong> (con TNA o intereses a mano) y aparecen acá solos.</p>
+      <div id="int-empty" class="empty"><p>No hay plazos fijos con intereses. Los que cargues en <strong>Resumen</strong> aparecen acá solos.</p><button type="button" data-nuevo="plazo_fijo" class="primary">＋ Agregar plazo fijo</button></div>
     </section>
     <section id="int-hist-card" class="card">
-      <h2><span class="h-ico" aria-hidden="true">🔍</span>Revisiones <small class="h-note">(la más reciente arriba)</small></h2>
-      <div class="rev-botones">
-        <button type="button" id="btn-int-guardar" class="primary">Guardar la revisión de hoy</button>
-        <button type="button" id="btn-int-manual">Cargar una anterior</button>
-      </div>
+      <h2><span class="h-ico" aria-hidden="true">🗓️</span>Revisiones <small class="h-note">(la más reciente arriba)</small></h2>
       <div id="int-hist"></div>
     </section>
     </div>
-    <div id="tab-opciones" class="panel" hidden>
+    <div id="tab-opciones" class="panel" role="tabpanel" aria-labelledby="pest-opciones" hidden>
     <section id="op-summary" class="summary" aria-label="Saldo de Opciones"></section>
+    <div class="acciones">
+      <button type="button" id="btn-opm-nuevo" class="primary">＋ Cargar un mes</button>
+    </div>
     <section id="opm-chart-card" class="card" hidden>
       <h2><span class="h-ico" aria-hidden="true">📊</span>Obtenido por mes <small class="h-note">(en pesos)</small></h2>
       <div id="opm-lectura" class="rev-lectura" aria-live="polite"></div>
@@ -188,13 +192,10 @@
     <section class="card">
       <h2><span class="h-ico" aria-hidden="true">🎯</span>Inversión en Opciones <small class="h-note">(datos de la pestaña Resumen)</small></h2>
       <ul id="op-list" class="cripto-list"></ul>
-      <p id="op-empty" class="empty">No hay conceptos de Opciones. Cargalos en <strong>Resumen</strong> con el tipo <strong>Opciones</strong> y aparecen acá solos.</p>
+      <div id="op-empty" class="empty"><p>No hay conceptos de Opciones. Los que cargues en <strong>Resumen</strong> aparecen acá solos.</p><button type="button" data-nuevo="opciones" class="primary">＋ Agregar Opciones</button></div>
     </section>
     <section class="card">
-      <h2><span class="h-ico" aria-hidden="true">🔍</span>Revisiones <small class="h-note">(lo obtenido cada mes, el más reciente arriba)</small></h2>
-      <div class="rev-botones">
-        <button type="button" id="btn-opm-nuevo" class="primary">Cargar un mes</button>
-      </div>
+      <h2><span class="h-ico" aria-hidden="true">🗓️</span>Revisiones <small class="h-note">(lo obtenido cada mes, el más reciente arriba)</small></h2>
       <div id="opm-list"></div>
       <p id="opm-empty" class="empty">Todavía no cargaste ningún mes. Tocá <strong>Cargar un mes</strong> para anotar cuánto obtuviste.</p>
       <div id="opm-total" class="opm-total" hidden></div>
@@ -409,6 +410,58 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=58"></script>
+  <dialog id="cd-dlg" aria-labelledby="cd-form-titulo">
+    <form id="cd-form">
+      <h2 id="cd-form-titulo">Nueva cuenta</h2>
+      <p id="cd-form-banco" class="g-form-grupo"></p>
+      <label>Cuenta
+        <input id="cd-nombre" autocomplete="off" placeholder="Ej: Caja de ahorro en pesos" required>
+      </label>
+      <div class="row">
+        <label>Ingresos
+          <input id="cd-ingresos" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+        </label>
+        <label>Egresos
+          <input id="cd-egresos" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+        </label>
+      </div>
+      <label>Saldo final (automático: ingresos − egresos)
+        <input id="cd-saldo" class="hab-monto" type="text" readonly tabindex="-1">
+      </label>
+      <div class="row">
+        <label>Saldo en pantalla
+          <input id="cd-pantalla" type="text" inputmode="decimal" autocomplete="off" placeholder="El del banco">
+        </label>
+        <label>Fecha de revisión
+          <input id="cd-fecha" type="date">
+        </label>
+      </div>
+      <p id="cd-calc" class="calc" hidden></p>
+      <div class="actions">
+        <button type="button" id="cd-borrar" class="danger ghost" hidden>Eliminar</button>
+        <span class="spacer"></span>
+        <button type="button" id="cd-cancelar" class="ghost">Cancelar</button>
+        <button type="submit" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="bm-dlg" aria-labelledby="bm-form-titulo">
+    <form id="bm-form">
+      <h2 id="bm-form-titulo">Cargar un mes anterior</h2>
+      <label>Mes
+        <input id="bm-mes" type="month" required>
+      </label>
+      <div id="bm-campos" class="bm-campos"></div>
+      <div class="actions">
+        <button type="button" id="bm-borrar" class="danger ghost" hidden>Eliminar</button>
+        <span class="spacer"></span>
+        <button type="button" id="bm-cancelar" class="ghost">Cancelar</button>
+        <button type="submit" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js?v=59"></script>
 </body>
 </html>
