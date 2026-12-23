@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=51">
+  <link rel="stylesheet" href="styles.css?v=52">
 </head>
 <body>
   <header class="top">
@@ -90,33 +90,17 @@
     </div>
 
     <div id="tab-haberes" class="panel" hidden>
+    <section id="hab-summary" class="summary" aria-label="Último haber y total del año"></section>
+    <button type="button" id="btn-hab-nuevo" class="primary hab-nuevo">＋ Agregar haber</button>
+    <section id="hab-chart-card" class="card" hidden>
+      <h2><span class="h-ico" aria-hidden="true">📊</span>Cobrado por mes</h2>
+      <p id="hab-lectura" class="hab-lectura" aria-live="polite"></p>
+      <div id="hab-chart" class="hab-chart"></div>
+    </section>
     <section class="card">
-      <h2><span class="h-ico" aria-hidden="true">💼</span>Haberes <small class="h-note">(el más reciente arriba)</small></h2>
-      <ul id="hab-list" class="hist"></ul>
+      <h2><span class="h-ico" aria-hidden="true">💼</span>Historial <small class="h-note">(el más reciente arriba)</small></h2>
+      <div id="hab-list"></div>
       <p id="hab-empty" class="empty">Todavía no cargaste haberes. Tocá <strong>Agregar haber</strong> para cargar el primero.</p>
-      <div class="rev-actions">
-        <button type="button" id="btn-hab-nuevo" class="primary small">Agregar haber</button>
-      </div>
-      <form id="hab-form" class="rev-form" hidden>
-        <h3 id="hab-form-titulo" class="rev-sub">Nuevo haber</h3>
-        <div class="row">
-          <label>Fecha
-            <input id="hab-fecha" type="date" required>
-          </label>
-          <label>Monto en pesos
-            <input id="hab-monto" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 1.250.000" required>
-          </label>
-        </div>
-        <label>Detalle (opcional)
-          <input id="hab-detalle" autocomplete="off" placeholder="Ej: Sueldo noviembre">
-        </label>
-        <div class="actions">
-          <button type="button" id="hab-borrar" class="danger ghost" hidden>Eliminar</button>
-          <span class="spacer"></span>
-          <button type="button" id="hab-cancelar" class="ghost">Cancelar</button>
-          <button type="submit" class="primary">Guardar</button>
-        </div>
-      </form>
     </section>
     </div>
 
@@ -320,6 +304,27 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=51"></script>
+  <dialog id="hab-dlg" aria-labelledby="hab-form-titulo">
+    <form id="hab-form">
+      <h2 id="hab-form-titulo">Nuevo haber</h2>
+      <label>Monto en pesos
+        <input id="hab-monto" class="hab-monto" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 1.250.000" required>
+      </label>
+      <label>Fecha
+        <input id="hab-fecha" type="date" required>
+      </label>
+      <label>Detalle (opcional)
+        <input id="hab-detalle" autocomplete="off" placeholder="Ej: Sueldo noviembre">
+      </label>
+      <div class="actions">
+        <button type="button" id="hab-borrar" class="danger ghost" hidden>Eliminar</button>
+        <span class="spacer"></span>
+        <button type="button" id="hab-cancelar" class="ghost">Cancelar</button>
+        <button type="submit" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js?v=52"></script>
 </body>
 </html>

@@ -438,27 +438,87 @@ function renderCripto() {
 function haberesOrdenados() {
   return [...(state.haberes || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
 }
+function sumaHaberes(habs) { return habs.reduce((t, h) => t + (Number(h.monto) || 0), 0); }
+// Diferencia contra el haber anterior, como etiqueta de color
+function difHaberHtml(h, prev) {
+  if (!prev) return '';
+  const n = Number(h.monto) - Number(prev.monto);
+  return `<span class="hab-dif ${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, prev.monto) : 'Sin cambios'}</span>`;
+}
 function renderHaberes() {
   const habs = haberesOrdenados();
   $('#hab-empty').hidden = habs.length > 0;
-  $('#hab-list').innerHTML = !habs.length ? '' : `<li class="hist-head"><span>Fecha</span><span>Monto</span><span>Diferencia</span></li>` + habs.map((h, i) => {
-    const prev = habs[i + 1];
-    const n = prev ? Number(h.monto) - Number(prev.monto) : null;
-    return `<li class="guardada" data-hab="${h.id}">
-      <span>${fmtDate(h.fecha)}${h.detalle ? `<small>${esc(h.detalle)}</small>` : ''}</span><span>${money(h.monto, 'ARS')}</span>
-      <span class="${n == null ? '' : clsDif(n)}">${n == null ? '—' : `${fmtDif(n, 'ARS')}<small>${pctDe(n, prev.monto).trim()}</small>`}</span>
-    </li>`;
+  renderHabResumen(habs);
+  renderHabGrafico(habs);
+
+  const anios = new Map();
+  habs.forEach((h, i) => {
+    const a = (h.fecha || '').slice(0, 4);
+    if (!anios.has(a)) anios.set(a, []);
+    anios.get(a).push({ h, prev: habs[i + 1] });
+  });
+  $('#hab-list').innerHTML = [...anios].map(([a, filas]) => `<section class="hab-anio">
+      <h3><span>${esc(a) || 'Sin fecha'}</span><span>${money(sumaHaberes(filas.map(f => f.h)), 'ARS')}</span></h3>
+      <ul>${filas.map(({ h, prev }) => `<li><button type="button" class="hab-item" data-hab="${esc(h.id)}">
+        <span class="hab-linea"><span class="hab-nombre">${esc(h.detalle || 'Haber')}</span><span class="hab-valor">${money(h.monto, 'ARS')}</span></span>
+        <span class="hab-linea"><span class="hab-fecha">${fmtDate(h.fecha)}</span>${difHaberHtml(h, prev)}</span>
+      </button></li>`).join('')}</ul>
+    </section>`).join('');
+}
+// Tarjeta principal: último haber y lo cobrado en ese año
+function renderHabResumen(habs) {
+  const [ult, prev] = habs;
+  $('#hab-summary').hidden = !ult;
+  if (!ult) { $('#hab-summary').innerHTML = ''; return; }
+  const anio = (ult.fecha || '').slice(0, 4);
+  const delAnio = habs.filter(h => (h.fecha || '').startsWith(anio));
+  const total = sumaHaberes(delAnio);
+  const meses = new Set(delAnio.map(h => (h.fecha || '').slice(0, 7))).size;
+  const fila = (k, v) => `<span><span>${k}</span>${v}</span>`;
+  $('#hab-summary').innerHTML = `<div class="tile general haberes"><div class="label">Último haber</div><div class="value">${money(ult.monto, 'ARS')}</div>
+    <div class="hab-ult">${esc([ult.detalle, fmtDate(ult.fecha)].filter(Boolean).join(' · '))}</div><div class="sub">` +
+    (prev ? fila('Vs. el anterior', difHaberHtml(ult, prev)) : '') +
+    fila(`Cobrado en ${esc(anio)}`, `<span>${money(total, 'ARS')}</span>`) +
+    (meses > 1 ? fila(`Promedio por mes (${meses} meses)`, `<span>${money(total / meses, 'ARS')}</span>`) : '') + '</div></div>';
+}
+// Gráfico: total cobrado en cada uno de los últimos 12 meses (los meses sin haberes quedan vacíos)
+function renderHabGrafico(habs) {
+  const porMes = new Map();
+  for (const h of habs) if (h.fecha) porMes.set(h.fecha.slice(0, 7), (porMes.get(h.fecha.slice(0, 7)) || 0) + (Number(h.monto) || 0));
+  $('#hab-chart-card').hidden = porMes.size < 2;
+  if (porMes.size < 2) { $('#hab-chart').innerHTML = ''; return; }
+  const cargados = [...porMes.keys()].sort();
+  const ultimo = cargados[cargados.length - 1];
+  const meses = [];
+  let [y, m] = ultimo.split('-').map(Number);
+  while (meses.length < 12) {
+    const mes = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
+    if (mes < cargados[0]) break;
+    meses.unshift(mes);
+    if (--m === 0) { m = 12; y--; }
+  }
+  const max = Math.max(...meses.map(k => porMes.get(k) || 0), 1);
+  $('#hab-chart').innerHTML = meses.map(k => {
+    const v = porMes.get(k) || 0;
+    return `<button type="button" data-mes="${k}" data-total="${v}" aria-label="${fmtMes(k)}: ${money(v, 'ARS')}">
+      <span class="hab-pista"><span class="hab-barra" style="height:${Math.max(v, 0) / max * 100}%"></span></span>
+      <span class="hab-mes">${MESES[Number(k.slice(5)) - 1].slice(0, 3)}</span></button>`;
   }).join('');
+  elegirHabMes($('#hab-chart').lastElementChild);
+}
+function elegirHabMes(b) {
+  for (const x of $('#hab-chart').children) x.setAttribute('aria-pressed', String(x === b));
+  $('#hab-lectura').innerHTML = `<span class="mes-cap">${fmtMes(b.dataset.mes)}</span><strong>${money(b.dataset.total, 'ARS')}</strong>`;
 }
 function abrirHabForm(h) {
-  $('#hab-form').hidden = false;
   $('#hab-form').dataset.id = h?.id || '';
   $('#hab-fecha').value = h?.fecha || fmtISO(today());
   $('#hab-monto').value = h ? montoATexto(h.monto) : '';
   $('#hab-detalle').value = h?.detalle || '';
   $('#hab-borrar').hidden = !h;
   $('#hab-form-titulo').textContent = h ? 'Editar haber' : 'Nuevo haber';
-  $('#hab-monto').focus();
+  $('#hab-dlg').showModal();
+  if (!h) $('#hab-monto').focus();
 }
 
 // ---------- Gastos: generales y de Antonella. Todo a mano: fecha, total de gastos y sobrante ----------
@@ -1387,17 +1447,22 @@ $('#hab-monto').addEventListener('input', onMontoInput);
 $('#hab-monto').addEventListener('blur', e => aplicarFormato(e.target));
 $('#btn-hab-nuevo').addEventListener('click', () => abrirHabForm(null));
 $('#hab-list').addEventListener('click', e => {
-  const li = e.target.closest('[data-hab]');
-  if (li) abrirHabForm((state.haberes || []).find(h => h.id === li.dataset.hab));
+  const b = e.target.closest('[data-hab]');
+  if (b) abrirHabForm((state.haberes || []).find(h => h.id === b.dataset.hab));
 });
-$('#hab-cancelar').addEventListener('click', () => { $('#hab-form').hidden = true; });
+for (const ev of ['click', 'pointerover', 'focusin']) $('#hab-chart').addEventListener(ev, e => {
+  const b = e.target.closest('[data-mes]');
+  if (b) elegirHabMes(b);
+});
+$('#hab-cancelar').addEventListener('click', () => $('#hab-dlg').close());
 $('#hab-borrar').addEventListener('click', () => {
   const id = $('#hab-form').dataset.id;
   if (!confirm('¿Eliminar este haber?')) return;
   state.haberes = (state.haberes || []).filter(h => h.id !== id);
-  $('#hab-form').hidden = true;
+  $('#hab-dlg').close();
   save();
   renderHaberes();
+  toast('Haber eliminado');
 });
 $('#hab-form').addEventListener('submit', e => {
   e.preventDefault();
@@ -1407,9 +1472,10 @@ $('#hab-form').addEventListener('submit', e => {
   if (detalle) h.detalle = detalle;
   state.haberes = (state.haberes || []).filter(x => x.id !== h.id);
   state.haberes.push(h);
-  $('#hab-form').hidden = true;
+  $('#hab-dlg').close();
   save();
   renderHaberes();
+  toast('Haber guardado');
 });
 
 // Gastos: se arma una sección por tipo de gasto con sus botones y formulario
