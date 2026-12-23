@@ -775,7 +775,7 @@ function renderBalance() {
     const falta = [!hab && 'haberes', !gastos.some(Boolean) && 'gastos'].filter(Boolean).join(' y ');
     const v = falta ? 0 : Math.round((hab.total - gastos.reduce((t, g) => t + (g?.total || 0), 0)) * 100) / 100;
     const txt = falta ? `Falta cargar ${falta}` : fmtDif(v, 'ARS');
-    const fila = (titulo, m, signo) => `<span class="hab-linea"><span class="hab-fecha">${titulo}${m?.n > 1 ? ` (suma de ${m.n})` : ''}</span><span class="bal-monto">${m ? signo + money(m.total, 'ARS') : 'Sin cargar'}</span></span>`;
+    const fila = (titulo, m, signo) => `<span class="hab-linea"><span class="hab-fecha">${titulo}${m?.n > 1 ? ` (suma&nbsp;de&nbsp;${m.n})` : ''}</span><span class="bal-monto">${m ? signo + money(m.total, 'ARS') : 'Sin cargar'}</span></span>`;
     return { v, cls: clsDif(v), txt: mesCorto(k), aria: `${fmtMes(k)}: ${txt}`,
       lectura: `<span class="bal-mes"><span class="mes-cap">${fmtMes(k)}</span>${k === mesActual() ? ' · mes en curso' : ''}</span>` +
         fila('Haberes', hab, '') + grupos.map((g, i) => fila(g.titulo, gastos[i], '−')).join('') +
