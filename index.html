@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=68">
+  <link rel="stylesheet" href="styles.css?v=69">
 </head>
 <body>
   <header class="top">
@@ -296,6 +296,13 @@
         <input name="saldoAnterior" type="text" inputmode="decimal" autocomplete="off" placeholder="Lo que tenía en la revisión pasada">
       </label>
       <p id="ant-calc" class="calc"></p>
+
+      <div data-show="ant-usd" hidden>
+        <label>Saldo de la revisión anterior en dólares (opcional)
+          <input name="saldoAnteriorUsd" type="text" inputmode="decimal" autocomplete="off" placeholder="Los dólares que tenía en la revisión pasada">
+        </label>
+        <p id="ant-usd-calc" class="calc"></p>
+      </div>
 
       <label><span id="ref-label">Valor de referencia (opcional)</span>
         <input name="referencia" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: lo que invertiste">
@@ -680,6 +687,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=68"></script>
+  <script src="app.js?v=69"></script>
 </body>
 </html>
