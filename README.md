@@ -14,6 +14,7 @@ Se publica en GitHub Pages: https://sbranda.github.io/cuentas/
 - Botón **Pasar montos a “anterior”**: al cerrar una revisión, copia el monto actual de cada concepto a su saldo anterior (mostrando antes qué cambia), guarda la revisión de hoy y se puede deshacer.
 - Cotizaciones: trae de internet el dólar (oficial, blue, MEP, CCL o cripto) y el euro desde DolarApi, y BTC y ETH desde Coinbase. Cada concepto elige si se actualiza solo o usa una cotización fija, y cualquier valor se puede corregir a mano. En cripto se puede cargar la cantidad de monedas para que el monto se calcule solo.
 - Balance del mes (en Haberes): haberes menos gastos de cada mes, con gráfico de los últimos 12. Se calcula solo.
+- Metas de ahorro (en Resumen): un objetivo en pesos o dólares, cuánto hay y cuánto falta. Lo ahorrado sale de todos los conceptos, de algunos elegidos o de un monto a mano; con fecha, calcula cuánto juntar por mes.
 - Copia de seguridad: cada 15 días, si hubo cambios, un aviso propone guardar una copia (en el celular se puede mandar a Drive o al mail). También se guarda y se recupera desde el menú ⋯.
 
 Los datos se guardan solo en el navegador (localStorage) del dispositivo. No se envían a ningún servidor (de internet solo se piden los precios), así que conviene guardar una copia fuera del dispositivo.

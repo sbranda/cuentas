@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=63">
+  <link rel="stylesheet" href="styles.css?v=64">
 </head>
 <body>
   <header class="top">
@@ -60,6 +60,15 @@
       <div id="rev-lectura" class="rev-lectura" aria-live="polite"></div>
       <div id="rev-chart" class="rev-chart" role="group" tabindex="0" aria-label="Gráfico de revisiones. Usá las flechas para recorrerlas."></div>
       <p id="rev-desde" class="rev-desde" hidden></p>
+    </section>
+    <section id="metas" class="card">
+      <h2><span class="h-ico" aria-hidden="true">🏁</span>Metas de ahorro <small id="metas-ayuda" class="h-note">(tocá una para cambiarla)</small></h2>
+      <ul id="metas-list" class="itg-lista"></ul>
+      <p id="metas-empty" class="cot-estado">Poné un objetivo, por ejemplo un viaje o un auto, y mirá cuánto te falta.</p>
+      <p id="metas-nota" class="crg-nota" hidden>Hay conceptos que cuentan para más de una meta: es la misma plata.</p>
+      <div class="acciones">
+        <button type="button" id="btn-meta-nueva">＋ Agregar meta</button>
+      </div>
     </section>
     <section id="summary" class="summary" aria-label="Totales por moneda"></section>
 
@@ -402,6 +411,43 @@
     </form>
   </dialog>
 
+  <dialog id="meta-dlg" aria-labelledby="meta-form-titulo">
+    <form id="meta-form" novalidate>
+      <h2 id="meta-form-titulo">Nueva meta</h2>
+      <label>Nombre
+        <input id="meta-nombre" autocomplete="off" maxlength="60" placeholder="Ej: Vacaciones">
+      </label>
+      <label>Objetivo
+        <input id="meta-objetivo" class="hab-monto" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 5.000.000">
+      </label>
+      <label>Moneda
+        <select id="meta-moneda"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select>
+      </label>
+      <label>Lo que ya tengo sale de
+        <select id="meta-origen">
+          <option value="total">Todos mis conceptos</option>
+          <option value="conceptos">Algunos conceptos que elijo</option>
+          <option value="mano">Un monto que cargo a mano</option>
+        </select>
+      </label>
+      <fieldset id="meta-conceptos-campo" class="pf"><legend>Conceptos que cuentan</legend><div id="meta-conceptos" class="meta-conceptos"></div></fieldset>
+      <label id="meta-ahorrado-campo">Ahorrado hasta ahora
+        <input id="meta-ahorrado" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+      </label>
+      <label>Para cuándo (opcional)
+        <input id="meta-fecha" type="date">
+      </label>
+      <p id="meta-calc" class="calc"></p>
+      <p id="meta-error" class="calc pierde" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="meta-borrar" class="danger ghost" hidden>Eliminar</button>
+        <span class="spacer"></span>
+        <button type="button" id="meta-cancelar" class="ghost">Cancelar</button>
+        <button type="submit" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="pase-dlg" aria-labelledby="pase-titulo">
     <form id="pase-form">
       <h2 id="pase-titulo">Pasar montos a “anterior”</h2>
@@ -550,6 +596,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=63"></script>
+  <script src="app.js?v=64"></script>
 </body>
 </html>
