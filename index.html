@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=60">
+  <link rel="stylesheet" href="styles.css?v=61">
 </head>
 <body>
   <header class="top">
@@ -61,6 +61,20 @@
       <p id="rev-desde" class="rev-desde" hidden></p>
     </section>
     <section id="summary" class="summary" aria-label="Totales por moneda"></section>
+
+    <section id="cotiz" class="card">
+      <h2><span class="h-ico" aria-hidden="true">💱</span>Cotizaciones <small class="h-note">(dólar y euro en pesos, BTC y ETH en dólares)</small></h2>
+      <div id="cot-lista" class="cot-lista"></div>
+      <p id="cot-estado" class="cot-estado" role="status"></p>
+      <div class="acciones">
+        <button type="button" id="btn-cot-traer">Actualizar</button>
+        <button type="button" id="btn-cot-editar">Elegir dólar o corregir</button>
+      </div>
+      <div id="cot-pasar" class="cot-pasar" hidden>
+        <p id="cot-pasar-texto"></p>
+        <button type="button" id="btn-cot-pasar">Pasarlos a automática</button>
+      </div>
+    </section>
 
     <section id="upcoming" class="card" hidden>
       <h2><span class="h-ico" aria-hidden="true">⏰</span>Próximos vencimientos</h2>
@@ -240,6 +254,10 @@
           <input name="monto" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" required>
         </label>
       </div>
+      <label id="cantidad-campo" hidden><span>Cantidad de <span id="cantidad-moneda">BTC</span> (opcional, calcula el monto)</span>
+        <input name="cantidad" type="text" inputmode="decimal" data-dec="8" autocomplete="off" placeholder="Ej: 0,015">
+      </label>
+      <p id="cantidad-nota" class="calc"></p>
 
       <label><span>Saldo de la revisión anterior<span id="ant-moneda"></span> (opcional)</span>
         <input name="saldoAnterior" type="text" inputmode="decimal" autocomplete="off" placeholder="Lo que tenía en la revisión pasada">
@@ -264,6 +282,10 @@
       <label data-show="cotiz"><span>Cotización del día (pesos por 1 <span id="cotiz-moneda">USD</span>)</span>
         <input name="cotizacion" type="text" inputmode="decimal" data-dec="4" autocomplete="off" placeholder="Ej: 1.050">
       </label>
+      <div id="cotiz-auto" class="cotiz-auto" hidden>
+        <label class="check"><input type="checkbox" name="cotizAuto"> Actualizar sola con internet</label>
+        <p id="cotiz-nota" class="cot-estado"></p>
+      </div>
 
       <fieldset data-show="pf" class="pf">
         <legend>Plazo fijo</legend>
@@ -299,6 +321,37 @@
         <button type="button" id="btn-delete" class="danger ghost" hidden>Eliminar</button>
         <span class="spacer"></span>
         <button type="button" id="btn-cancel" class="ghost">Cancelar</button>
+        <button type="submit" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="cot-dlg" aria-labelledby="cot-form-titulo">
+    <form id="cot-form">
+      <h2 id="cot-form-titulo">Cotizaciones</h2>
+      <label>Qué dólar usar
+        <select id="cot-casa"></select>
+      </label>
+      <p class="cot-estado">En gris, el valor de internet: es el que se usa si dejás el campo vacío. Lo que escribas queda fijo hasta que lo borres.</p>
+      <div class="row">
+        <label>Dólar (en pesos)
+          <input id="cot-usd" type="text" inputmode="decimal" data-dec="4" autocomplete="off">
+        </label>
+        <label>Euro (en pesos)
+          <input id="cot-eur" type="text" inputmode="decimal" data-dec="4" autocomplete="off">
+        </label>
+      </div>
+      <div class="row">
+        <label>BTC (en dólares)
+          <input id="cot-btc" type="text" inputmode="decimal" autocomplete="off">
+        </label>
+        <label>ETH (en dólares)
+          <input id="cot-eth" type="text" inputmode="decimal" autocomplete="off">
+        </label>
+      </div>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" id="cot-cancelar" class="ghost">Cancelar</button>
         <button type="submit" class="primary">Guardar</button>
       </div>
     </form>
@@ -472,6 +525,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=60"></script>
+  <script src="app.js?v=61"></script>
 </body>
 </html>

@@ -11,9 +11,10 @@ Se publica en GitHub Pages: https://sbranda.github.io/cuentas/
 - Totales por moneda y por tipo, intereses a cobrar y próximos vencimientos (resaltados cuando faltan 7 días o menos).
 - Botón **Renovar** en cada vencimiento: arranca un período nuevo desde la fecha de vencimiento (sumando intereses si corresponde) y guarda el período anterior en el historial.
 - Saldo de la revisión anterior (opcional, por concepto): muestra la diferencia con el monto actual y, al final, una comparación con anterior, actual y diferencia de cada concepto, totales por moneda y total general en pesos.
+- Cotizaciones: trae de internet el dólar (oficial, blue, MEP, CCL o cripto) y el euro desde DolarApi, y BTC y ETH desde Coinbase. Cada concepto elige si se actualiza solo o usa una cotización fija, y cualquier valor se puede corregir a mano. En cripto se puede cargar la cantidad de monedas para que el monto se calcule solo.
 - Copia de seguridad: cada 15 días, si hubo cambios, un aviso propone guardar una copia (en el celular se puede mandar a Drive o al mail). También se guarda y se recupera desde el menú ⋯.
 
-Los datos se guardan solo en el navegador (localStorage) del dispositivo. No se envían a ningún servidor, así que conviene guardar una copia fuera del dispositivo.
+Los datos se guardan solo en el navegador (localStorage) del dispositivo. No se envían a ningún servidor (de internet solo se piden los precios), así que conviene guardar una copia fuera del dispositivo.
 
 ## Instalar como app
 
