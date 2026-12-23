@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=52">
+  <link rel="stylesheet" href="styles.css?v=53">
 </head>
 <body>
   <header class="top">
@@ -325,6 +325,28 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=52"></script>
+  <dialog id="g-dlg" aria-labelledby="g-form-titulo">
+    <form id="g-form">
+      <h2 id="g-form-titulo">Nuevo gasto</h2>
+      <p id="g-form-grupo" class="g-form-grupo"></p>
+      <label>Total de gastos en pesos
+        <input id="g-total" class="hab-monto" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 850.000" required>
+      </label>
+      <label>Sobrante en pesos (opcional)
+        <input id="g-sobrante" class="hab-monto" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 150.000">
+      </label>
+      <label>Fecha
+        <input id="g-fecha" type="date" required>
+      </label>
+      <div class="actions">
+        <button type="button" id="g-borrar" class="danger ghost" hidden>Eliminar</button>
+        <span class="spacer"></span>
+        <button type="button" id="g-cancelar" class="ghost">Cancelar</button>
+        <button type="submit" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js?v=53"></script>
 </body>
 </html>
