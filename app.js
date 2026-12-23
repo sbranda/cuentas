@@ -2238,6 +2238,7 @@ function mostrarPestana(nombre) {
   $('#tab-intereses').hidden = nombre !== 'intereses';
   $('#tab-opciones').hidden = nombre !== 'opciones';
   $('#btn-add').hidden = nombre !== 'resumen';
+  renderMas(nombre);
   $('.tabs [aria-selected="true"]').scrollIntoView({ block: 'nearest', inline: 'center' });
   if (location.hash.slice(1) !== nombre) history.replaceState(null, '', nombre === 'resumen' ? location.pathname + location.search : '#' + nombre);
   window.scrollTo(0, 0);
@@ -2245,6 +2246,36 @@ function mostrarPestana(nombre) {
 document.querySelector('.tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-tab]');
   if (b) mostrarPestana(b.dataset.tab);
+});
+
+// Botón "Más" (solo en el celular): junta las pestañas de clase "en-mas" y, si una está abierta, muestra su nombre
+const btnMas = $('#btn-mas'), masLista = $('#mas-lista');
+function abrirMas(abrir) {
+  masLista.hidden = !abrir;
+  btnMas.setAttribute('aria-expanded', String(abrir));
+}
+function renderMas(nombre) {
+  const tabs = [...document.querySelectorAll('.tabs .en-mas')];
+  const actual = tabs.find(b => b.dataset.tab === nombre);
+  masLista.innerHTML = tabs.map(b => `<button type="button" data-tab="${b.dataset.tab}"${b === actual ? ' aria-current="page"' : ''}>${b.innerHTML}</button>`).join('');
+  btnMas.innerHTML = actual ? `${actual.innerHTML} ▾` : '<span class="tab-ico" aria-hidden="true">☰</span>Más ▾';
+  btnMas.classList.toggle('activa', !!actual);
+  btnMas.setAttribute('aria-label', actual ? `${actual.lastChild.textContent}, abrir más secciones` : 'Más secciones');
+  abrirMas(false);
+}
+btnMas.addEventListener('click', () => abrirMas(masLista.hidden));
+masLista.addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]');
+  if (!b) return;
+  mostrarPestana(b.dataset.tab);
+  btnMas.focus({ preventScroll: true });
+});
+// En captura: el botón ⋯ corta la propagación y también tiene que cerrar esta lista
+document.addEventListener('click', e => { if (!masLista.contains(e.target) && !btnMas.contains(e.target)) abrirMas(false); }, true);
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || masLista.hidden) return;
+  abrirMas(false);
+  btnMas.focus();
 });
 mostrarPestana(location.hash.slice(1));
 
