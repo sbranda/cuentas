@@ -532,7 +532,7 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .hab-fecha { color: var(--muted); font-size: .85rem; }
 .hab-dif { color: var(--muted); font-size: .8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hab-item .hab-dif { font-weight: 600; }
-#hab-form .hab-monto, #g-form .hab-monto, #rev-form .hab-monto, #cr-form .hab-monto, #int-form .hab-monto { font-size: 1.5rem; font-weight: 700; }
+#hab-form .hab-monto, #g-form .hab-monto, #rev-form .hab-monto, #cr-form .hab-monto, #int-form .hab-monto, #opm-form .hab-monto { font-size: 1.5rem; font-weight: 700; }
 .tile.general .hab-dif:not(.gana):not(.pierde) { color: inherit; font-size: inherit; }
 
 /* Pestaña Gastos: selector de grupo + tarjeta, gráfico e historial de cada uno */
@@ -598,9 +598,9 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .rev-botones { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 4px 0 16px; }
 .rev-botones button { padding: 12px 14px; }
 .rev-actual { margin: 6px 0; padding: 11px; border-radius: 12px; border: 1px dashed var(--accent); }
-#rev-hist .hab-item, #cr-hist .hab-item, #int-hist .hab-item { grid-template-columns: minmax(0, 1fr); }
-#rev-hist .hab-linea, #cr-hist .hab-linea, #int-hist .hab-linea { flex-wrap: wrap; gap: 0 6px; }
-#rev-hist .hab-linea > :last-child, #cr-hist .hab-linea > :last-child, #int-hist .hab-linea > :last-child { margin-left: auto; }
+#rev-hist .hab-item, #cr-hist .hab-item, #int-hist .hab-item, #opm-list .hab-item { grid-template-columns: minmax(0, 1fr); }
+#rev-hist .hab-linea, #cr-hist .hab-linea, #int-hist .hab-linea, #opm-list .hab-linea { flex-wrap: wrap; gap: 0 6px; }
+#rev-hist .hab-linea > :last-child, #cr-hist .hab-linea > :last-child, #int-hist .hab-linea > :last-child, #opm-list .hab-linea > :last-child { margin-left: auto; }
 .rev-actual:hover { background: none; }
 .hab-anio li:has(.rev-actual) + li { border-top: 0; }
 .rev-actual .hab-fecha { white-space: nowrap; }
@@ -656,3 +656,32 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .itg-total { border-radius: 4px; background: var(--accent-soft); overflow: hidden; }
 .itg-pie .pill { margin-left: 0; }
 #int-list .name { white-space: normal; overflow-wrap: anywhere; }
+
+/* Opciones: obtenido por mes (barras desde el cero), acumulado, reparto y referencia */
+#tab-opciones { --op: #9333ea; --cr: var(--op); }
+@media (prefers-color-scheme: dark) { #tab-opciones { --op: #a855f7; } }
+.opb { display: flex; gap: 14px; padding-top: 8px; }
+.opb-area { position: relative; display: flex; flex: 1; min-width: 0; justify-content: space-around; }
+.opb-guias { position: absolute; left: 0; right: 0; top: 0; height: 170px; }
+.rc-guia.cero { border-top-color: var(--muted); }
+.opb-area button { position: relative; flex: 1 1 0; min-width: 0; max-width: 72px; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; }
+.opb-pista { position: relative; display: block; height: 170px; }
+.opb-barra { position: absolute; left: 50%; width: 60%; max-width: 24px; min-height: 2px; transform: translateX(-50%); opacity: .5; transition: opacity .15s; }
+.opb-barra.gana { background: var(--gain); border-radius: 4px 4px 0 0; }
+.opb-barra.pierde { background: var(--danger); border-radius: 0 0 4px 4px; }
+.opb-area [aria-pressed="true"] .opb-barra { opacity: 1; }
+.opb-area [aria-pressed="true"] .hab-mes { color: var(--text); font-weight: 700; }
+#opm-lectura strong.gana, #opm-list .hab-valor.gana, .opm-total .gana { color: var(--gain); }
+#opm-lectura strong.pierde, #opm-list .hab-valor.pierde, .opm-total .pierde { color: var(--danger); }
+#opm-list .hab-fecha { min-width: 0; overflow-wrap: anywhere; }
+#opa-chart .rc-area path { stroke: var(--op); }
+#opa-chart .rc-punto { background: var(--op); }
+#tab-opciones .itg-barra { background: var(--op); }
+#op-list .name { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .opb { gap: 8px; }
+  .opb .rc-ejey { width: 40px; }
+  .opb .hab-mes { font-size: .64rem; letter-spacing: -.02em; }
+}
+.opb .rc-guia { left: 0; right: 0; }
+.opm-total > :last-child { white-space: nowrap; }

@@ -271,23 +271,125 @@ function opcionesPesosActual() {
 function opcionesMesesOrdenados() {
   return [...(state.opcionesMeses || [])].sort((a, b) => (b.mes || '').localeCompare(a.mes || ''));
 }
+// Revisiones: lo obtenido en cada mes, agrupado por año (con la suma del año), más los dos gráficos que salen de ahí
+function difOpmHtml(m, prev) {
+  if (!prev) return '';
+  const n = Math.round((Number(m.monto) - Number(prev.monto)) * 100) / 100;
+  return `<span class="hab-dif ${clsDif(n)}">${n ? `${fmtDif(n, 'ARS')} vs. el anterior` : 'Igual que el anterior'}</span>`;
+}
+function sumaOpm(ms) { return Math.round(ms.reduce((t, m) => t + (Number(m.monto) || 0), 0) * 100) / 100; }
+// Mes con la mayor ganancia (con un solo mes, o si todos dieron pérdida, no se marca ninguno)
+function mejorOpm(ms) {
+  if (ms.length < 2) return null;
+  const m = ms.reduce((a, b) => (Number(b.monto) >= Number(a.monto) ? b : a));
+  return Number(m.monto) > 0 ? m : null;
+}
 function renderOpcionesMeses() {
   const ms = opcionesMesesOrdenados();
+  const mejor = mejorOpm(ms);
   $('#opm-empty').hidden = ms.length > 0;
-  const total = ms.reduce((t, m) => t + (Number(m.monto) || 0), 0);
+  const total = sumaOpm(ms);
   $('#opm-total').hidden = !ms.length;
   $('#opm-total').innerHTML = `<span>Total obtenido${ms.length > 1 ? ` (${ms.length} meses)` : ''}</span><span class="${clsDif(total)}">${fmtDif(total, 'ARS')}</span>`;
-  $('#opm-list').innerHTML = !ms.length ? '' : `<li class="hist-head"><span>Mes</span><span>Obtenido</span><span>Vs. mes anterior</span></li>` + ms.map((m, i) => {
-    const prev = ms[i + 1];
-    const n = prev ? Number(m.monto) - Number(prev.monto) : null;
-    return `<li class="guardada" data-opm="${m.id}">
-      <span class="mes-cap">${fmtMes(m.mes)}${m.detalle ? `<small>${esc(m.detalle)}</small>` : ''}</span><span class="${clsDif(Number(m.monto))}">${fmtDif(Number(m.monto), 'ARS')}</span>
-      <span class="${n == null ? '' : clsDif(n)}">${n == null ? '—' : fmtDif(n, 'ARS')}</span>
-    </li>`;
-  }).join('');
+  const anios = new Map();
+  ms.forEach((m, i) => {
+    const a = (m.mes || '').slice(0, 4);
+    if (!anios.has(a)) anios.set(a, []);
+    anios.get(a).push({ m, prev: ms[i + 1] });
+  });
+  $('#opm-list').innerHTML = [...anios].map(([a, filas]) => `<section class="hab-anio">
+      <h3><span>${esc(a) || 'Sin fecha'}</span><span>${fmtDif(sumaOpm(filas.map(f => f.m)), 'ARS')}</span></h3>
+      <ul>${filas.map(({ m, prev }) => `<li><button type="button" class="hab-item" data-opm="${esc(m.id)}">
+        <span class="hab-linea"><span class="hab-nombre mes-cap">${esc(fmtMes(m.mes))}${m === mejor ? ESTRELLA : ''}</span><span class="hab-valor ${clsDif(Number(m.monto))}">${fmtDif(Number(m.monto), 'ARS')}</span></span>
+        ${m.detalle || prev ? `<span class="hab-linea"><span class="hab-fecha">${esc(m.detalle)}</span>${difOpmHtml(m, prev)}</span>` : ''}
+      </button></li>`).join('')}</ul>
+    </section>`).join('');
+  renderOpmGrafico(ms, mejor);
+  renderOpAcumulado(ms);
+}
+// Barras de los últimos 12 meses: la ganancia sube desde el cero y la pérdida baja. Un mes sin cargar queda vacío.
+function renderOpmGrafico(ms, mejor) {
+  const porMes = new Map(ms.filter(m => m.mes).map((m, i, l) => [m.mes, { m, prev: l[i + 1] }]));
+  $('#opm-chart-card').hidden = porMes.size < 2;
+  if (porMes.size < 2) { $('#opm-chart').innerHTML = ''; return; }
+  const cargados = [...porMes.keys()].sort();
+  const meses = [];
+  let [y, n] = cargados[cargados.length - 1].split('-').map(Number);
+  while (meses.length < 12) {
+    const mes = `${String(y).padStart(4, '0')}-${String(n).padStart(2, '0')}`;
+    if (mes < cargados[0]) break;
+    meses.unshift(mes);
+    if (--n === 0) { n = 12; y--; }
+  }
+  const montos = meses.map(k => Number(porMes.get(k)?.m.monto) || 0);
+  const marcas = marcasEje(Math.min(0, ...montos), Math.max(0, ...montos));
+  const v1 = marcas[marcas.length - 1], alto = v1 - marcas[0];
+  const Y = v => (v1 - v) / alto * 100;
+  $('#opm-chart').innerHTML = `<div class="rc-ejey" aria-hidden="true">${marcas.map(v => `<span style="top:${Y(v)}%">${fmtCorto.format(v)}</span>`).join('')}</div>
+    <div class="opb-area"><div class="opb-guias" aria-hidden="true">${marcas.map(v => `<i class="rc-guia${v === 0 ? ' cero' : ''}" style="top:${Y(v)}%"></i>`).join('')}</div>
+    ${meses.map((k, i) => {
+      const v = montos[i];
+      return `<button type="button" data-mes="${k}" aria-label="${fmtMes(k)}: ${porMes.has(k) ? fmtDif(v, 'ARS') : 'sin cargar'}">
+        <span class="opb-pista">${v ? `<span class="opb-barra ${clsDif(v)}" style="top:${Y(Math.max(v, 0))}%;height:${Math.abs(v) / alto * 100}%"></span>` : ''}</span>
+        <span class="hab-mes">${MESES[Number(k.slice(5)) - 1].slice(0, 3)}</span></button>`;
+    }).join('')}</div>`;
+  opmGrafico = { porMes, mejor };
+  elegirOpmMes($('#opm-chart .opb-area').lastElementChild);
+}
+let opmGrafico = null; // datos del gráfico de barras, para la lectura del mes elegido
+function elegirOpmMes(b) {
+  for (const x of document.querySelectorAll('#opm-chart [data-mes]')) x.setAttribute('aria-pressed', String(x === b));
+  const { m, prev } = opmGrafico.porMes.get(b.dataset.mes) || {};
+  $('#opm-lectura').innerHTML = `<span class="hab-linea"><span class="mes-cap">${fmtMes(b.dataset.mes)}${m && m === opmGrafico.mejor ? ESTRELLA : ''}</span><strong class="${m ? clsDif(Number(m.monto)) : ''}">${m ? fmtDif(Number(m.monto), 'ARS') : 'Sin cargar'}</strong></span>
+    <span class="hab-linea"><span class="hab-fecha">${m ? (prev ? '' : 'Primer mes') : ''}</span>${m ? difOpmHtml(m, prev) : ''}</span>`;
+}
+// Línea con la suma de lo obtenido hasta cada mes
+function renderOpAcumulado(ms) {
+  let suma = 0;
+  const filas = ms.filter(m => m.mes).reverse().map(m => {
+    suma = Math.round((suma + (Number(m.monto) || 0)) * 100) / 100;
+    return { fecha: `${m.mes}-01`, total: suma, delMes: Number(m.monto) || 0 };
+  });
+  renderLinea('opa', filas, {
+    porMes: true,
+    total: r => fmtDif(r.total, 'ARS'),
+    detalle: r => `<span class="hab-fecha">Obtenido ese mes</span><span class="hab-dif ${clsDif(r.delMes)}">${fmtDif(r.delMes, 'ARS')}</span>`,
+    pie: () => {
+      const prom = Math.round(suma / filas.length * 100) / 100;
+      return `<span>Promedio por mes (${filas.length} meses)</span><span class="hab-dif ${clsDif(prom)}">${fmtDif(prom, 'ARS')}</span>`;
+    },
+  });
+}
+function notaOpciones(faltan, motivo) {
+  return faltan ? `<p class="crg-nota">${faltan === 1 ? 'Hay 1 concepto que no se cuenta' : `Hay ${faltan} conceptos que no se cuentan`} porque ${motivo}.</p>` : '';
+}
+// Cuánto hay en cada concepto, en pesos, de mayor a menor y con la misma escala
+function renderOpReparto(os) {
+  const partes = os.filter(c => c.moneda === 'ARS' || tieneCotizacion(c)).map(c => ({ c, pesos: montoEnPesos(c) })).filter(x => x.pesos > 0).sort((a, b) => b.pesos - a.pesos);
+  $('#op-reparto-card').hidden = partes.length < 2;
+  if (partes.length < 2) { $('#op-reparto').innerHTML = ''; return; }
+  const total = partes.reduce((t, x) => t + x.pesos, 0);
+  $('#op-reparto').innerHTML = `<ul class="itg-lista">${partes.map(({ c, pesos }) => `<li>
+      <div class="itg-linea"><span class="itg-nombre">${esc(c.nombre)}</span><strong>${money(pesos, 'ARS')}</strong></div>
+      <i class="crg-pista" aria-hidden="true"><i class="itg-barra" style="width:${pesos / partes[0].pesos * 100}%"></i></i>
+      <div class="itg-linea itg-pie"><span>${(pesos / total * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}% del total</span>${c.moneda === 'ARS' ? '' : `<span>${money(c.monto, c.moneda)}</span>`}</div>
+    </li>`).join('')}</ul>` + notaOpciones(os.length - partes.length, 'falta la cotización o no tiene saldo a favor');
+}
+// Valor de referencia contra el saldo de hoy, en pesos (la referencia en moneda extranjera se pasa con la misma cotización)
+function renderOpReferencia(os) {
+  const cs = os.filter(c => cargoReferencia(c) && Number(c.referencia) > 0 && Number(c.monto) >= 0 && (c.moneda === 'ARS' || tieneCotizacion(c)))
+    .map(c => ({ c, base: c.moneda === 'ARS' ? Number(c.referencia) : enPesos(c, Number(c.referencia)), hoy: montoEnPesos(c) }));
+  $('#op-ref-card').hidden = !cs.length;
+  if (!cs.length) { $('#op-ref').innerHTML = ''; return; }
+  const max = Math.max(...cs.flatMap(x => [x.base, x.hoy]));
+  const barra = (nombre, v, cls) => `<div class="crg-fila"><span>${nombre}</span><span>${money(v, 'ARS')}</span><i class="crg-pista" aria-hidden="true"><i class="${cls}" style="width:${v / max * 100}%"></i></i></div>`;
+  $('#op-ref').innerHTML = cs.map(({ c, base, hoy }) => {
+    const n = Math.round((hoy - base) * 100) / 100;
+    return `<div class="crg-grupo"><div class="crg-tit"><span class="itg-nombre">${esc(c.nombre)}</span><span class="hab-dif ${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, base) : 'Sin cambios'}</span></div>
+      ${barra('Referencia', base, 'crg-base')}${barra('Saldo de hoy', hoy, 'crg-hoy')}</div>`;
+  }).join('') + notaOpciones(os.length - cs.length, 'falta la referencia o la cotización');
 }
 function abrirOpmForm(m) {
-  $('#opm-form').hidden = false;
   $('#opm-form').dataset.id = m?.id || '';
   $('#opm-mes').value = m?.mes || fmtISO(today()).slice(0, 7);
   $('#opm-monto').value = m ? montoATexto(Math.abs(Number(m.monto))) : '';
@@ -295,11 +397,14 @@ function abrirOpmForm(m) {
   $('#opm-detalle').value = m?.detalle || '';
   $('#opm-borrar').hidden = !m;
   $('#opm-form-titulo').textContent = m ? 'Editar mes' : 'Cargar un mes';
-  $('#opm-monto').focus();
+  $('#opm-dlg').showModal();
+  if (!m) $('#opm-monto').focus();
 }
 function renderOpciones() {
   const os = opcionesConceptos();
   renderOpcionesMeses();
+  renderOpReparto(os);
+  renderOpReferencia(os);
   $('#op-empty').hidden = os.length > 0;
   if (!os.length) { $('#op-summary').innerHTML = ''; $('#op-list').innerHTML = ''; return; }
   const pesos = opcionesPesosActual();
@@ -318,7 +423,7 @@ function renderOpciones() {
   const obt = (state.opcionesMeses || []).reduce((t, m) => t + (Number(m.monto) || 0), 0);
   $('#op-summary').innerHTML = `<div class="tile general opciones"><div class="label">Saldo de Opciones en pesos</div><div class="value">${money(pesos, 'ARS')}</div><div class="sub">` +
     (enArs && extranjera ? `<span><span>En pesos</span><span>${money(enArs, 'ARS')}</span></span>` : '') + extranjera + parte +
-    ((state.opcionesMeses || []).length ? `<span><span>Total obtenido (revisiones)</span><span>${fmtDif(obt, 'ARS')}</span></span>` : '') + `</div></div>`;
+    ((state.opcionesMeses || []).length ? `<span><span>Total obtenido (revisiones)</span><span class="${clsDif(obt)}">${fmtDif(obt, 'ARS')}</span></span>` : '') + `</div></div>`;
 
   $('#op-list').innerHTML = os.map(c => {
     const t = TIPOS[c.tipo];
@@ -978,8 +1083,9 @@ function renderHistorial() {
   $('#btn-guardar-rev').textContent = filas.some(r => r.actual) ? 'Guardar la revisión de hoy' : 'Actualizar la revisión de hoy';
 }
 
-// Gráfico de línea con el total de cada fecha (Resumen: 'rev', Cripto: 'cr', Intereses: 'int'). El eje horizontal respeta los días entre una y otra.
+// Gráfico de línea con el total de cada fecha (Resumen: 'rev', Cripto: 'cr', Intereses: 'int', Opciones: 'opa'). El eje horizontal respeta los días entre una y otra.
 // La actual sin guardar va con el punto hueco. El eje vertical no arranca en cero para que se noten los cambios.
+// Con textos.porMes cada punto es un mes, el eje incluye el cero y total/detalle/pie arman los textos (acumulado de Opciones).
 const lineas = {}; // por gráfico: { puntos, elegida, textos }
 function marcasEje(min, max) {
   if (min === max) { const m = Math.abs(min) * .05 || 1; min -= m; max += m; }
@@ -989,12 +1095,12 @@ function marcasEje(min, max) {
   const desde = Math.floor(min / paso), hasta = Math.ceil(max / paso);
   return Array.from({ length: hasta - desde + 1 }, (_, i) => (desde + i) * paso);
 }
-function marcasFecha(t0, t1) {
+function marcasFecha(t0, t1, porMes) {
   const meses = [];
   const d = new Date(t0);
   let y = d.getUTCFullYear(), m = d.getUTCMonth() + (d.getUTCDate() > 1 ? 1 : 0);
   for (let t; (t = Date.UTC(y, m, 1)) <= t1; m++) meses.push(t);
-  if (meses.length < 3) return [t0, t1].map(t => ({ t, txt: fmtDate(fmtISO(t)).slice(0, 5) }));
+  if (meses.length < 3 && !porMes) return [t0, t1].map(t => ({ t, txt: fmtDate(fmtISO(t)).slice(0, 5) }));
   const cada = Math.ceil(meses.length / 5);
   const variosAnios = new Date(t0).getUTCFullYear() !== new Date(t1).getUTCFullYear();
   return meses.filter((_, i) => (meses.length - 1 - i) % cada === 0).map(t => {
@@ -1010,7 +1116,7 @@ function renderLinea(p, filas, textos) {
   if (ps.length < 2) { $(`#${p}-chart`).innerHTML = ''; return; }
   const t0 = parseDate(ps[0].fecha), t1 = parseDate(ps[ps.length - 1].fecha);
   const totales = ps.map(r => Number(r.total) || 0);
-  const marcas = marcasEje(Math.min(...totales), Math.max(...totales));
+  const marcas = marcasEje(Math.min(...totales, ...(textos.porMes ? [0] : [])), Math.max(...totales, ...(textos.porMes ? [0] : [])));
   const v0 = marcas[0], v1 = marcas[marcas.length - 1];
   const X = t => (t - t0) / ((t1 - t0) || 1) * 100;
   const Y = v => (v1 - v) / (v1 - v0) * 100;
@@ -1021,7 +1127,7 @@ function renderLinea(p, filas, textos) {
   $(`#${p}-chart`).classList.toggle('muchas', ps.length > 20);
   $(`#${p}-chart`).innerHTML = `<div class="rc-ejey" aria-hidden="true">${marcas.map(v => `<span style="top:${Y(v)}%">${fmtCorto.format(v)}</span>`).join('')}</div>
     <div class="rc-area">
-      ${marcas.map(v => `<i class="rc-guia" style="top:${Y(v)}%"></i>`).join('')}
+      ${marcas.map(v => `<i class="rc-guia${textos.porMes && v === 0 ? ' cero' : ''}" style="top:${Y(v)}%"></i>`).join('')}
       <i class="rc-cursor"></i>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         ${guardadas.length > 1 ? `<path d="${tramo(guardadas)}"/>` : ''}
@@ -1029,21 +1135,24 @@ function renderLinea(p, filas, textos) {
       </svg>
       ${ps.map(r => `<i class="rc-punto${r.actual ? ' actual' : ''}" style="left:${r.x}%;top:${r.y}%"></i>`).join('')}
       ${ps.filter(r => r.max).map(r => `<span class="rc-max" aria-hidden="true" style="left:${r.x}%;top:${r.y}%">⭐</span>`).join('')}
-      ${marcasFecha(t0, t1).map(({ t, txt }) => `<span class="rc-fecha" aria-hidden="true" style="left:${X(t)}%">${txt}</span>`).join('')}
+      ${marcasFecha(t0, t1, textos.porMes).map(({ t, txt }) => `<span class="rc-fecha" aria-hidden="true" style="left:${X(t)}%">${txt}</span>`).join('')}
     </div>`;
   const ini = ps[0], n = totales[totales.length - 1] - totales[0];
   $(`#${p}-desde`).hidden = ps.length < 3;
-  $(`#${p}-desde`).innerHTML = `<span>${textos.desde} (${fmtDate(ini.fecha)})</span><span class="hab-dif ${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, ini.total) : 'Sin cambios'}</span>`;
+  $(`#${p}-desde`).innerHTML = textos.pie ? textos.pie() : `<span>${textos.desde} (${fmtDate(ini.fecha)})</span><span class="hab-dif ${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, ini.total) : 'Sin cambios'}</span>`;
   elegirPunto(p, ps.length - 1);
 }
 function elegirPunto(p, i) {
   const r = lineas[p].puntos[i];
   if (!r) return;
+  const { textos } = lineas[p];
   lineas[p].elegida = i;
   document.querySelectorAll(`#${p}-chart .rc-punto`).forEach((el, j) => el.classList.toggle('elegida', j === i));
   $(`#${p}-chart .rc-cursor`).style.left = `${r.x}%`;
-  $(`#${p}-lectura`).innerHTML = `<span class="hab-linea"><span>${fmtDate(r.fecha)}${r.max ? ESTRELLA : ''}</span><strong>${money(r.total, 'ARS')}</strong></span>
-    <span class="hab-linea"><span class="hab-fecha">${r.actual ? 'Hoy, sin guardar' : r.prev ? lineas[p].textos.vs : lineas[p].textos.primera}</span>${difRevHtml(r)}</span>`;
+  const fecha = textos.porMes ? `<span class="mes-cap">${fmtMes(r.fecha.slice(0, 7))}</span>` : `<span>${fmtDate(r.fecha)}${r.max ? ESTRELLA : ''}</span>`;
+  const detalle = textos.detalle ? textos.detalle(r) : `<span class="hab-fecha">${r.actual ? 'Hoy, sin guardar' : r.prev ? textos.vs : textos.primera}</span>${difRevHtml(r)}`;
+  $(`#${p}-lectura`).innerHTML = `<span class="hab-linea">${fecha}<strong>${textos.total ? textos.total(r) : money(r.total, 'ARS')}</strong></span>
+    <span class="hab-linea">${detalle}</span>`;
 }
 function abrirRevForm(r) {
   $('#rev-form').dataset.id = r?.id || '';
@@ -1572,14 +1681,19 @@ $('#opm-list').addEventListener('click', e => {
   const li = e.target.closest('[data-opm]');
   if (li) abrirOpmForm((state.opcionesMeses || []).find(m => m.id === li.dataset.opm));
 });
-$('#opm-cancelar').addEventListener('click', () => { $('#opm-form').hidden = true; });
+for (const ev of ['click', 'pointerover', 'focusin']) $('#opm-chart').addEventListener(ev, e => {
+  const b = e.target.closest('[data-mes]');
+  if (b) elegirOpmMes(b);
+});
+$('#opm-cancelar').addEventListener('click', () => $('#opm-dlg').close());
 $('#opm-borrar').addEventListener('click', () => {
   const id = $('#opm-form').dataset.id;
   if (!confirm('¿Eliminar este mes?')) return;
   state.opcionesMeses = (state.opcionesMeses || []).filter(m => m.id !== id);
-  $('#opm-form').hidden = true;
+  $('#opm-dlg').close();
   save();
   render();
+  toast('Mes eliminado');
 });
 $('#opm-form').addEventListener('submit', e => {
   e.preventDefault();
@@ -1588,13 +1702,16 @@ $('#opm-form').addEventListener('submit', e => {
   const id = $('#opm-form').dataset.id || uid();
   const monto = parseMonto($('#opm-monto').value) * ($('#opm-perdida').checked ? -1 : 1);
   const detalle = $('#opm-detalle').value.trim();
-  // Un registro por mes: si el mes ya estaba cargado, se reemplaza
+  // Un registro por mes: si el mes ya estaba cargado, se reemplaza (preguntando antes)
+  if ((state.opcionesMeses || []).some(m => m.id !== id && m.mes === mes) && !confirm(`Ya cargaste ${fmtMes(mes)}. ¿Reemplazarlo?`)) return;
   state.opcionesMeses = (state.opcionesMeses || []).filter(m => m.id !== id && m.mes !== mes);
   state.opcionesMeses.push({ id, mes, monto, ...(detalle ? { detalle } : {}) });
-  $('#opm-form').hidden = true;
+  $('#opm-dlg').close();
   save();
   render();
+  toast('Mes guardado');
 });
+
 // Historial de revisiones: botones y formulario
 $('#rev-total').dataset.dec = 2;
 $('#rev-total').addEventListener('input', onMontoInput);
@@ -1628,7 +1745,7 @@ $('#rev-form').addEventListener('submit', e => {
   toast('Revisión guardada');
 });
 // Gráficos de línea: se elige el punto más cercano al dedo o al mouse, o con las flechas
-for (const p of ['rev', 'cr', 'int']) {
+for (const p of ['rev', 'cr', 'int', 'opa']) {
   const graf = $(`#${p}-chart`);
   for (const ev of ['pointerdown', 'pointermove']) graf.addEventListener(ev, e => {
     const area = graf.querySelector('.rc-area')?.getBoundingClientRect();

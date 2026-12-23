@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=57">
+  <link rel="stylesheet" href="styles.css?v=58">
 </head>
 <body>
   <header class="top">
@@ -164,40 +164,40 @@
     </div>
     <div id="tab-opciones" class="panel" hidden>
     <section id="op-summary" class="summary" aria-label="Saldo de Opciones"></section>
+    <section id="opm-chart-card" class="card" hidden>
+      <h2><span class="h-ico" aria-hidden="true">📊</span>Obtenido por mes <small class="h-note">(en pesos)</small></h2>
+      <div id="opm-lectura" class="rev-lectura" aria-live="polite"></div>
+      <div id="opm-chart" class="opb"></div>
+    </section>
+    <section id="opa-chart-card" class="card" hidden>
+      <h2><span class="h-ico" aria-hidden="true">📈</span>Acumulado <small class="h-note">(suma de lo obtenido)</small></h2>
+      <div id="opa-lectura" class="rev-lectura" aria-live="polite"></div>
+      <div id="opa-chart" class="rev-chart" role="group" tabindex="0" aria-label="Gráfico de lo obtenido acumulado. Usá las flechas para recorrerlo."></div>
+      <p id="opa-desde" class="rev-desde" hidden></p>
+    </section>
+    <div class="crg-par">
+    <section id="op-reparto-card" class="card" hidden>
+      <h2><span class="h-ico" aria-hidden="true">🧩</span>Cuánto hay en cada una <small class="h-note">(en pesos)</small></h2>
+      <div id="op-reparto"></div>
+    </section>
+    <section id="op-ref-card" class="card" hidden>
+      <h2><span class="h-ico" aria-hidden="true">⚖️</span>Referencia y saldo de hoy <small class="h-note">(en pesos)</small></h2>
+      <div id="op-ref"></div>
+    </section>
+    </div>
     <section class="card">
       <h2><span class="h-ico" aria-hidden="true">🎯</span>Inversión en Opciones <small class="h-note">(datos de la pestaña Resumen)</small></h2>
       <ul id="op-list" class="cripto-list"></ul>
       <p id="op-empty" class="empty">No hay conceptos de Opciones. Cargalos en <strong>Resumen</strong> con el tipo <strong>Opciones</strong> y aparecen acá solos.</p>
     </section>
     <section class="card">
-      <h2><span class="h-ico" aria-hidden="true">📈</span>Revisiones <small class="h-note">(lo obtenido cada mes, el más reciente arriba)</small></h2>
-      <ul id="opm-list" class="hist"></ul>
+      <h2><span class="h-ico" aria-hidden="true">🔍</span>Revisiones <small class="h-note">(lo obtenido cada mes, el más reciente arriba)</small></h2>
+      <div class="rev-botones">
+        <button type="button" id="btn-opm-nuevo" class="primary">Cargar un mes</button>
+      </div>
+      <div id="opm-list"></div>
       <p id="opm-empty" class="empty">Todavía no cargaste ningún mes. Tocá <strong>Cargar un mes</strong> para anotar cuánto obtuviste.</p>
       <div id="opm-total" class="opm-total" hidden></div>
-      <div class="rev-actions">
-        <button type="button" id="btn-opm-nuevo" class="primary small">Cargar un mes</button>
-      </div>
-      <form id="opm-form" class="rev-form" hidden>
-        <h3 id="opm-form-titulo" class="rev-sub">Cargar un mes</h3>
-        <div class="row">
-          <label>Mes
-            <input id="opm-mes" type="month" required>
-          </label>
-          <label>Obtenido en pesos
-            <input id="opm-monto" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 85.000" required>
-          </label>
-        </div>
-        <label class="check"><input id="opm-perdida" type="checkbox"> Fue pérdida</label>
-        <label>Detalle (opcional)
-          <input id="opm-detalle" type="text" autocomplete="off" maxlength="80">
-        </label>
-        <div class="actions">
-          <button type="button" id="opm-borrar" class="danger ghost" hidden>Eliminar</button>
-          <span class="spacer"></span>
-          <button type="button" id="opm-cancelar" class="ghost">Cancelar</button>
-          <button type="submit" class="primary">Guardar</button>
-        </div>
-      </form>
     </section>
     </div>
   </main>
@@ -368,6 +368,28 @@
     </form>
   </dialog>
 
+  <dialog id="opm-dlg" aria-labelledby="opm-form-titulo">
+    <form id="opm-form">
+      <h2 id="opm-form-titulo">Cargar un mes</h2>
+      <label>Obtenido en pesos
+        <input id="opm-monto" class="hab-monto" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 85.000" required>
+      </label>
+      <label class="check"><input id="opm-perdida" type="checkbox"> Fue pérdida</label>
+      <label>Mes
+        <input id="opm-mes" type="month" required>
+      </label>
+      <label>Detalle (opcional)
+        <input id="opm-detalle" type="text" autocomplete="off" maxlength="80">
+      </label>
+      <div class="actions">
+        <button type="button" id="opm-borrar" class="danger ghost" hidden>Eliminar</button>
+        <span class="spacer"></span>
+        <button type="button" id="opm-cancelar" class="ghost">Cancelar</button>
+        <button type="submit" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="g-dlg" aria-labelledby="g-form-titulo">
     <form id="g-form">
       <h2 id="g-form-titulo">Nuevo gasto</h2>
@@ -387,6 +409,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=57"></script>
+  <script src="app.js?v=58"></script>
 </body>
 </html>
