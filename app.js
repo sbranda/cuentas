@@ -886,34 +886,116 @@ function indiceMaximo(filas) {
   const cent = r => Math.round(Number(r.total) * 100);
   return filas.reduce((m, r, i) => (cent(r) >= cent(filas[m]) ? i : m), 0);
 }
-function renderHistorial() {
+// Revisiones guardadas más la actual (si hoy todavía no se guardó), de la más nueva a la más vieja
+function filasRevisiones() {
   const hoy = fmtISO(today());
-  const revs = revisionesOrdenadas();
-  const hayHoy = revs.some(r => r.fecha === hoy);
-  const filas = [];
-  if (!hayHoy) filas.push({ actual: true, fecha: hoy, total: totalGeneralPesos() });
-  filas.push(...revs);
+  const filas = revisionesOrdenadas();
+  if (!filas.some(r => r.fecha === hoy)) filas.unshift({ actual: true, fecha: hoy, total: totalGeneralPesos() });
   const iMax = indiceMaximo(filas);
-  $('#rev-hist').innerHTML = `<li class="hist-head"><span>Fecha</span><span>Total en pesos</span><span>Diferencia</span></li>` + filas.map((r, i) => {
-    const prev = filas[i + 1];
-    const n = prev ? Number(r.total) - Number(prev.total) : null;
-    const estrella = i === iMax ? ' <span class="rev-max" role="img" aria-label="Máximo" title="Máximo de las revisiones">⭐</span>' : '';
-    const fecha = r.actual ? `${fmtDate(r.fecha)}${estrella} <small>actual, sin guardar</small>` : r.fecha ? fmtDate(r.fecha) + estrella : `<small>sin fecha${estrella}</small>`;
-    return `<li class="${r.actual ? 'actual' : 'guardada'}"${r.actual ? '' : ` data-rev="${r.id}"`}>
-      <span>${fecha}</span><span>${money(r.total, 'ARS')}</span>
-      <span class="${n == null ? '' : clsDif(n)}">${n == null ? '—' : `${fmtDif(n, 'ARS')}<small>${pctDe(n, prev.total).trim()}</small>`}</span>
-    </li>`;
-  }).join('');
-  $('#btn-guardar-rev').textContent = hayHoy ? 'Actualizar la revisión de hoy' : 'Guardar la revisión de hoy';
+  return filas.map((r, i) => ({ ...r, prev: filas[i + 1], max: i === iMax }));
+}
+const ESTRELLA = ' <span class="rev-max" role="img" aria-label="Máximo" title="Máximo de las revisiones">⭐</span>';
+function difRevHtml(r) {
+  if (!r.prev) return '';
+  const n = Number(r.total) - Number(r.prev.total);
+  return `<span class="hab-dif ${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, r.prev.total) : 'Sin cambios'}</span>`;
+}
+function renderHistorial() {
+  const filas = filasRevisiones();
+  const anios = new Map();
+  for (const r of filas) {
+    const a = (r.fecha || '').slice(0, 4);
+    if (!anios.has(a)) anios.set(a, []);
+    anios.get(a).push(r);
+  }
+  $('#rev-hist').innerHTML = [...anios].map(([a, rs]) => `<section class="hab-anio">
+      <h3>${esc(a) || 'Sin fecha'}</h3>
+      <ul>${rs.map(r => {
+        const cont = `<span class="hab-linea"><span class="hab-nombre">${r.fecha ? fmtDate(r.fecha) : 'Sin fecha'}${r.max ? ESTRELLA : ''}</span><span class="hab-valor">${money(r.total, 'ARS')}</span></span>` +
+          (r.actual || r.prev ? `<span class="hab-linea"><span class="hab-fecha">${r.actual ? 'Hoy, sin guardar' : ''}</span>${difRevHtml(r)}</span>` : '');
+        return r.actual ? `<li><div class="hab-item rev-actual">${cont}</div></li>` : `<li><button type="button" class="hab-item" data-rev="${esc(r.id)}">${cont}</button></li>`;
+      }).join('')}</ul>
+    </section>`).join('');
+  $('#btn-guardar-rev').textContent = filas.some(r => r.actual) ? 'Guardar la revisión de hoy' : 'Actualizar la revisión de hoy';
+}
+
+// Gráfico: línea con el total de cada revisión. El eje horizontal respeta los días entre una y otra.
+// La actual sin guardar va con el punto hueco. El eje vertical no arranca en cero para que se noten los cambios.
+let revPuntos = [];
+let revElegida = 0;
+function marcasEje(min, max) {
+  if (min === max) { const m = Math.abs(min) * .05 || 1; min -= m; max += m; }
+  const bruto = (max - min) / 3;
+  const base = 10 ** Math.floor(Math.log10(bruto));
+  const paso = [1, 2, 2.5, 5, 10].map(k => k * base).find(p => p >= bruto);
+  const desde = Math.floor(min / paso), hasta = Math.ceil(max / paso);
+  return Array.from({ length: hasta - desde + 1 }, (_, i) => (desde + i) * paso);
+}
+function marcasFecha(t0, t1) {
+  const meses = [];
+  const d = new Date(t0);
+  let y = d.getUTCFullYear(), m = d.getUTCMonth() + (d.getUTCDate() > 1 ? 1 : 0);
+  for (let t; (t = Date.UTC(y, m, 1)) <= t1; m++) meses.push(t);
+  if (meses.length < 3) return [t0, t1].map(t => ({ t, txt: fmtDate(fmtISO(t)).slice(0, 5) }));
+  const cada = Math.ceil(meses.length / 5);
+  const variosAnios = new Date(t0).getUTCFullYear() !== new Date(t1).getUTCFullYear();
+  return meses.filter((_, i) => (meses.length - 1 - i) % cada === 0).map(t => {
+    const f = new Date(t);
+    return { t, txt: MESES[f.getUTCMonth()].slice(0, 3) + (variosAnios ? ` ${String(f.getUTCFullYear()).slice(2)}` : '') };
+  });
+}
+const fmtCorto = new Intl.NumberFormat('es-AR', { notation: 'compact', maximumFractionDigits: 2 });
+function renderRevGrafico() {
+  revPuntos = filasRevisiones().filter(r => r.fecha && (!r.actual || state.conceptos.length))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const ps = revPuntos;
+  $('#rev-chart-card').hidden = ps.length < 2;
+  if (ps.length < 2) { $('#rev-chart').innerHTML = ''; return; }
+  const t0 = parseDate(ps[0].fecha), t1 = parseDate(ps[ps.length - 1].fecha);
+  const totales = ps.map(r => Number(r.total) || 0);
+  const marcas = marcasEje(Math.min(...totales), Math.max(...totales));
+  const v0 = marcas[0], v1 = marcas[marcas.length - 1];
+  const X = t => (t - t0) / ((t1 - t0) || 1) * 100;
+  const Y = v => (v1 - v) / (v1 - v0) * 100;
+  ps.forEach((r, i) => { r.x = X(parseDate(r.fecha)); r.y = Y(totales[i]); });
+  const tramo = rs => `M${rs.map(r => `${r.x.toFixed(2)} ${r.y.toFixed(2)}`).join('L')}`;
+  const guardadas = ps.filter(r => !r.actual);
+  const iAct = ps.findIndex(r => r.actual);
+  $('#rev-chart').classList.toggle('muchas', ps.length > 20);
+  $('#rev-chart').innerHTML = `<div class="rc-ejey" aria-hidden="true">${marcas.map(v => `<span style="top:${Y(v)}%">${fmtCorto.format(v)}</span>`).join('')}</div>
+    <div class="rc-area">
+      ${marcas.map(v => `<i class="rc-guia" style="top:${Y(v)}%"></i>`).join('')}
+      <i id="rc-cursor" class="rc-cursor"></i>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        ${guardadas.length > 1 ? `<path d="${tramo(guardadas)}"/>` : ''}
+        ${iAct > 0 ? `<path class="rc-sin-guardar" d="${tramo(ps.slice(iAct - 1, iAct + 1))}"/>` : ''}
+      </svg>
+      ${ps.map(r => `<i class="rc-punto${r.actual ? ' actual' : ''}" style="left:${r.x}%;top:${r.y}%"></i>`).join('')}
+      ${ps.filter(r => r.max).map(r => `<span class="rc-max" aria-hidden="true" style="left:${r.x}%;top:${r.y}%">⭐</span>`).join('')}
+      ${marcasFecha(t0, t1).map(({ t, txt }) => `<span class="rc-fecha" aria-hidden="true" style="left:${X(t)}%">${txt}</span>`).join('')}
+    </div>`;
+  const ini = ps[0], n = totales[totales.length - 1] - totales[0];
+  $('#rev-desde').hidden = ps.length < 3;
+  $('#rev-desde').innerHTML = `<span>Desde la primera (${fmtDate(ini.fecha)})</span><span class="hab-dif ${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, ini.total) : 'Sin cambios'}</span>`;
+  elegirRevision(ps.length - 1);
+}
+function elegirRevision(i) {
+  const r = revPuntos[i];
+  if (!r) return;
+  revElegida = i;
+  document.querySelectorAll('#rev-chart .rc-punto').forEach((p, j) => p.classList.toggle('elegida', j === i));
+  $('#rc-cursor').style.left = `${r.x}%`;
+  $('#rev-lectura').innerHTML = `<span class="hab-linea"><span>${fmtDate(r.fecha)}${r.max ? ESTRELLA : ''}</span><strong>${money(r.total, 'ARS')}</strong></span>
+    <span class="hab-linea"><span class="hab-fecha">${r.actual ? 'Hoy, sin guardar' : r.prev ? 'Vs. la anterior' : 'Primera revisión'}</span>${difRevHtml(r)}</span>`;
 }
 function abrirRevForm(r) {
-  $('#rev-form').hidden = false;
   $('#rev-form').dataset.id = r?.id || '';
   $('#rev-fecha').value = r?.fecha || '';
   $('#rev-total').value = r ? montoATexto(r.total) : '';
   $('#rev-borrar').hidden = !r;
   $('#rev-form-titulo').textContent = r ? 'Editar revisión' : 'Cargar una revisión anterior';
-  $('#rev-fecha').focus();
+  $('#rev-dlg').showModal();
+  if (!r) $('#rev-total').focus();
 }
 function guardarRevision(rev) {
   state.revisiones = (state.revisiones || []).filter(r => r.id !== rev.id && !(rev.fecha && r.fecha === rev.fecha));
@@ -925,6 +1007,7 @@ function guardarRevision(rev) {
 function renderRevision() {
   // Debajo de las revisiones no se muestra nada más (sin detalle por concepto).
   renderHistorial();
+  renderRevGrafico();
 }
 
 // Capital inicial (Inversiones Online y Cripto): campo aparte del valor de referencia.
@@ -951,11 +1034,13 @@ function difGeneralHtml() {
   return `<span><span>Ganancia / pérdida (vs. referencia)</span><span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span></span>`;
 }
 
+// Debajo del total: cuánto cambió desde la última revisión guardada
 function difTotalAntHtml() {
   const ant = ultimaRevisionAntesDeHoy();
   if (!ant) return '';
   const n = totalGeneralPesos() - Number(ant.total);
-  return `<span><span>Diferencia vs. revisión anterior</span><span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span></span>`;
+  return `<div class="sub gen-dif"><span><span class="hab-dif ${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, ant.total) : 'Sin cambios'}</span>` +
+    `<span class="gen-desde">${ant.fecha ? `desde el ${fmtDate(ant.fecha)}` : 'desde la revisión anterior'}</span></span></div>`;
 }
 
 function renderSummary() {
@@ -984,14 +1069,16 @@ function renderSummary() {
     const sinCotiz = {};
     for (const c of state.conceptos) if (c.moneda !== 'ARS' && !tieneCotizacion(c)) sinCotiz[c.moneda] = (sinCotiz[c.moneda] || 0) + (Number(c.monto) || 0);
     const faltan = Object.entries(sinCotiz).map(([m, v]) => `<span><span>No incluido (sin cotización)</span><span>${money(v, m)}</span></span>`).join('');
-    general = `<div class="tile general"><div class="label">Total general en pesos</div><div class="value">${money(pesos + conv, 'ARS')}</div><div class="sub">` +
+    general = `<div class="tile general"><div class="label">Total general en pesos</div><div class="value">${money(pesos + conv, 'ARS')}</div>${difTotalAntHtml()}<div class="sub">` +
       `<span><span>En pesos</span><span>${money(pesos, 'ARS')}</span></span>` +
       `<span><span>En moneda extranjera (a cotización)</span><span>${money(conv, 'ARS')}</span></span>` +
       (intereses ? `<span><span>Intereses a cobrar</span><span>+${money(intereses, 'ARS')}</span></span>` : '') +
-      difGeneralHtml() + difCapGeneralHtml() + difTotalAntHtml() +
+      difGeneralHtml() + difCapGeneralHtml() +
       `${faltan}</div></div>`;
   }
-  $('#summary').innerHTML = general + monedas.map(m => {
+  $('#general').hidden = !general;
+  $('#general').innerHTML = general;
+  $('#summary').innerHTML = monedas.map(m => {
     const d = porMoneda[m];
     const sub = Object.keys(TIPOS).filter(t => d.tipos[t])
       .map(t => `<span><span>${TIPOS[t].icon} ${esc(TIPOS[t].label)}</span><span>${money(d.tipos[t], m)}</span></span>`).join('');
@@ -1462,20 +1549,36 @@ $('#rev-hist').addEventListener('click', e => {
   const li = e.target.closest('[data-rev]');
   if (li) abrirRevForm((state.revisiones || []).find(r => r.id === li.dataset.rev));
 });
-$('#rev-cancelar').addEventListener('click', () => { $('#rev-form').hidden = true; });
+$('#rev-cancelar').addEventListener('click', () => $('#rev-dlg').close());
 $('#rev-borrar').addEventListener('click', () => {
   const id = $('#rev-form').dataset.id;
   if (!confirm('¿Eliminar esta revisión?')) return;
   state.revisiones = (state.revisiones || []).filter(r => r.id !== id);
-  $('#rev-form').hidden = true;
+  $('#rev-dlg').close();
   save();
   render();
+  toast('Revisión eliminada');
 });
 $('#rev-form').addEventListener('submit', e => {
   e.preventDefault();
   if (!$('#rev-fecha').value || !$('#rev-total').value.trim()) return;
   guardarRevision({ id: $('#rev-form').dataset.id || uid(), fecha: $('#rev-fecha').value, total: parseMonto($('#rev-total').value) });
-  $('#rev-form').hidden = true;
+  $('#rev-dlg').close();
+  toast('Revisión guardada');
+});
+// Gráfico de revisiones: se elige el punto más cercano al dedo o al mouse, o con las flechas
+for (const ev of ['pointerdown', 'pointermove']) $('#rev-chart').addEventListener(ev, e => {
+  const area = $('#rev-chart .rc-area')?.getBoundingClientRect();
+  if (!area?.width) return;
+  const x = (e.clientX - area.left) / area.width * 100;
+  const i = revPuntos.reduce((m, r, j) => (Math.abs(r.x - x) < Math.abs(revPuntos[m].x - x) ? j : m), 0);
+  if (i !== revElegida) elegirRevision(i);
+});
+$('#rev-chart').addEventListener('keydown', e => {
+  const i = { ArrowLeft: revElegida - 1, ArrowRight: revElegida + 1, Home: 0, End: revPuntos.length - 1 }[e.key];
+  if (i == null) return;
+  e.preventDefault();
+  elegirRevision(Math.min(Math.max(i, 0), revPuntos.length - 1));
 });
 
 // Haberes: botones y formulario
