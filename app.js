@@ -145,40 +145,62 @@ function render() {
 }
 
 // ---------- Intereses: suma los intereses de los plazos fijos de Resumen (pesos + moneda extranjera a cotización) ----------
-// Total de intereses en pesos (lo mismo que muestra la tarjeta de arriba)
+// Plazos fijos cuyo interés se puede sumar en pesos (sin cotización no hay cómo convertirlo)
+function pfsConInteres() { return state.conceptos.filter(c => c.tipo === 'plazo_fijo' && interesPF(c)); }
+function pfsEnPesos() { return pfsConInteres().filter(c => c.moneda === 'ARS' || tieneCotizacion(c)); }
+function interesEnPesos(c) { return c.moneda === 'ARS' ? interesPF(c) : enPesos(c, interesPF(c)); }
+// Total de intereses en pesos (lo mismo que muestra la tarjeta de arriba); null si no hay nada para sumar
 function interesesPesosActual() {
-  return state.conceptos.filter(c => c.tipo === 'plazo_fijo' && (c.moneda === 'ARS' || tieneCotizacion(c)))
-    .reduce((t, c) => t + (c.moneda === 'ARS' ? interesPF(c) : enPesos(c, interesPF(c))), 0);
+  const pfs = pfsEnPesos();
+  return pfs.length ? pfs.reduce((t, c) => t + interesEnPesos(c), 0) : null;
 }
-// Revisiones de intereses: la actual (en vivo) arriba y las guardadas debajo, cada una con la diferencia contra la anterior
+// Revisiones de intereses: la actual (en vivo) arriba y las guardadas debajo, más el gráfico de evolución
 function renderInteresesHist(hay) {
-  const hoy = fmtISO(today());
-  const guardadas = [...(state.interesesRevisiones || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
-  $('#int-hist-card').hidden = !hay && !guardadas.length;
-  const hayHoy = guardadas.some(r => r.fecha === hoy);
-  const filas = [];
-  if (!hayHoy && hay) filas.push({ actual: true, fecha: hoy, total: interesesPesosActual() });
-  filas.push(...guardadas);
-  $('#int-hist').innerHTML = `<li class="hist-head"><span>Fecha</span><span>Intereses en pesos</span><span>Diferencia</span></li>` + filas.map((r, i) => {
-    const prev = filas[i + 1];
-    const n = prev ? Number(r.total) - Number(prev.total) : null;
-    const fecha = r.actual ? `${fmtDate(r.fecha)} <small>actual, sin guardar</small>` : fmtDate(r.fecha);
-    return `<li class="${r.actual ? 'actual' : 'guardada'}"${r.actual ? '' : ` data-int="${r.id}"`}>
-      <span>${fecha}</span><span>${money(r.total, 'ARS')}</span>
-      <span class="${n == null ? '' : clsDif(n)}">${n == null ? '—' : `${fmtDif(n, 'ARS')}<small>${pctDe(n, prev.total).trim()}</small>`}</span>
+  const actual = interesesPesosActual();
+  const filas = filasConActual(state.interesesRevisiones, actual);
+  $('#int-hist-card').hidden = !hay && !filas.length;
+  $('#int-hist').innerHTML = historialPorAnio(filas, 'int');
+  $('#btn-int-guardar').hidden = actual == null;
+  $('#btn-int-guardar').textContent = filas.some(r => r.actual) ? 'Guardar la revisión de hoy' : 'Actualizar la revisión de hoy';
+  renderLinea('int', filas, { primera: 'Primera revisión', vs: 'Vs. la anterior', desde: 'Desde la primera' });
+}
+// Cuánto aporta cada plazo fijo al total en pesos, de mayor a menor y con la misma escala
+function renderInteresesAporte() {
+  const pfs = pfsEnPesos().map(c => ({ c, pesos: interesEnPesos(c) })).filter(x => x.pesos > 0).sort((a, b) => b.pesos - a.pesos);
+  $('#int-aporte-card').hidden = pfs.length < 2;
+  if (pfs.length < 2) { $('#int-aporte').innerHTML = ''; return; }
+  const total = pfs.reduce((t, x) => t + x.pesos, 0);
+  const faltan = pfsConInteres().length - pfsEnPesos().length;
+  $('#int-aporte').innerHTML = `<ul class="itg-lista">${pfs.map(({ c, pesos }) => `<li>
+      <div class="itg-linea"><span class="itg-nombre">${esc(c.nombre)}</span><strong>${money(pesos, 'ARS')}</strong></div>
+      <i class="crg-pista" aria-hidden="true"><i class="itg-barra" style="width:${pesos / pfs[0].pesos * 100}%"></i></i>
+      <div class="itg-linea itg-pie"><span>${(pesos / total * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}% del total</span>${c.moneda === 'ARS' ? '' : `<span>${money(interesPF(c), c.moneda)}</span>`}</div>
+    </li>`).join('')}</ul>` + (faltan ? `<p class="crg-nota">${faltan === 1 ? 'Hay 1 plazo fijo que no se cuenta' : `Hay ${faltan} plazos fijos que no se cuentan`} porque falta la cotización.</p>` : '');
+}
+// Avance de cada plazo fijo desde la constitución hasta el vencimiento, el que vence primero arriba
+function renderInteresesAvance() {
+  const pfs = pfsConInteres().filter(c => c.fechaVenc).sort((a, b) => a.fechaVenc.localeCompare(b.fechaVenc));
+  $('#int-avance-card').hidden = !pfs.length;
+  $('#int-avance').innerHTML = !pfs.length ? '' : `<ul class="itg-lista">${pfs.map(c => {
+    const d = diasParaVencer(c);
+    const cuando = d < 0 ? `Venció hace ${-d} día${d === -1 ? '' : 's'}` : d === 0 ? 'Vence hoy' : `${d === 1 ? 'Falta' : 'Faltan'} ${d} día${d === 1 ? '' : 's'}`;
+    const dias = c.fechaInicio ? daysBetween(c.fechaInicio, c.fechaVenc) : 0;
+    const van = Math.min(Math.max(dias - d, 0), dias);
+    return `<li>
+      <div class="itg-linea"><span class="itg-nombre">${esc(c.nombre)}</span><strong>+${money(interesPF(c), c.moneda)}</strong></div>
+      ${dias > 0 ? `<i class="crg-pista itg-total" aria-hidden="true"><i class="itg-barra" style="width:${van / dias * 100}%"></i></i>` : ''}
+      <div class="itg-linea itg-pie"><span class="pill ${d <= 0 ? 'due' : d <= AVISO_DIAS ? 'warn' : ''}">${cuando}</span><span>${dias > 0 ? `día ${van} de ${dias} · ` : ''}${fmtDate(c.fechaVenc)}</span></div>
     </li>`;
-  }).join('');
-  $('#btn-int-guardar').hidden = !hay;
-  $('#btn-int-guardar').textContent = hayHoy ? 'Actualizar la revisión de hoy' : 'Guardar la revisión de hoy';
+  }).join('')}</ul>`;
 }
 function abrirIntForm(r) {
-  $('#int-form').hidden = false;
   $('#int-form').dataset.id = r?.id || '';
   $('#int-fecha').value = r?.fecha || '';
   $('#int-total').value = r ? montoATexto(r.total) : '';
   $('#int-borrar').hidden = !r;
   $('#int-form-titulo').textContent = r ? 'Editar revisión' : 'Cargar una revisión anterior';
-  $('#int-fecha').focus();
+  $('#int-dlg').showModal();
+  if (!r) $('#int-total').focus();
 }
 function guardarIntRevision(rev) {
   state.interesesRevisiones = (state.interesesRevisiones || []).filter(r => r.id !== rev.id && r.fecha !== rev.fecha);
@@ -188,8 +210,10 @@ function guardarIntRevision(rev) {
 }
 
 function renderIntereses() {
-  const pfs = state.conceptos.filter(c => c.tipo === 'plazo_fijo' && interesPF(c));
+  const pfs = pfsConInteres();
   renderInteresesHist(pfs.length > 0);
+  renderInteresesAporte();
+  renderInteresesAvance();
   $('#int-empty').hidden = pfs.length > 0;
   if (!pfs.length) { $('#int-summary').innerHTML = ''; $('#int-list').innerHTML = ''; return; }
   const enArs = pfs.filter(c => c.moneda === 'ARS');
@@ -207,7 +231,7 @@ function renderIntereses() {
   const extranjera = Object.entries(porMoneda).map(([m, d]) =>
     `<span><span>En ${m === 'USD' ? 'dólares' : esc(m)} (${money(d.orig, m)})</span><span>${money(d.pesos, 'ARS')}</span></span>` +
     (d.sinCot ? `<span><span>No incluido (sin cotización)</span><span>${money(d.sinCot, m)}</span></span>` : '')).join('');
-  $('#int-summary').innerHTML = `<div class="tile general intereses"><div class="label">Total intereses en pesos</div><div class="value">${money(pesos + convPesos, 'ARS')}</div><div class="sub">` +
+  $('#int-summary').innerHTML = `<div class="tile general intereses"><div class="label">Total intereses en pesos</div><div class="value">${money(pesos + convPesos, 'ARS')}</div>${difDesdeUltimaHtml(state.interesesRevisiones, interesesPesosActual())}<div class="sub">` +
     `<span><span>En pesos</span><span>${money(pesos, 'ARS')}</span></span>${extranjera}</div></div>`;
 
   $('#int-list').innerHTML = pfs.map(c => {
@@ -384,12 +408,12 @@ function abrirCrForm(r) {
   $('#cr-dlg').showModal();
   if (!r) $('#cr-total').focus();
 }
-// Cambio del total de hoy contra el último saldo guardado antes de hoy
-function difSaldoCriptoHtml() {
+// Cambio del total de hoy contra el último guardado antes de hoy (Cripto e Intereses). Con actual = null no hay qué comparar.
+function difDesdeUltimaHtml(guardadas, actual) {
   const hoy = fmtISO(today());
-  const r = criptosConCotizacion().length && porFecha(state.criptoSaldos).find(x => x.fecha && x.fecha < hoy);
+  const r = actual != null && porFecha(guardadas).find(x => x.fecha && x.fecha < hoy);
   if (!r) return '';
-  const n = Math.round((criptoPesosActual() - Number(r.total)) * 100) / 100;
+  const n = Math.round((actual - Number(r.total)) * 100) / 100;
   return `<div class="sub gen-dif"><span><span class="${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, r.total) : 'Sin cambios'}</span><span>desde el ${fmtDate(r.fecha)}</span></span></div>`;
 }
 function guardarCriptoSaldo(rev) {
@@ -429,7 +453,7 @@ function renderCripto() {
   const g = tot(cs);
   const totalGen = totalGeneralPesos();
   const parte = totalGen ? `<span><span>Parte del total general</span><span>${(g.pesos / totalGen * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%</span></span>` : '';
-  const hero = `<div class="tile general cripto"><div class="label">Total cripto en pesos</div><div class="value">${money(g.pesos, 'ARS')}</div>${difSaldoCriptoHtml()}<div class="sub">` +
+  const hero = `<div class="tile general cripto"><div class="label">Total cripto en pesos</div><div class="value">${money(g.pesos, 'ARS')}</div>${difDesdeUltimaHtml(state.criptoSaldos, criptosConCotizacion().length ? criptoPesosActual() : null)}<div class="sub">` +
     `<span><span>En dólares</span><span>${money(g.usd, 'USD')}</span></span>${parte}${subs(g)}</div></div>`;
   const porMoneda = CRIPTOS.filter(t => cs.some(c => c.tipo === t)).map(t => {
     const d = tot(cs.filter(c => c.tipo === t));
@@ -917,7 +941,7 @@ function indiceMaximo(filas) {
   return filas.reduce((m, r, i) => (cent(r) >= cent(filas[m]) ? i : m), 0);
 }
 // Guardadas más la actual (si hoy todavía no se guardó), de la más nueva a la más vieja.
-// Lo usan Resumen (revisiones) y Cripto (saldos). Con actual = null no se agrega la fila de hoy.
+// Lo usan Resumen e Intereses (revisiones) y Cripto (saldos). Con actual = null no se agrega la fila de hoy.
 function filasConActual(guardadas, actual) {
   const hoy = fmtISO(today());
   const filas = porFecha(guardadas);
@@ -954,7 +978,7 @@ function renderHistorial() {
   $('#btn-guardar-rev').textContent = filas.some(r => r.actual) ? 'Guardar la revisión de hoy' : 'Actualizar la revisión de hoy';
 }
 
-// Gráfico de línea con el total de cada fecha (Resumen: 'rev', Cripto: 'cr'). El eje horizontal respeta los días entre una y otra.
+// Gráfico de línea con el total de cada fecha (Resumen: 'rev', Cripto: 'cr', Intereses: 'int'). El eje horizontal respeta los días entre una y otra.
 // La actual sin guardar va con el punto hueco. El eje vertical no arranca en cero para que se noten los cambios.
 const lineas = {}; // por gráfico: { puntos, elegida, textos }
 function marcasEje(min, max) {
@@ -1515,20 +1539,22 @@ $('#int-hist').addEventListener('click', e => {
   const li = e.target.closest('[data-int]');
   if (li) abrirIntForm((state.interesesRevisiones || []).find(r => r.id === li.dataset.int));
 });
-$('#int-cancelar').addEventListener('click', () => { $('#int-form').hidden = true; });
+$('#int-cancelar').addEventListener('click', () => $('#int-dlg').close());
 $('#int-borrar').addEventListener('click', () => {
   const id = $('#int-form').dataset.id;
   if (!confirm('¿Eliminar esta revisión?')) return;
   state.interesesRevisiones = (state.interesesRevisiones || []).filter(r => r.id !== id);
-  $('#int-form').hidden = true;
+  $('#int-dlg').close();
   save();
   render();
+  toast('Revisión eliminada');
 });
 $('#int-form').addEventListener('submit', e => {
   e.preventDefault();
   if (!$('#int-fecha').value || !$('#int-total').value.trim()) return;
   guardarIntRevision({ id: $('#int-form').dataset.id || uid(), fecha: $('#int-fecha').value, total: parseMonto($('#int-total').value) });
-  $('#int-form').hidden = true;
+  $('#int-dlg').close();
+  toast('Revisión guardada');
 });
 
 // Opciones: revisiones = lo obtenido cada mes
@@ -1602,7 +1628,7 @@ $('#rev-form').addEventListener('submit', e => {
   toast('Revisión guardada');
 });
 // Gráficos de línea: se elige el punto más cercano al dedo o al mouse, o con las flechas
-for (const p of ['rev', 'cr']) {
+for (const p of ['rev', 'cr', 'int']) {
   const graf = $(`#${p}-chart`);
   for (const ev of ['pointerdown', 'pointermove']) graf.addEventListener(ev, e => {
     const area = graf.querySelector('.rc-area')?.getBoundingClientRect();
