@@ -97,6 +97,7 @@ function normalizar(data) {
   if (!Array.isArray(data.interesesRevisiones)) data.interesesRevisiones = [];
   if (!Array.isArray(data.opcionesMeses)) data.opcionesMeses = [];
   if (!Array.isArray(data.opcionesRevisiones)) data.opcionesRevisiones = [];
+  data.metas = (Array.isArray(data.metas) ? data.metas : []).filter(m => m?.id && Number(m.objetivo) > 0);
   if (data.cotiz) data.cotiz = normalizarCotiz(data.cotiz);
   if (data.pase) data.pase = normalizarPase(data.pase);
   return data;
@@ -176,6 +177,7 @@ function render() {
   renderUpcoming();
   renderList();
   renderRevision();
+  renderMetas();
   renderHaberes();
   renderCripto();
   renderBancos();
@@ -1281,6 +1283,107 @@ function renderRevision() {
   renderLinea('rev', filasRevisiones(), { primera: 'Primera revisión', vs: 'Vs. la anterior', desde: 'Desde la primera' });
 }
 
+// ---------- Metas de ahorro (en Resumen): objetivo, cuánto hay y cuánto falta ----------
+// state.metas: [{id, nombre, objetivo, moneda: 'ARS'|'USD', origen, conceptos?: [ids], ahorrado?, fecha?}]
+// origen: 'total' (todos los conceptos), 'conceptos' (los elegidos) o 'mano' (ahorrado, cargado a mano)
+function conceptosDeMeta(m) {
+  if (m.origen === 'total') return state.conceptos;
+  if (m.origen === 'conceptos') return state.conceptos.filter(c => (m.conceptos || []).includes(c.id));
+  return [];
+}
+// Monto de un concepto en la moneda de la meta; null si falta la cotización para convertirlo
+function montoEnMoneda(c, moneda) {
+  if (c.moneda === moneda) return Number(c.monto) || 0;
+  if (c.moneda !== 'ARS' && !tieneCotizacion(c)) return null;
+  if (moneda === 'ARS') return montoEnPesos(c);
+  const dolar = cotizVigente('usd');
+  return dolar ? montoEnPesos(c) / dolar.valor : null;
+}
+function avanceMeta(m) {
+  const montos = conceptosDeMeta(m).map(c => montoEnMoneda(c, m.moneda));
+  const hay = m.origen === 'mano' ? Number(m.ahorrado) || 0 : montos.reduce((t, n) => t + (n || 0), 0);
+  const falta = Math.max(Math.round((Number(m.objetivo) - hay) * 100) / 100, 0);
+  // Hacia abajo: 99,9% no se muestra como 100% si todavía falta
+  const pct = falta ? Math.min(Math.max(Math.floor(hay / Number(m.objetivo) * 100), 0), 99) : 100;
+  return { hay, falta, pct, sinCotiz: montos.filter(n => n == null).length };
+}
+function plazoMeta(m, falta) {
+  if (!m.fecha) return '';
+  if (!falta) return `Para el ${fmtDate(m.fecha)}`;
+  const d = daysBetween(fmtISO(today()), m.fecha);
+  if (d < 0) return `La fecha era el ${fmtDate(m.fecha)}`;
+  const meses = Math.floor(d / 30.4375);
+  const cuando = d === 0 ? 'es hoy' : meses < 2 ? `${d === 1 ? 'queda 1 día' : `quedan ${d} días`}` : `quedan ${meses} meses`;
+  return `Para el ${fmtDate(m.fecha)}: ${cuando}${meses < 2 ? '' : `, unos ${money(falta / meses, m.moneda)} por mes`}`;
+}
+function notaMeta(m, sinCotiz) {
+  if (m.origen === 'conceptos' && !conceptosDeMeta(m).length) return 'Los conceptos de esta meta ya no están. Tocala para elegir otros.';
+  if (!sinCotiz) return '';
+  return `${sinCotiz === 1 ? 'Hay 1 concepto que no se cuenta' : `Hay ${sinCotiz} conceptos que no se cuentan`} porque falta la cotización.`;
+}
+function renderMetas() {
+  const metas = state.metas || [];
+  $('#metas-empty').hidden = !!metas.length;
+  $('#metas-ayuda').hidden = !metas.length;
+  $('#metas-list').innerHTML = metas.map(m => {
+    const { hay, falta, pct, sinCotiz } = avanceMeta(m);
+    const plazo = plazoMeta(m, falta), nota = notaMeta(m, sinCotiz);
+    return `<li><button type="button" class="meta-item" data-meta="${esc(m.id)}">
+      <span class="itg-linea"><span class="itg-nombre">${esc(m.nombre)}</span><span class="pill">${pct}%</span></span>
+      <span class="crg-pista itg-total" aria-hidden="true"><i class="itg-barra" style="width:${pct}%"></i></span>
+      <span class="hab-linea meta-falta">${falta ? `<span>Te falta</span><strong>${money(falta, m.moneda)}</strong>` : '<strong class="gana">🎉 ¡Llegaste a la meta!</strong>'}</span>
+      <span class="meta-pie">Tenés ${money(hay, m.moneda)} de ${money(m.objetivo, m.moneda)}</span>
+      ${plazo ? `<span class="meta-pie">${plazo}</span>` : ''}${nota ? `<span class="meta-pie meta-aviso">${nota}</span>` : ''}
+    </button></li>`;
+  }).join('');
+  // Si dos metas miran los mismos conceptos, juntas parecen más ahorro del que hay
+  const ids = metas.flatMap(m => conceptosDeMeta(m).map(c => c.id));
+  $('#metas-nota').hidden = new Set(ids).size === ids.length;
+}
+// Lo que hay en el formulario, como meta
+function leerMeta() {
+  const origen = $('#meta-origen').value;
+  const m = { id: $('#meta-form').dataset.id || uid(), nombre: $('#meta-nombre').value.trim(), objetivo: parseMonto($('#meta-objetivo').value), moneda: $('#meta-moneda').value, origen };
+  if (origen === 'conceptos') m.conceptos = [...$('#meta-conceptos').querySelectorAll('input:checked')].map(i => i.value);
+  if (origen === 'mano') m.ahorrado = parseMonto($('#meta-ahorrado').value);
+  if ($('#meta-fecha').value) m.fecha = $('#meta-fecha').value;
+  return m;
+}
+function errorMeta(m) {
+  if (!m.nombre) return 'Poné un nombre para la meta.';
+  if (!(m.objetivo > 0)) return 'Poné un objetivo mayor que cero.';
+  if (m.origen === 'conceptos' && !m.conceptos.length) return 'Elegí al menos un concepto.';
+  return '';
+}
+function updateMetaCalc() {
+  const m = leerMeta();
+  $('#meta-conceptos-campo').hidden = m.origen !== 'conceptos';
+  $('#meta-ahorrado-campo').hidden = m.origen !== 'mano';
+  $('#meta-error').textContent = '';
+  if (!(m.objetivo > 0) || (m.origen === 'conceptos' && !m.conceptos.length)) { $('#meta-calc').textContent = ''; return; }
+  const { hay, falta, pct, sinCotiz } = avanceMeta(m);
+  $('#meta-calc').textContent = [`Tenés ${money(hay, m.moneda)} (${pct}%). ${falta ? `Te falta ${money(falta, m.moneda)}.` : '¡Ya llegaste!'}`, plazoMeta(m, falta), notaMeta(m, sinCotiz)].filter(Boolean).join('\n');
+}
+function abrirMetaForm(m) {
+  const hayConceptos = !!state.conceptos.length;
+  $('#meta-form').dataset.id = m?.id || '';
+  $('#meta-form-titulo').textContent = m ? 'Editar meta' : 'Nueva meta';
+  $('#meta-nombre').value = m?.nombre || '';
+  $('#meta-moneda').value = m?.moneda || 'ARS';
+  $('#meta-objetivo').value = m ? montoATexto(m.objetivo) : '';
+  $('#meta-origen').value = m?.origen || (hayConceptos ? 'total' : 'mano');
+  $('#meta-conceptos').innerHTML = hayConceptos
+    ? state.conceptos.map(c => `<label class="check"><input type="checkbox" value="${esc(c.id)}"${(m?.conceptos || []).includes(c.id) ? ' checked' : ''}><span class="meta-concepto"><span>${esc(c.nombre || TIPOS[c.tipo].label)}</span><span>${money(c.monto, c.moneda)}</span></span></label>`).join('')
+    : '<p class="cot-estado">Todavía no cargaste conceptos.</p>';
+  $('#meta-ahorrado').value = m?.ahorrado ? montoATexto(m.ahorrado) : '';
+  $('#meta-fecha').value = m?.fecha || '';
+  $('#meta-borrar').hidden = !m;
+  updateMetaCalc();
+  $('#meta-dlg').showModal();
+  $('#meta-dlg').scrollTop = 0;
+  if (!m) $('#meta-nombre').focus();
+}
+
 // Capital inicial (Inversiones Online y Cripto): campo aparte del valor de referencia.
 // Inversiones Online lo usan en la moneda del concepto; Cripto (capPesos) en pesos, contra monto × cotización.
 function cargoCapital(c) { return !!TIPOS[c.tipo]?.capital && c.capitalInicial != null && c.capitalInicial !== '' && !isNaN(Number(c.capitalInicial)); }
@@ -1865,6 +1968,41 @@ $('#rev-form').addEventListener('submit', e => {
   $('#rev-dlg').close();
   toast('Revisión guardada');
 });
+// Metas de ahorro: botones y formulario
+for (const id of ['#meta-objetivo', '#meta-ahorrado']) {
+  $(id).dataset.dec = 2;
+  $(id).addEventListener('input', onMontoInput);
+  for (const ev of ['blur', 'compositionend']) $(id).addEventListener(ev, e => { aplicarFormato(e.target); if (ev === 'compositionend') updateMetaCalc(); });
+}
+$('#btn-meta-nueva').addEventListener('click', () => abrirMetaForm(null));
+$('#metas-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-meta]');
+  if (b) abrirMetaForm((state.metas || []).find(m => m.id === b.dataset.meta));
+});
+$('#meta-form').addEventListener('input', updateMetaCalc);
+$('#meta-cancelar').addEventListener('click', () => $('#meta-dlg').close());
+$('#meta-borrar').addEventListener('click', () => {
+  const id = $('#meta-form').dataset.id;
+  if (!confirm('¿Eliminar esta meta?')) return;
+  state.metas = (state.metas || []).filter(m => m.id !== id);
+  $('#meta-dlg').close();
+  save();
+  renderMetas();
+  toast('Meta eliminada');
+});
+$('#meta-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const m = leerMeta(), error = errorMeta(m);
+  $('#meta-error').textContent = error;
+  if (error) return;
+  state.metas = state.metas || [];
+  const i = state.metas.findIndex(x => x.id === m.id);
+  if (i >= 0) state.metas[i] = m; else state.metas.push(m);
+  $('#meta-dlg').close();
+  save();
+  renderMetas();
+  toast('Meta guardada');
+});
 // Gráficos de línea: se elige el punto más cercano al dedo o al mouse, o con las flechas
 for (const p of ['rev', 'cr', 'int', 'opa']) {
   const graf = $(`#${p}-chart`);
@@ -2257,6 +2395,7 @@ function refrescarCotiz() {
     // Mientras se ordena la lista no se redibuja, para no cortar el arrastre
     if (ordenando) renderSummary(); else render();
   }
+  renderMetas(); // una meta en dólares cambia con el dólar aunque no cambie ningún concepto
   renderCotiz();
   if (dlg.open) syncCotizForm();
 }
@@ -2453,7 +2592,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`¿Recuperar esta copia (${data.conceptos.length} conceptos)? Reemplaza todos los datos actuales.`)) return;
-    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, bancosMeses: Array.isArray(data.bancosMeses) ? data.bancosMeses : undefined, gastos: Array.isArray(data.gastos) ? data.gastos : undefined, gastosAnto: Array.isArray(data.gastosAnto) ? data.gastosAnto : undefined, interesesRevisiones: Array.isArray(data.interesesRevisiones) ? data.interesesRevisiones : undefined, opcionesMeses: Array.isArray(data.opcionesMeses) ? data.opcionesMeses : undefined, opcionesRevisiones: Array.isArray(data.opcionesRevisiones) ? data.opcionesRevisiones : undefined, cotiz: data.cotiz || undefined, pase: data.pase || undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, bancosMeses: Array.isArray(data.bancosMeses) ? data.bancosMeses : undefined, gastos: Array.isArray(data.gastos) ? data.gastos : undefined, gastosAnto: Array.isArray(data.gastosAnto) ? data.gastosAnto : undefined, interesesRevisiones: Array.isArray(data.interesesRevisiones) ? data.interesesRevisiones : undefined, opcionesMeses: Array.isArray(data.opcionesMeses) ? data.opcionesMeses : undefined, opcionesRevisiones: Array.isArray(data.opcionesRevisiones) ? data.opcionesRevisiones : undefined, metas: data.metas, cotiz: data.cotiz || undefined, pase: data.pase || undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     aplicarCotizaciones();
     save();
     render();

@@ -731,3 +731,16 @@ input[name="monto"][readonly] { background: var(--accent-soft); border-color: tr
 #bal-lectura .hab-linea { flex-wrap: nowrap; }
 #bal-lectura .bal-total strong { font-size: 1.4rem; }
 #bal-chart-card { margin-top: 18px; }
+
+/* Metas de ahorro */
+.meta-item { display: grid; gap: 4px; width: 100%; padding: 10px 0; border: 0; border-radius: 0; background: none; text-align: left; font-weight: 400; }
+#metas-list .crg-pista { margin: 4px 0; }
+.meta-falta { font-size: .95rem; }
+.meta-falta strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.meta-falta strong.gana { color: var(--gain); margin-left: 0; }
+.meta-pie { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.meta-aviso { color: var(--warn); }
+#metas .acciones { margin-top: 12px; }
+.meta-conceptos { display: grid; gap: 12px; max-height: 40vh; overflow-y: auto; }
+.meta-concepto { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; overflow-wrap: anywhere; }
+.meta-concepto > span + span { color: var(--muted); font-size: .85rem; }
