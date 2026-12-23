@@ -557,16 +557,9 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 .g-panel[hidden] { display: none; }
 .tile.general.g-tile { background: var(--g-hero); box-shadow: 0 12px 32px var(--g-sombra); }
 .g-panel .hab-nuevo { background: var(--g-hero) border-box; box-shadow: 0 4px 12px var(--g-sombra); }
-.g-sobrante { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .g-lectura { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; margin: 0 0 14px; }
 .g-lectura-fecha { grid-column: 1 / -1; color: var(--muted); }
-.g-clave { display: grid; padding-left: 8px; border-left: 4px solid var(--c); border-radius: 2px; }
-.g-clave small { color: var(--muted); }
-.g-clave strong { font-size: clamp(.85rem, 4vw, 1rem); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.g-gasto { --c: var(--g); }
-.g-sobra { --c: #0d9488; }
-.g-chart .hab-pista { gap: 2px; }
-.g-chart .hab-barra { width: 36%; max-width: 18px; background: var(--c); }
+.g-chart .hab-barra { background: var(--g); }
 .g-chart .hab-mes { line-height: 1.25; }
 .g-item { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
 .g-item > .hab-nombre { grid-column: 1 / -1; }

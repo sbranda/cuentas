@@ -521,13 +521,14 @@ function abrirHabForm(h) {
   if (!h) $('#hab-monto').focus();
 }
 
-// ---------- Gastos: generales y de Antonella. Todo a mano: fecha, total de gastos y sobrante ----------
+// ---------- Gastos: generales y de Antonella. Fecha y total de gastos, a mano ----------
 // state[key]: [{id, fecha, total, sobrante?}], del más reciente al más viejo.
 // Arriba se elige el grupo; cada uno tiene su tarjeta, su gráfico y su historial.
-// En los grupos con conDif se muestra además la diferencia contra el registro anterior.
+// La columna Diferencia se calcula sola: total de gastos menos el del registro anterior.
+// El sobrante que se cargaba antes ya no se muestra, pero se conserva en los datos.
 const GASTOS = [
-  { key: 'gastos', id: 'gg', titulo: 'Gastos generales', corto: 'Generales', ico: '🧾', conDif: false },
-  { key: 'gastosAnto', id: 'ga', titulo: 'Gastos de Antonella', corto: 'Antonella', ico: '👩', conDif: true },
+  { key: 'gastos', id: 'gg', titulo: 'Gastos generales', corto: 'Generales', ico: '🧾' },
+  { key: 'gastosAnto', id: 'ga', titulo: 'Gastos de Antonella', corto: 'Antonella', ico: '👩' },
 ];
 const G_MAX_GRAFICO = 12;
 function gastosOrdenados(k) {
@@ -538,7 +539,7 @@ function htmlGastos({ id: p, titulo }) {
       <section id="${p}-summary" class="summary" aria-label="${titulo}: último registro"></section>
       <button type="button" id="btn-${p}-nuevo" class="primary hab-nuevo">＋ Agregar gasto</button>
       <section id="${p}-chart-card" class="card" hidden>
-        <h2><span class="h-ico" aria-hidden="true">📊</span>Gastos y sobrante</h2>
+        <h2><span class="h-ico" aria-hidden="true">📊</span>Evolución de los gastos</h2>
         <div id="${p}-lectura" class="g-lectura" aria-live="polite"></div>
         <div id="${p}-chart" class="hab-chart g-chart"></div>
       </section>
@@ -550,16 +551,15 @@ function htmlGastos({ id: p, titulo }) {
     </div>`;
 }
 function gNum(v) { return v != null && v !== '' && !isNaN(Number(v)); }
-function gMonto(v) { return gNum(v) ? money(v, 'ARS') : '—'; }
-// En el total de gastos, gastar más se marca en rojo (invertir); en el sobrante, tener más es verde.
-function gDifHtml(a, b, invertir = false) {
-  if (!gNum(a) || !gNum(b)) return '';
-  const n = Number(a) - Number(b);
-  return `<span class="hab-dif ${clsDif(invertir ? -n : n)}">${n ? fmtDif(n, 'ARS') : 'Sin cambios'}</span>`;
+// Diferencia de gastos contra el registro anterior: gastar más se marca en rojo, gastar menos en verde.
+function gDifHtml(r, prev, cls = 'hab-valor') {
+  if (!prev || !gNum(r.total) || !gNum(prev.total)) return `<span class="${cls}">—</span>`;
+  const n = Number(r.total) - Number(prev.total);
+  return `<span class="${cls} ${clsDif(-n)}">${n ? fmtDif(n, 'ARS') : 'Sin cambios'}</span>`;
 }
 function renderGastos() {
   for (const g of GASTOS) {
-    const { key: k, id: p, conDif } = g;
+    const { key: k, id: p } = g;
     const rs = gastosOrdenados(k);
     $(`#${p}-sel-monto`).textContent = rs.length ? money(rs[0].total, 'ARS') : 'Sin datos';
     $(`#${p}-empty`).hidden = rs.length > 0;
@@ -570,51 +570,48 @@ function renderGastos() {
     rs.forEach((r, i) => {
       const a = (r.fecha || '').slice(0, 4);
       if (!anios.has(a)) anios.set(a, []);
-      anios.get(a).push({ r, prev: conDif ? rs[i + 1] : null });
+      anios.get(a).push({ r, prev: rs[i + 1] });
     });
     $(`#${p}-list`).innerHTML = [...anios].map(([a, filas]) => `<section class="hab-anio">
         <h3>${esc(a) || 'Sin fecha'}</h3>
         <ul>${filas.map(({ r, prev }) => `<li><button type="button" class="hab-item g-item" data-g="${esc(r.id)}">
           <span class="hab-nombre">${fmtDate(r.fecha)}</span>
-          <span class="g-dato"><small>Gastos</small><span class="hab-valor">${money(r.total, 'ARS')}</span>${prev ? gDifHtml(r.total, prev.total, true) : ''}</span>
-          <span class="g-dato"><small>Sobrante</small><span class="hab-valor">${gMonto(r.sobrante)}</span>${prev ? gDifHtml(r.sobrante, prev.sobrante) : ''}</span>
+          <span class="g-dato"><small>Gastos</small><span class="hab-valor">${money(r.total, 'ARS')}</span></span>
+          <span class="g-dato"><small>Diferencia</small>${gDifHtml(r, prev)}</span>
         </button></li>`).join('')}</ul>
       </section>`).join('');
   }
 }
-// Tarjeta principal: último registro, con su sobrante
-function renderGResumen({ id: p, titulo, conDif }, rs) {
-  const [ult, sig] = rs;
+// Tarjeta principal: último registro y su diferencia con el anterior
+function renderGResumen({ id: p, titulo }, rs) {
+  const [ult, prev] = rs;
   $(`#${p}-summary`).hidden = !ult;
   if (!ult) { $(`#${p}-summary`).innerHTML = ''; return; }
-  const prev = conDif ? sig : null;
-  const fila = (t, v) => v ? `<span><span>${t}</span>${v}</span>` : '';
   $(`#${p}-summary`).innerHTML = `<div class="tile general haberes g-tile"><div class="label">${titulo}</div><div class="value">${money(ult.total, 'ARS')}</div>
-    <div class="hab-ult">Último registro · ${fmtDate(ult.fecha)}</div><div class="sub">` +
-    fila('Gastos vs. el anterior', prev && gDifHtml(ult.total, prev.total, true)) +
-    fila('Sobrante', `<strong class="g-sobrante">${gMonto(ult.sobrante)}</strong>`) +
-    fila('Sobrante vs. el anterior', prev && gDifHtml(ult.sobrante, prev.sobrante)) + '</div></div>';
+    <div class="hab-ult">Último registro · ${fmtDate(ult.fecha)}</div>` +
+    (prev ? `<div class="sub"><span><span>Diferencia con el anterior</span>${gDifHtml(ult, prev, 'hab-dif')}</span></div>` : '') + '</div>';
 }
-// Gráfico: gastos y sobrante de los últimos registros, el más nuevo a la derecha
+// Gráfico: gastos de los últimos registros, el más nuevo a la derecha
 function renderGGrafico(p, rs) {
   const ult = rs.filter(r => r.fecha).slice(0, G_MAX_GRAFICO).reverse();
   $(`#${p}-chart-card`).hidden = ult.length < 2;
   if (ult.length < 2) { $(`#${p}-chart`).innerHTML = ''; return; }
-  const max = Math.max(...ult.flatMap(r => [Number(r.total) || 0, Number(r.sobrante) || 0]), 1);
-  const barra = (cls, v) => `<span class="hab-barra ${cls}" style="height:${Math.max(Number(v) || 0, 0) / max * 100}%"></span>`;
-  $(`#${p}-chart`).innerHTML = ult.map(r => `<button type="button" data-r="${esc(r.id)}" aria-label="${fmtDate(r.fecha)}: gastos ${money(r.total, 'ARS')}, sobrante ${gMonto(r.sobrante)}">
-      <span class="hab-pista">${barra('g-gasto', r.total)}${barra('g-sobra', r.sobrante)}</span>
+  const max = Math.max(...ult.map(r => Number(r.total) || 0), 1);
+  $(`#${p}-chart`).innerHTML = ult.map(r => `<button type="button" data-r="${esc(r.id)}" aria-label="${fmtDate(r.fecha)}: gastos ${money(r.total, 'ARS')}">
+      <span class="hab-pista"><span class="hab-barra" style="height:${Math.max(Number(r.total) || 0, 0) / max * 100}%"></span></span>
       <span class="hab-mes">${Number(r.fecha.slice(8))}<br>${MESES[Number(r.fecha.slice(5, 7)) - 1].slice(0, 3)}</span></button>`).join('');
   elegirGBarra(p, $(`#${p}-chart`).lastElementChild);
 }
 function elegirGBarra(p, b) {
   const { key: k } = GASTOS.find(g => g.id === p);
-  const r = (state[k] || []).find(x => x.id === b.dataset.r);
-  if (!r) return;
+  const rs = gastosOrdenados(k);
+  const i = rs.findIndex(x => x.id === b.dataset.r);
+  if (i < 0) return;
+  const r = rs[i];
   for (const x of $(`#${p}-chart`).children) x.setAttribute('aria-pressed', String(x === b));
   $(`#${p}-lectura`).innerHTML = `<span class="g-lectura-fecha">${fmtDate(r.fecha)}</span>
-    <span class="g-clave g-gasto"><small>Gastos</small><strong>${money(r.total, 'ARS')}</strong></span>
-    <span class="g-clave g-sobra"><small>Sobrante</small><strong>${gMonto(r.sobrante)}</strong></span>`;
+    <span class="g-dato"><small>Gastos</small><span class="hab-valor">${money(r.total, 'ARS')}</span></span>
+    <span class="g-dato"><small>Diferencia</small>${gDifHtml(r, rs[i + 1])}</span>`;
 }
 function elegirGrupoGastos(p) {
   for (const { id } of GASTOS) {
@@ -628,7 +625,6 @@ function abrirGForm(p, r) {
   f.dataset.id = r?.id || '';
   $('#g-fecha').value = r?.fecha || fmtISO(today());
   $('#g-total').value = r ? montoATexto(r.total) : '';
-  $('#g-sobrante').value = r && gNum(r.sobrante) ? montoATexto(r.sobrante) : '';
   $('#g-borrar').hidden = !r;
   $('#g-form-titulo').textContent = r ? 'Editar gasto' : 'Nuevo gasto';
   $('#g-form-grupo').textContent = GASTOS.find(g => g.id === p).titulo;
@@ -1536,12 +1532,9 @@ for (const { key: k, id: p } of GASTOS) {
     if (b) elegirGBarra(p, b);
   });
 }
-for (const t of ['total', 'sobrante']) {
-  const el = $(`#g-${t}`);
-  el.dataset.dec = 2;
-  el.addEventListener('input', onMontoInput);
-  el.addEventListener('blur', e => aplicarFormato(e.target));
-}
+$('#g-total').dataset.dec = 2;
+$('#g-total').addEventListener('input', onMontoInput);
+$('#g-total').addEventListener('blur', e => aplicarFormato(e.target));
 function grupoDelForm() { return GASTOS.find(g => g.id === $('#g-form').dataset.grupo).key; }
 $('#g-cancelar').addEventListener('click', () => $('#g-dlg').close());
 $('#g-borrar').addEventListener('click', () => {
@@ -1557,8 +1550,9 @@ $('#g-form').addEventListener('submit', e => {
   e.preventDefault();
   if (!$('#g-fecha').value || !$('#g-total').value.trim()) return;
   const k = grupoDelForm();
-  const r = { id: $('#g-form').dataset.id || uid(), fecha: $('#g-fecha').value, total: parseMonto($('#g-total').value) };
-  if ($('#g-sobrante').value.trim()) r.sobrante = parseMonto($('#g-sobrante').value);
+  const id = $('#g-form').dataset.id || uid();
+  const previo = (state[k] || []).find(x => x.id === id);
+  const r = { ...previo, id, fecha: $('#g-fecha').value, total: parseMonto($('#g-total').value) };
   state[k] = (state[k] || []).filter(x => x.id !== r.id);
   state[k].push(r);
   $('#g-dlg').close();
