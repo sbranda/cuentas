@@ -53,6 +53,15 @@ function normalizarCotiz(x) {
   return { casa: Object.hasOwn(CASAS, x?.casa) ? x.casa : 'oficial', manual };
 }
 
+// Último pase de montos a "anterior": lo que había antes en cada concepto, para poder deshacerlo
+function normalizarPase(x) {
+  const num = v => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v));
+  const cambios = (Array.isArray(x?.cambios) ? x.cambios : [])
+    .filter(k => k?.id && num(k.ahora) != null)
+    .map(k => ({ id: String(k.id), moneda: String(k.moneda || ''), antes: num(k.antes), ahora: num(k.ahora) }));
+  return cambios.length ? { fecha: /^\d{4}-\d\d-\d\d$/.test(x.fecha) ? x.fecha : '', cambios } : undefined;
+}
+
 function load() {
   try {
     const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -89,6 +98,7 @@ function normalizar(data) {
   if (!Array.isArray(data.opcionesMeses)) data.opcionesMeses = [];
   if (!Array.isArray(data.opcionesRevisiones)) data.opcionesRevisiones = [];
   if (data.cotiz) data.cotiz = normalizarCotiz(data.cotiz);
+  if (data.pase) data.pase = normalizarPase(data.pase);
   return data;
 }
 function save() {
@@ -945,6 +955,72 @@ function updateAnt() {
   if (clsDif(n)) out.classList.add(clsDif(n));
 }
 
+// Pasar los montos actuales a "anterior": cada concepto en la moneda en la que guarda su saldo anterior.
+// Los que lo llevan en pesos y no tienen cotización no se pueden convertir: quedan como están.
+function pasePendiente() {
+  const cambios = [], iguales = [], sinCotiz = [];
+  for (const c of state.conceptos) {
+    if (antEnPesos(c) && !tieneCotizacion(c)) { sinCotiz.push(c); continue; }
+    const ahora = Math.round(actualAnt(c) * 100) / 100;
+    const antes = cargoAnterior(c) ? Number(c.saldoAnterior) : null;
+    if (antes === ahora) iguales.push(c); else cambios.push({ id: c.id, moneda: monedaAnt(c), antes, ahora });
+  }
+  return { cambios, iguales, sinCotiz };
+}
+// Al deshacer no se tocan los que se corrigieron a mano, cambiaron de moneda o se borraron después del pase
+function paseReversible() {
+  return (state.pase?.cambios || []).filter(k => {
+    const c = state.conceptos.find(x => x.id === k.id);
+    return c && monedaAnt(c) === k.moneda && cargoAnterior(c) && Number(c.saldoAnterior) === k.ahora;
+  });
+}
+function contar(n) { return n === 1 ? '1 concepto' : `${n} conceptos`; }
+function abrirPase() {
+  const { cambios, iguales, sinCotiz } = pasePendiente();
+  const nombre = c => c.nombre || TIPOS[c.tipo].label;
+  $('#pase-lista').innerHTML = cambios.map(k => `<li><span class="pase-nombre">${esc(nombre(state.conceptos.find(c => c.id === k.id)))}</span>
+    <span class="pase-montos"><span class="pase-antes">${k.antes == null ? 'Sin anterior' : money(k.antes, k.moneda)}</span><span aria-hidden="true">→</span><span class="solo-lector">pasa a</span><strong>${money(k.ahora, k.moneda)}</strong></span></li>`).join('');
+  $('#pase-lista').hidden = !cambios.length;
+  $('#pase-texto').textContent = cambios.length
+    ? 'El monto de hoy de cada concepto reemplaza a su saldo de la revisión anterior. Los montos actuales no cambian.'
+    : iguales.length ? 'No hay nada para pasar: los saldos anteriores ya son iguales a los montos actuales.' : 'No hay nada para pasar todavía.';
+  $('#pase-nota').textContent = [
+    cambios.length && iguales.length ? `${contar(iguales.length)} sin cambios.` : '',
+    sinCotiz.length ? `Sin cotización, no se puede${sinCotiz.length > 1 ? 'n' : ''} pasar a pesos: ${sinCotiz.map(nombre).join(', ')}.` : '',
+  ].filter(Boolean).join('\n');
+  // La revisión de hoy se guarda junto con el pase, salvo que ya esté guardada: en ese caso se elige
+  const deHoy = (state.revisiones || []).find(r => r.fecha === fmtISO(today()));
+  const total = Math.round(totalGeneralPesos() * 100) / 100;
+  $('#pase-rev-campo').hidden = !cambios.length || (!!deHoy && Number(deHoy.total) === total);
+  $('#pase-rev').checked = !deHoy;
+  $('#pase-rev-texto').textContent = `${deHoy ? 'Actualizar' : 'Guardar también'} la revisión de hoy (${money(total, 'ARS')})`;
+  const rev = paseReversible();
+  $('#pase-ultimo').hidden = !rev.length;
+  $('#pase-ultimo-texto').textContent = `Último pase${state.pase?.fecha ? `: ${fmtDate(state.pase.fecha)}` : ''}. Deshacerlo recupera el saldo anterior de ${contar(rev.length)}; las revisiones guardadas no se tocan.`;
+  $('#pase-confirmar').hidden = !cambios.length;
+  $('#pase-cancelar').textContent = cambios.length ? 'Cancelar' : 'Cerrar';
+  $('#pase-dlg').showModal();
+  $('#pase-dlg').scrollTop = 0;
+}
+function pasarMontos(conRevision) {
+  const { cambios } = pasePendiente();
+  if (!cambios.length) return;
+  for (const k of cambios) state.conceptos.find(c => c.id === k.id).saldoAnterior = k.ahora;
+  state.pase = { fecha: fmtISO(today()), cambios };
+  if (conRevision) guardarRevisionDeHoy(); else { save(); render(); }
+  toast(conRevision ? 'Montos pasados y revisión guardada' : 'Montos pasados a “anterior”');
+}
+function deshacerPase() {
+  for (const k of paseReversible()) {
+    const c = state.conceptos.find(x => x.id === k.id);
+    if (k.antes == null) delete c.saldoAnterior; else c.saldoAnterior = k.antes;
+  }
+  delete state.pase;
+  save();
+  render();
+  toast('Saldos anteriores recuperados');
+}
+
 // Al final de la página: saldo anterior, actual y diferencia de cada concepto, con totales por moneda y en pesos
 // Total general actual en pesos: lo que está en pesos + lo convertido con la cotización cargada
 function totalGeneralPesos() {
@@ -1071,6 +1147,7 @@ function renderHistorial() {
   $('#revision').hidden = !filas.length;
   $('#rev-acciones').hidden = !state.conceptos.length && !filas.length;
   $('#btn-guardar-rev').hidden = !state.conceptos.length;
+  $('#btn-pasar-ant').hidden = !state.conceptos.length;
   $('#rev-hist').innerHTML = historialPorAnio(filas, 'rev');
   $('#btn-guardar-rev').textContent = filas.some(r => r.actual) ? 'Guardar revisión de hoy' : 'Actualizar la de hoy';
 }
@@ -1154,6 +1231,11 @@ function abrirRevForm(r) {
   $('#rev-form-titulo').textContent = r ? 'Editar revisión' : 'Cargar una revisión anterior';
   $('#rev-dlg').showModal();
   if (!r) $('#rev-total').focus();
+}
+function guardarRevisionDeHoy() {
+  const hoy = fmtISO(today());
+  const prev = (state.revisiones || []).find(r => r.fecha === hoy);
+  guardarRevision({ id: prev?.id || uid(), fecha: hoy, total: Math.round(totalGeneralPesos() * 100) / 100 });
 }
 function guardarRevision(rev) {
   state.revisiones = (state.revisiones || []).filter(r => r.id !== rev.id && !(rev.fecha && r.fecha === rev.fecha));
@@ -1719,10 +1801,16 @@ $('#rev-total').dataset.dec = 2;
 $('#rev-total').addEventListener('input', onMontoInput);
 $('#rev-total').addEventListener('blur', e => aplicarFormato(e.target));
 $('#btn-guardar-rev').addEventListener('click', () => {
-  const hoy = fmtISO(today());
-  const prev = (state.revisiones || []).find(r => r.fecha === hoy);
-  guardarRevision({ id: prev?.id || uid(), fecha: hoy, total: Math.round(totalGeneralPesos() * 100) / 100 });
+  guardarRevisionDeHoy();
   toast('Revisión guardada');
+});
+$('#btn-pasar-ant').addEventListener('click', abrirPase);
+$('#pase-cancelar').addEventListener('click', () => $('#pase-dlg').close());
+$('#pase-deshacer').addEventListener('click', () => { $('#pase-dlg').close(); deshacerPase(); });
+$('#pase-form').addEventListener('submit', e => {
+  e.preventDefault();
+  $('#pase-dlg').close();
+  pasarMontos(!$('#pase-rev-campo').hidden && $('#pase-rev').checked);
 });
 $('#btn-rev-manual').addEventListener('click', () => abrirRevForm(null));
 $('#rev-hist').addEventListener('click', e => {
@@ -2334,7 +2422,7 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`¿Recuperar esta copia (${data.conceptos.length} conceptos)? Reemplaza todos los datos actuales.`)) return;
-    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, bancosMeses: Array.isArray(data.bancosMeses) ? data.bancosMeses : undefined, gastos: Array.isArray(data.gastos) ? data.gastos : undefined, gastosAnto: Array.isArray(data.gastosAnto) ? data.gastosAnto : undefined, interesesRevisiones: Array.isArray(data.interesesRevisiones) ? data.interesesRevisiones : undefined, opcionesMeses: Array.isArray(data.opcionesMeses) ? data.opcionesMeses : undefined, opcionesRevisiones: Array.isArray(data.opcionesRevisiones) ? data.opcionesRevisiones : undefined, cotiz: data.cotiz || undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, bancosMeses: Array.isArray(data.bancosMeses) ? data.bancosMeses : undefined, gastos: Array.isArray(data.gastos) ? data.gastos : undefined, gastosAnto: Array.isArray(data.gastosAnto) ? data.gastosAnto : undefined, interesesRevisiones: Array.isArray(data.interesesRevisiones) ? data.interesesRevisiones : undefined, opcionesMeses: Array.isArray(data.opcionesMeses) ? data.opcionesMeses : undefined, opcionesRevisiones: Array.isArray(data.opcionesRevisiones) ? data.opcionesRevisiones : undefined, cotiz: data.cotiz || undefined, pase: data.pase || undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     aplicarCotizaciones();
     save();
     render();

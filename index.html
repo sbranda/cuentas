@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=61">
+  <link rel="stylesheet" href="styles.css?v=62">
 </head>
 <body>
   <header class="top">
@@ -53,6 +53,7 @@
     <div id="rev-acciones" class="acciones">
       <button type="button" id="btn-guardar-rev" class="primary">Guardar revisión de hoy</button>
       <button type="button" id="btn-rev-manual">Cargar anterior</button>
+      <button type="button" id="btn-pasar-ant">Pasar montos a “anterior”</button>
     </div>
     <section id="rev-chart-card" class="card" hidden>
       <h2><span class="h-ico" aria-hidden="true">📈</span>Evolución <small class="h-note">(total en pesos)</small></h2>
@@ -396,6 +397,25 @@
     </form>
   </dialog>
 
+  <dialog id="pase-dlg" aria-labelledby="pase-titulo">
+    <form id="pase-form">
+      <h2 id="pase-titulo">Pasar montos a “anterior”</h2>
+      <p id="pase-texto" class="pase-texto"></p>
+      <ul id="pase-lista" class="pase-lista"></ul>
+      <p id="pase-nota" class="cot-estado pase-nota"></p>
+      <label id="pase-rev-campo" class="check"><input id="pase-rev" type="checkbox"><span id="pase-rev-texto"></span></label>
+      <div id="pase-ultimo" class="pase-ultimo">
+        <p id="pase-ultimo-texto"></p>
+        <button type="button" id="pase-deshacer">Deshacer el último pase</button>
+      </div>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" id="pase-cancelar" class="ghost">Cancelar</button>
+        <button type="submit" id="pase-confirmar" class="primary">Pasar montos</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="cr-dlg" aria-labelledby="cr-form-titulo">
     <form id="cr-form">
       <h2 id="cr-form-titulo">Cargar un saldo anterior</h2>
@@ -525,6 +545,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=61"></script>
+  <script src="app.js?v=62"></script>
 </body>
 </html>
