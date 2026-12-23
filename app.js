@@ -76,7 +76,22 @@ function normalizar(data) {
   if (!Array.isArray(data.opcionesRevisiones)) data.opcionesRevisiones = [];
   return data;
 }
-function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  if (!copia.cambios) guardarCopiaInfo({ cambios: true });
+}
+
+// Copia de seguridad: cuándo se hizo la última y si hubo cambios después. Va aparte de los datos
+// porque es de este dispositivo: no tiene que viajar dentro de la copia.
+const COPIA_KEY = 'cuentas.copia';
+const COPIA_DIAS = 15;   // avisar si la última copia tiene esta cantidad de días o más
+const COPIA_POSPONER = 3; // días que se calla el aviso con "Más tarde"
+let copia = { fecha: '', cambios: true, posponer: '' };
+try { copia = { ...copia, ...JSON.parse(localStorage.getItem(COPIA_KEY)) }; } catch (e) { /* sin registro: como si nunca se hubiera hecho */ }
+function guardarCopiaInfo(cambios) {
+  copia = { ...copia, ...cambios };
+  localStorage.setItem(COPIA_KEY, JSON.stringify(copia));
+}
 
 let state = load();
 
@@ -2010,27 +2025,77 @@ $('#upcoming-list').addEventListener('click', e => {
 });
 $('#filter').addEventListener('change', renderList);
 
-// ---------- Menú: exportar / importar ----------
+// ---------- Copia de seguridad ----------
+function textoCopia() { return JSON.stringify(state, null, 2); }
+function nombreCopia(ext) { return `cuentas-${fmtISO(today())}.${ext}`; }
+// Se comparte como .txt porque Android no deja compartir archivos .json desde el navegador
+function archivoCopia() { return new File([textoCopia()], nombreCopia('txt'), { type: 'text/plain' }); }
+function puedeCompartir() {
+  try { return !!navigator.canShare?.({ files: [new File(['{}'], 'cuentas.txt', { type: 'text/plain' })] }); } catch { return false; }
+}
+function copiaHecha(msg) {
+  guardarCopiaInfo({ fecha: fmtISO(today()), cambios: false, posponer: '' });
+  renderCopia();
+  if (msg) toast(msg);
+}
+function descargarCopia() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([textoCopia()], { type: 'application/json' }));
+  a.download = nombreCopia('json');
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  copiaHecha('Copia descargada');
+}
+async function compartirCopia() {
+  try {
+    await navigator.share({ files: [archivoCopia()], title: 'Copia de Resumen de Cuentas' });
+  } catch (e) {
+    // Si cerró el menú de compartir no hay copia: el aviso sigue. Con otro error, se descarga.
+    if (e.name !== 'AbortError') descargarCopia();
+    return;
+  }
+  copiaHecha('Copia enviada');
+}
+function renderCopia() {
+  const hoy = fmtISO(today());
+  const dias = copia.fecha ? daysBetween(copia.fecha, hoy) : null;
+  const hace = dias > 1 ? ` (hace ${dias} días)` : dias === 1 ? ' (ayer)' : dias === 0 ? ' (hoy)' : '';
+  const hayDatos = Object.values(state).some(v => Array.isArray(v) && v.length);
+  const toca = dias === null || dias >= COPIA_DIAS;
+  $('#copia-aviso').hidden = !(hayDatos && copia.cambios && toca && !(copia.posponer > hoy));
+  $('#copia-texto').textContent = (copia.fecha
+    ? `La última es del ${fmtDate(copia.fecha)}${hace} y desde entonces hiciste cambios.`
+    : 'Todo lo que cargaste está solo en este dispositivo.')
+    + (puedeCompartir() ? ' Mandala a Drive o a tu mail para no perder nada si cambiás de celular.' : ' Guardá el archivo también fuera de este dispositivo.');
+  $('#copia-estado').textContent = copia.fecha ? `Última copia: ${fmtDate(copia.fecha)}${hace}` : 'Todavía no guardaste ninguna copia';
+  $('#menu-compartir').hidden = !puedeCompartir();
+}
+$('#copia-guardar').addEventListener('click', () => { if (puedeCompartir()) compartirCopia(); else descargarCopia(); });
+$('#copia-luego').addEventListener('click', () => {
+  guardarCopiaInfo({ posponer: addDays(fmtISO(today()), COPIA_POSPONER) });
+  renderCopia();
+  toast(`Te lo recuerdo en ${COPIA_POSPONER} días`);
+});
+// La app instalada puede quedar abierta varios días: revisar también al volver a ella
+document.addEventListener('visibilitychange', () => { if (!document.hidden) renderCopia(); });
+
+// ---------- Menú: copias / borrar ----------
 const menu = $('#menu');
 $('#btn-menu').addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; });
 document.addEventListener('click', e => { if (!menu.contains(e.target)) menu.hidden = true; });
 
 menu.addEventListener('click', e => {
   const action = e.target.dataset.action;
-  if (action === 'export') {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `cuentas-${fmtISO(today())}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  if (action === 'export' || action === 'compartir') {
     menu.hidden = true;
+    if (action === 'export') descargarCopia(); else compartirCopia();
   } else if (action === 'clear') {
     menu.hidden = true;
-    if (confirm('¿Borrar todos los conceptos? Esta acción no se puede deshacer. Exportá una copia antes si la necesitás.')) {
+    if (confirm('¿Borrar todos los conceptos? Esta acción no se puede deshacer. Guardá una copia antes si la necesitás.')) {
       state = { conceptos: [], ordenManual: true };
       save();
       render();
+      renderCopia();
     }
   }
 });
@@ -2043,11 +2108,11 @@ $('#import-file').addEventListener('change', async e => {
   try {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
-    if (!confirm(`Importar ${data.conceptos.length} conceptos? Reemplaza los datos actuales.`)) return;
+    if (!confirm(`¿Recuperar esta copia (${data.conceptos.length} conceptos)? Reemplaza todos los datos actuales.`)) return;
     state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, bancosMeses: Array.isArray(data.bancosMeses) ? data.bancosMeses : undefined, gastos: Array.isArray(data.gastos) ? data.gastos : undefined, gastosAnto: Array.isArray(data.gastosAnto) ? data.gastosAnto : undefined, interesesRevisiones: Array.isArray(data.interesesRevisiones) ? data.interesesRevisiones : undefined, opcionesMeses: Array.isArray(data.opcionesMeses) ? data.opcionesMeses : undefined, opcionesRevisiones: Array.isArray(data.opcionesRevisiones) ? data.opcionesRevisiones : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     save();
     render();
-    toast('Copia importada');
+    copiaHecha('Copia recuperada');
   } catch {
     toast('El archivo no es una copia válida');
   }
@@ -2094,3 +2159,4 @@ fillTipos(F('tipo'));
 fillTipos($('#filter'));
 $('#bancos').innerHTML = BANCOS.map(b => `<option value="${esc(b)}">`).join('');
 render();
+renderCopia();

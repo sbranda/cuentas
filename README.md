@@ -11,9 +11,9 @@ Se publica en GitHub Pages: https://sbranda.github.io/cuentas/
 - Totales por moneda y por tipo, intereses a cobrar y próximos vencimientos (resaltados cuando faltan 7 días o menos).
 - Botón **Renovar** en cada vencimiento: arranca un período nuevo desde la fecha de vencimiento (sumando intereses si corresponde) y guarda el período anterior en el historial.
 - Saldo de la revisión anterior (opcional, por concepto): muestra la diferencia con el monto actual y, al final, una comparación con anterior, actual y diferencia de cada concepto, totales por moneda y total general en pesos.
-- Exportar e importar una copia en JSON desde el menú ⋯.
+- Copia de seguridad: cada 15 días, si hubo cambios, un aviso propone guardar una copia (en el celular se puede mandar a Drive o al mail). También se guarda y se recupera desde el menú ⋯.
 
-Los datos se guardan solo en el navegador (localStorage) del dispositivo. No se envían a ningún servidor, así que conviene exportar una copia de vez en cuando.
+Los datos se guardan solo en el navegador (localStorage) del dispositivo. No se envían a ningún servidor, así que conviene guardar una copia fuera del dispositivo.
 
 ## Instalar como app
 

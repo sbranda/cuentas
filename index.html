@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=59">
+  <link rel="stylesheet" href="styles.css?v=60">
 </head>
 <body>
   <header class="top">
@@ -32,12 +32,22 @@
   </header>
 
   <div id="menu" class="menu" hidden>
-    <button data-action="export">Exportar copia (JSON)</button>
-    <label class="menu-item">Importar copia (JSON)<input type="file" id="import-file" accept="application/json,.json" hidden></label>
+    <p id="copia-estado" class="menu-nota"></p>
+    <button data-action="compartir" id="menu-compartir" hidden>Enviar copia a Drive, mail…</button>
+    <button data-action="export">Descargar copia en este dispositivo</button>
+    <label class="menu-item">Recuperar una copia<input type="file" id="import-file" accept="application/json,.json,text/plain,.txt" hidden></label>
     <button data-action="clear" class="danger">Borrar todos los datos</button>
   </div>
 
   <main>
+    <section id="copia-aviso" class="card copia-aviso" aria-labelledby="copia-titulo" hidden>
+      <h2 id="copia-titulo"><span class="h-ico" aria-hidden="true">🛟</span>Guardá una copia de tus datos</h2>
+      <p id="copia-texto"></p>
+      <div class="acciones">
+        <button type="button" id="copia-guardar" class="primary">Guardar copia</button>
+        <button type="button" id="copia-luego">Más tarde</button>
+      </div>
+    </section>
     <div id="tab-resumen" class="panel" role="tabpanel" aria-labelledby="pest-resumen">
     <section id="general" class="summary" aria-label="Total general" hidden></section>
     <div id="rev-acciones" class="acciones">
@@ -462,6 +472,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=59"></script>
+  <script src="app.js?v=60"></script>
 </body>
 </html>
