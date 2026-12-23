@@ -1178,8 +1178,9 @@ function historialPorAnio(filas, attr) {
 function renderHistorial() {
   const filas = filasRevisiones();
   $('#revision').hidden = !filas.length;
-  $('#rev-acciones').hidden = !state.conceptos.length && !filas.length;
-  $('#btn-guardar-rev').hidden = !state.conceptos.length;
+  $('#rev-acciones').hidden = !state.conceptos.length;
+  const ultima = filas.find(r => !r.actual);
+  $('#hist-resumen').textContent = !ultima ? 'Todavía no guardaste ninguna' : ultima.fecha ? `La última es del ${fmtDate(ultima.fecha)}` : 'Guardadas sin fecha';
   $('#btn-pasar-ant').hidden = !state.conceptos.length;
   $('#rev-hist').innerHTML = historialPorAnio(filas, 'rev');
   $('#btn-guardar-rev').textContent = filas.some(r => r.actual) ? 'Guardar revisión de hoy' : 'Actualizar la de hoy';
@@ -1281,6 +1282,9 @@ function renderRevision() {
   // Debajo de las revisiones no se muestra nada más (sin detalle por concepto).
   renderHistorial();
   renderLinea('rev', filasRevisiones(), { primera: 'Primera revisión', vs: 'Vs. la anterior', desde: 'Desde la primera' });
+  const ps = lineas.rev.puntos;
+  const n = ps.length > 1 ? Number(ps[ps.length - 1].total) - Number(ps[0].total) : 0;
+  $('#rev-resumen').innerHTML = ps.length > 1 ? `<span class="${clsDif(n)}">${n ? fmtDif(n, 'ARS') : 'Sin cambios'}</span> desde el ${fmtDate(ps[0].fecha)}` : '';
 }
 
 // ---------- Metas de ahorro (en Resumen): objetivo, cuánto hay y cuánto falta ----------
@@ -1325,6 +1329,7 @@ function renderMetas() {
   const metas = state.metas || [];
   $('#metas-empty').hidden = !!metas.length;
   $('#metas-ayuda').hidden = !metas.length;
+  $('#metas-resumen').textContent = metas.length ? metas.map(m => `${m.nombre} ${avanceMeta(m).pct}%`).join(' · ') : 'Poné un objetivo y mirá cuánto falta';
   $('#metas-list').innerHTML = metas.map(m => {
     const { hay, falta, pct, sinCotiz } = avanceMeta(m);
     const plazo = plazoMeta(m, falta), nota = notaMeta(m, sinCotiz);
@@ -1452,6 +1457,10 @@ function renderSummary() {
   }
   $('#general').hidden = !general;
   $('#general').innerHTML = general;
+  // Con total general, el detalle por moneda va plegado. Sin él, estos son los únicos totales y quedan arriba.
+  if (general) $('#monedas-cuerpo').append($('#summary')); else $('#general').after($('#summary'));
+  $('#monedas').hidden = !general;
+  $('#monedas-resumen').textContent = monedas.join(', ');
   $('#summary').innerHTML = monedas.map(m => {
     const d = porMoneda[m];
     const sub = Object.keys(TIPOS).filter(t => d.tipos[t])
@@ -1466,20 +1475,27 @@ function renderSummary() {
   }).join('');
 }
 
+// Lo vencido o que vence dentro de AVISO_DIAS queda a la vista, arriba de los conceptos; el resto va plegado
 function renderUpcoming() {
   const pfs = state.conceptos.filter(c => c.tipo === 'plazo_fijo' && c.fechaVenc)
     .sort((a, b) => a.fechaVenc.localeCompare(b.fechaVenc));
-  $('#upcoming').hidden = !pfs.length;
-  $('#upcoming-list').innerHTML = pfs.slice(0, 6).map(c => {
-    const d = diasParaVencer(c);
-    const cuando = d < 0 ? `Venció hace ${-d} día${d === -1 ? '' : 's'}` : d === 0 ? 'Vence hoy' : `Vence en ${d} día${d === 1 ? '' : 's'}`;
-    const cls = d <= 0 ? 'due' : d <= AVISO_DIAS ? 'warn' : '';
-    return `<li>
+  const cercanos = pfs.filter(c => diasParaVencer(c) <= AVISO_DIAS);
+  const otros = pfs.slice(cercanos.length);
+  $('#upcoming').hidden = !cercanos.length;
+  $('#upcoming-list').innerHTML = cercanos.map(vencimientoHtml).join('');
+  $('#venc-otros').hidden = !otros.length;
+  $('#venc-otros-list').innerHTML = otros.map(vencimientoHtml).join('');
+  $('#venc-resumen').textContent = otros.length ? `${otros[0].nombre}, el ${fmtDate(otros[0].fechaVenc)}${otros.length > 1 ? ` y ${otros.length - 1} más` : ''}` : '';
+}
+function vencimientoHtml(c) {
+  const d = diasParaVencer(c);
+  const cuando = d < 0 ? `Venció hace ${-d} día${d === -1 ? '' : 's'}` : d === 0 ? 'Vence hoy' : `Vence en ${d} día${d === 1 ? '' : 's'}`;
+  const cls = d <= 0 ? 'due' : d <= AVISO_DIAS ? 'warn' : '';
+  return `<li>
       <div><div>${esc(c.nombre)} <span class="pill ${cls}">${fmtDate(c.fechaVenc)}</span></div>
       <div class="when">${cuando} · cobra ${money(Number(c.monto) + interesPF(c), c.moneda)}${tieneCotizacion(c) ? ` (≈ ${money(enPesos(c, Number(c.monto) + interesPF(c)), 'ARS')})` : ''}</div></div>
       <button class="small" data-renew="${c.id}">Renovar</button>
     </li>`;
-  }).join('');
 }
 
 function renderList() {
@@ -2301,7 +2317,7 @@ $('#list').addEventListener('pointerdown', e => {
   asa.addEventListener('pointerup', fin);
   asa.addEventListener('pointercancel', fin);
 });
-$('#upcoming-list').addEventListener('click', e => {
+for (const lista of ['#upcoming-list', '#venc-otros-list']) $(lista).addEventListener('click', e => {
   const b = e.target.closest('[data-renew]');
   if (b) renew(b.dataset.renew);
 });
@@ -2415,6 +2431,11 @@ function renderCotiz() {
   $('#cot-estado').textContent = cotizEstado === 'cargando' ? 'Buscando cotizaciones…'
     : cotizEstado === 'error' ? `No se pudieron traer. Revisá la conexión o cargalas a mano. ${cuando}`
     : cotizEstado === 'parcial' ? `Algunas no se pudieron traer; fijate la fecha de cada una. ${cuando}` : cuando;
+  // Plegada, la tarjeta igual tiene que avisar si los precios no se pudieron traer
+  const falla = ['error', 'parcial'].includes(cotizEstado), dolar = cotizVigente('usd');
+  $('#cot-resumen').textContent = (dolar ? `${cotizNombre('usd')} ${cotizTexto('usd', dolar.valor)}` : 'Dólar, euro, BTC y ETH')
+    + (cotizEstado === 'error' ? ' · No se pudieron actualizar' : falla ? ' · Faltó actualizar algunas' : '');
+  $('#cot-resumen').classList.toggle('meta-aviso', falla);
   $('#btn-cot-traer').disabled = cotizEstado === 'cargando';
   const n = conceptosCotizAMano().length;
   $('#cot-pasar').hidden = !n;

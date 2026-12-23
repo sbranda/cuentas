@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=65">
+  <link rel="stylesheet" href="styles.css?v=66">
 </head>
 <body>
   <header class="top">
@@ -51,44 +51,12 @@
     </section>
     <div id="tab-resumen" class="panel" role="tabpanel" aria-labelledby="pest-resumen">
     <section id="general" class="summary" aria-label="Total general" hidden></section>
+    <section id="summary" class="summary" aria-label="Totales por moneda"></section>
     <div id="rev-acciones" class="acciones">
       <button type="button" id="btn-guardar-rev" class="primary">Guardar revisión de hoy</button>
-      <button type="button" id="btn-rev-manual">Cargar anterior</button>
-      <button type="button" id="btn-pasar-ant">Pasar montos a “anterior”</button>
     </div>
-    <section id="rev-chart-card" class="card" hidden>
-      <h2><span class="h-ico" aria-hidden="true">📈</span>Evolución <small class="h-note">(total en pesos)</small></h2>
-      <div id="rev-lectura" class="rev-lectura" aria-live="polite"></div>
-      <div id="rev-chart" class="rev-chart" role="group" tabindex="0" aria-label="Gráfico de revisiones. Usá las flechas para recorrerlas."></div>
-      <p id="rev-desde" class="rev-desde" hidden></p>
-    </section>
-    <section id="metas" class="card">
-      <h2><span class="h-ico" aria-hidden="true">🏁</span>Metas de ahorro <small id="metas-ayuda" class="h-note">(tocá una para cambiarla)</small></h2>
-      <ul id="metas-list" class="itg-lista"></ul>
-      <p id="metas-empty" class="cot-estado">Poné un objetivo, por ejemplo un viaje o un auto, y mirá cuánto te falta.</p>
-      <p id="metas-nota" class="crg-nota" hidden>Hay conceptos que cuentan para más de una meta: es la misma plata.</p>
-      <div class="acciones">
-        <button type="button" id="btn-meta-nueva">＋ Agregar meta</button>
-      </div>
-    </section>
-    <section id="summary" class="summary" aria-label="Totales por moneda"></section>
-
-    <section id="cotiz" class="card">
-      <h2><span class="h-ico" aria-hidden="true">💱</span>Cotizaciones <small class="h-note">(dólar y euro en pesos, BTC y ETH en dólares)</small></h2>
-      <div id="cot-lista" class="cot-lista"></div>
-      <p id="cot-estado" class="cot-estado" role="status"></p>
-      <div class="acciones">
-        <button type="button" id="btn-cot-traer">Actualizar</button>
-        <button type="button" id="btn-cot-editar">Elegir dólar o corregir</button>
-      </div>
-      <div id="cot-pasar" class="cot-pasar" hidden>
-        <p id="cot-pasar-texto"></p>
-        <button type="button" id="btn-cot-pasar">Pasarlos a automática</button>
-      </div>
-    </section>
-
     <section id="upcoming" class="card" hidden>
-      <h2><span class="h-ico" aria-hidden="true">⏰</span>Próximos vencimientos</h2>
+      <h2><span class="h-ico" aria-hidden="true">⏰</span>Vencen pronto</h2>
       <ul id="upcoming-list" class="upcoming"></ul>
     </section>
 
@@ -107,10 +75,54 @@
       <div id="empty" class="empty"><p>Todavía no cargaste conceptos: efectivo, una cuenta, un plazo fijo o una inversión.</p><button type="button" data-nuevo="" class="primary">＋ Agregar concepto</button></div>
     </section>
 
-    <section id="revision" class="card">
-      <h2><span class="h-ico" aria-hidden="true">🗓️</span>Revisiones <small class="h-note">(la más reciente arriba)</small></h2>
+    <!-- Lo que se consulta de vez en cuando va plegado: cerrado al abrir la app, con un dato a la vista -->
+    <div class="pliegues">
+    <details id="rev-chart-card" class="card pliegue" hidden>
+      <summary><h2><span class="h-ico" aria-hidden="true">📈</span>Evolución <small id="rev-resumen" class="h-note"></small></h2></summary>
+      <div id="rev-lectura" class="rev-lectura" aria-live="polite"></div>
+      <div id="rev-chart" class="rev-chart" role="group" tabindex="0" aria-label="Gráfico de revisiones. Usá las flechas para recorrerlas."></div>
+      <p id="rev-desde" class="rev-desde" hidden></p>
+    </details>
+    <details id="metas" class="card pliegue">
+      <summary><h2><span class="h-ico" aria-hidden="true">🏁</span>Metas de ahorro <small id="metas-resumen" class="h-note"></small></h2></summary>
+      <p id="metas-ayuda" class="cot-estado">Tocá una para cambiarla.</p>
+      <ul id="metas-list" class="itg-lista"></ul>
+      <p id="metas-empty" class="cot-estado">Poné un objetivo, por ejemplo un viaje o un auto, y mirá cuánto te falta.</p>
+      <p id="metas-nota" class="crg-nota" hidden>Hay conceptos que cuentan para más de una meta: es la misma plata.</p>
+      <div class="acciones">
+        <button type="button" id="btn-meta-nueva">＋ Agregar meta</button>
+      </div>
+    </details>
+    <details id="monedas" class="card pliegue" hidden>
+      <summary><h2><span class="h-ico" aria-hidden="true">💵</span>Totales por moneda <small id="monedas-resumen" class="h-note"></small></h2></summary>
+      <div id="monedas-cuerpo"></div>
+    </details>
+    <details id="cotiz" class="card pliegue">
+      <summary><h2><span class="h-ico" aria-hidden="true">💱</span>Cotizaciones <small id="cot-resumen" class="h-note"></small></h2></summary>
+      <div id="cot-lista" class="cot-lista"></div>
+      <p id="cot-estado" class="cot-estado" role="status"></p>
+      <div class="acciones">
+        <button type="button" id="btn-cot-traer">Actualizar</button>
+        <button type="button" id="btn-cot-editar">Elegir dólar o corregir</button>
+      </div>
+      <div id="cot-pasar" class="cot-pasar" hidden>
+        <p id="cot-pasar-texto"></p>
+        <button type="button" id="btn-cot-pasar">Pasarlos a automática</button>
+      </div>
+    </details>
+    <details id="venc-otros" class="card pliegue" hidden>
+      <summary><h2><span class="h-ico" aria-hidden="true">📅</span>Próximos vencimientos <small id="venc-resumen" class="h-note"></small></h2></summary>
+      <ul id="venc-otros-list" class="upcoming"></ul>
+    </details>
+    <details id="revision" class="card pliegue">
+      <summary><h2><span class="h-ico" aria-hidden="true">🗓️</span>Revisiones <small id="hist-resumen" class="h-note"></small></h2></summary>
+      <div class="acciones">
+        <button type="button" id="btn-rev-manual">Cargar anterior</button>
+        <button type="button" id="btn-pasar-ant">Pasar montos a “anterior”</button>
+      </div>
       <div id="rev-hist"></div>
-    </section>
+    </details>
+    </div>
     </div>
 
     <div id="tab-haberes" class="panel" role="tabpanel" aria-labelledby="pest-haberes" hidden>
@@ -663,6 +675,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=65"></script>
+  <script src="app.js?v=66"></script>
 </body>
 </html>
