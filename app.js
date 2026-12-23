@@ -1030,8 +1030,8 @@ function difAnt(c) { return actualAnt(c) - Number(c.saldoAnterior); }
 function llevaAntUsd(c) { return c.moneda === 'USD' && antEnPesos(c); }
 function cargoAnteriorUsd(c) { return c.saldoAnteriorUsd != null && c.saldoAnteriorUsd !== '' && !isNaN(Number(c.saldoAnteriorUsd)); }
 function difAntUsd(c) { return Math.round(((Number(c.monto) || 0) - Number(c.saldoAnteriorUsd)) * 100) / 100; }
-// Moneda extranjera es al revés: saldoAnterior va en su moneda y además puede llevarlo en pesos (saldoAnteriorPesos)
-function llevaAntPesos(c) { return c.tipo === 'moneda_ext'; }
+// Moneda extranjera e Inversiones Online en USD son al revés: saldoAnterior va en su moneda y además puede llevarlo en pesos (saldoAnteriorPesos)
+function llevaAntPesos(c) { return c.tipo === 'moneda_ext' || c.tipo === 'inv_online_usd'; }
 function cargoAnteriorPesos(c) { return c.saldoAnteriorPesos != null && c.saldoAnteriorPesos !== '' && !isNaN(Number(c.saldoAnteriorPesos)); }
 function actualPesos(c) { return Math.round(enPesos(c, Number(c.monto) || 0) * 100) / 100; }
 function difAntPesos(c) { return Math.round((actualPesos(c) - Number(c.saldoAnteriorPesos)) * 100) / 100; }
