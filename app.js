@@ -523,76 +523,117 @@ function abrirHabForm(h) {
 
 // ---------- Gastos: generales y de Antonella. Todo a mano: fecha, total de gastos y sobrante ----------
 // state[key]: [{id, fecha, total, sobrante?}], del más reciente al más viejo.
-// En las secciones con conDif se muestra además la diferencia contra el registro anterior.
+// Arriba se elige el grupo; cada uno tiene su tarjeta, su gráfico y su historial.
+// En los grupos con conDif se muestra además la diferencia contra el registro anterior.
 const GASTOS = [
-  { key: 'gastos', id: 'gg', titulo: 'Gastos generales', ico: '🧾', conDif: false },
-  { key: 'gastosAnto', id: 'ga', titulo: 'Gastos de Antonella', ico: '👩', conDif: true },
+  { key: 'gastos', id: 'gg', titulo: 'Gastos generales', corto: 'Generales', ico: '🧾', conDif: false },
+  { key: 'gastosAnto', id: 'ga', titulo: 'Gastos de Antonella', corto: 'Antonella', ico: '👩', conDif: true },
 ];
+const G_MAX_GRAFICO = 12;
 function gastosOrdenados(k) {
   return [...(state[k] || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
 }
-function htmlGastos({ id: p, titulo, ico, conDif }) {
-  return `<section class="card gastos-card" data-gastos="${p}">
-      <h2><span class="h-ico" aria-hidden="true">${ico}</span>${titulo} <small class="h-note">(el más reciente arriba)</small></h2>
-      ${conDif ? '<p class="g-ayuda">Debajo de cada monto, la diferencia con el registro anterior.</p>' : ''}
-      <ul id="${p}-list" class="hist gastos-hist"></ul>
-      <p id="${p}-empty" class="empty">Todavía no cargaste ${titulo.toLowerCase()}. Tocá <strong>Agregar</strong> para cargar el primero.</p>
-      <div class="rev-actions">
-        <button type="button" id="btn-${p}-nuevo" class="primary small">Agregar</button>
-      </div>
-      <form id="${p}-form" class="rev-form" hidden>
-        <h3 id="${p}-form-titulo" class="rev-sub">Nuevo registro</h3>
-        <label>Fecha
-          <input id="${p}-fecha" type="date" required>
-        </label>
-        <div class="row">
-          <label>Total de gastos
-            <input id="${p}-total" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 850.000" required>
-          </label>
-          <label>Sobrante
-            <input id="${p}-sobrante" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 150.000">
-          </label>
-        </div>
-        <div class="actions">
-          <button type="button" id="${p}-borrar" class="danger ghost" hidden>Eliminar</button>
-          <span class="spacer"></span>
-          <button type="button" id="${p}-cancelar" class="ghost">Cancelar</button>
-          <button type="submit" class="primary">Guardar</button>
-        </div>
-      </form>
-    </section>`;
+function htmlGastos({ id: p, titulo }) {
+  return `<div id="${p}-panel" class="g-panel" data-gastos="${p}" role="tabpanel" aria-labelledby="${p}-sel">
+      <section id="${p}-summary" class="summary" aria-label="${titulo}: último registro"></section>
+      <button type="button" id="btn-${p}-nuevo" class="primary hab-nuevo">＋ Agregar gasto</button>
+      <section id="${p}-chart-card" class="card" hidden>
+        <h2><span class="h-ico" aria-hidden="true">📊</span>Gastos y sobrante</h2>
+        <div id="${p}-lectura" class="g-lectura" aria-live="polite"></div>
+        <div id="${p}-chart" class="hab-chart g-chart"></div>
+      </section>
+      <section class="card">
+        <h2><span class="h-ico" aria-hidden="true">🗓️</span>Historial <small class="h-note">(el más reciente arriba)</small></h2>
+        <div id="${p}-list"></div>
+        <p id="${p}-empty" class="empty">Todavía no cargaste ${titulo.toLowerCase()}. Tocá <strong>Agregar gasto</strong> para cargar el primero.</p>
+      </section>
+    </div>`;
 }
 function gNum(v) { return v != null && v !== '' && !isNaN(Number(v)); }
+function gMonto(v) { return gNum(v) ? money(v, 'ARS') : '—'; }
 // En el total de gastos, gastar más se marca en rojo (invertir); en el sobrante, tener más es verde.
 function gDifHtml(a, b, invertir = false) {
   if (!gNum(a) || !gNum(b)) return '';
   const n = Number(a) - Number(b);
-  return `<small class="${clsDif(invertir ? -n : n)}">${fmtDif(n, 'ARS')}</small>`;
+  return `<span class="hab-dif ${clsDif(invertir ? -n : n)}">${n ? fmtDif(n, 'ARS') : 'Sin cambios'}</span>`;
 }
 function renderGastos() {
-  for (const { key: k, id: p, conDif } of GASTOS) {
+  for (const g of GASTOS) {
+    const { key: k, id: p, conDif } = g;
     const rs = gastosOrdenados(k);
+    $(`#${p}-sel-monto`).textContent = rs.length ? money(rs[0].total, 'ARS') : 'Sin datos';
     $(`#${p}-empty`).hidden = rs.length > 0;
-    $(`#${p}-list`).innerHTML = !rs.length ? '' : `<li class="hist-head"><span>Fecha</span><span>Gastos</span><span>Sobrante</span></li>` + rs.map((r, i) => {
-      const prev = conDif ? rs[i + 1] : null;
-      return `<li class="guardada" data-g="${r.id}">
-        <span>${fmtDate(r.fecha)}</span>
-        <span>${money(r.total, 'ARS')}${prev ? gDifHtml(r.total, prev.total, true) : ''}</span>
-        <span>${gNum(r.sobrante) ? money(r.sobrante, 'ARS') : '—'}${prev ? gDifHtml(r.sobrante, prev.sobrante) : ''}</span>
-      </li>`;
-    }).join('');
+    renderGResumen(g, rs);
+    renderGGrafico(p, rs);
+
+    const anios = new Map();
+    rs.forEach((r, i) => {
+      const a = (r.fecha || '').slice(0, 4);
+      if (!anios.has(a)) anios.set(a, []);
+      anios.get(a).push({ r, prev: conDif ? rs[i + 1] : null });
+    });
+    $(`#${p}-list`).innerHTML = [...anios].map(([a, filas]) => `<section class="hab-anio">
+        <h3>${esc(a) || 'Sin fecha'}</h3>
+        <ul>${filas.map(({ r, prev }) => `<li><button type="button" class="hab-item g-item" data-g="${esc(r.id)}">
+          <span class="hab-nombre">${fmtDate(r.fecha)}</span>
+          <span class="g-dato"><small>Gastos</small><span class="hab-valor">${money(r.total, 'ARS')}</span>${prev ? gDifHtml(r.total, prev.total, true) : ''}</span>
+          <span class="g-dato"><small>Sobrante</small><span class="hab-valor">${gMonto(r.sobrante)}</span>${prev ? gDifHtml(r.sobrante, prev.sobrante) : ''}</span>
+        </button></li>`).join('')}</ul>
+      </section>`).join('');
+  }
+}
+// Tarjeta principal: último registro, con su sobrante
+function renderGResumen({ id: p, titulo, conDif }, rs) {
+  const [ult, sig] = rs;
+  $(`#${p}-summary`).hidden = !ult;
+  if (!ult) { $(`#${p}-summary`).innerHTML = ''; return; }
+  const prev = conDif ? sig : null;
+  const fila = (t, v) => v ? `<span><span>${t}</span>${v}</span>` : '';
+  $(`#${p}-summary`).innerHTML = `<div class="tile general haberes g-tile"><div class="label">${titulo}</div><div class="value">${money(ult.total, 'ARS')}</div>
+    <div class="hab-ult">Último registro · ${fmtDate(ult.fecha)}</div><div class="sub">` +
+    fila('Gastos vs. el anterior', prev && gDifHtml(ult.total, prev.total, true)) +
+    fila('Sobrante', `<strong class="g-sobrante">${gMonto(ult.sobrante)}</strong>`) +
+    fila('Sobrante vs. el anterior', prev && gDifHtml(ult.sobrante, prev.sobrante)) + '</div></div>';
+}
+// Gráfico: gastos y sobrante de los últimos registros, el más nuevo a la derecha
+function renderGGrafico(p, rs) {
+  const ult = rs.filter(r => r.fecha).slice(0, G_MAX_GRAFICO).reverse();
+  $(`#${p}-chart-card`).hidden = ult.length < 2;
+  if (ult.length < 2) { $(`#${p}-chart`).innerHTML = ''; return; }
+  const max = Math.max(...ult.flatMap(r => [Number(r.total) || 0, Number(r.sobrante) || 0]), 1);
+  const barra = (cls, v) => `<span class="hab-barra ${cls}" style="height:${Math.max(Number(v) || 0, 0) / max * 100}%"></span>`;
+  $(`#${p}-chart`).innerHTML = ult.map(r => `<button type="button" data-r="${esc(r.id)}" aria-label="${fmtDate(r.fecha)}: gastos ${money(r.total, 'ARS')}, sobrante ${gMonto(r.sobrante)}">
+      <span class="hab-pista">${barra('g-gasto', r.total)}${barra('g-sobra', r.sobrante)}</span>
+      <span class="hab-mes">${Number(r.fecha.slice(8))}<br>${MESES[Number(r.fecha.slice(5, 7)) - 1].slice(0, 3)}</span></button>`).join('');
+  elegirGBarra(p, $(`#${p}-chart`).lastElementChild);
+}
+function elegirGBarra(p, b) {
+  const { key: k } = GASTOS.find(g => g.id === p);
+  const r = (state[k] || []).find(x => x.id === b.dataset.r);
+  if (!r) return;
+  for (const x of $(`#${p}-chart`).children) x.setAttribute('aria-pressed', String(x === b));
+  $(`#${p}-lectura`).innerHTML = `<span class="g-lectura-fecha">${fmtDate(r.fecha)}</span>
+    <span class="g-clave g-gasto"><small>Gastos</small><strong>${money(r.total, 'ARS')}</strong></span>
+    <span class="g-clave g-sobra"><small>Sobrante</small><strong>${gMonto(r.sobrante)}</strong></span>`;
+}
+function elegirGrupoGastos(p) {
+  for (const { id } of GASTOS) {
+    $(`#${id}-sel`).setAttribute('aria-selected', String(id === p));
+    $(`#${id}-panel`).hidden = id !== p;
   }
 }
 function abrirGForm(p, r) {
-  const f = $(`#${p}-form`);
-  f.hidden = false;
+  const f = $('#g-form');
+  f.dataset.grupo = p;
   f.dataset.id = r?.id || '';
-  $(`#${p}-fecha`).value = r?.fecha || fmtISO(today());
-  $(`#${p}-total`).value = r ? montoATexto(r.total) : '';
-  $(`#${p}-sobrante`).value = r && gNum(r.sobrante) ? montoATexto(r.sobrante) : '';
-  $(`#${p}-borrar`).hidden = !r;
-  $(`#${p}-form-titulo`).textContent = r ? 'Editar registro' : 'Nuevo registro';
-  $(`#${p}-total`).focus();
+  $('#g-fecha').value = r?.fecha || fmtISO(today());
+  $('#g-total').value = r ? montoATexto(r.total) : '';
+  $('#g-sobrante').value = r && gNum(r.sobrante) ? montoATexto(r.sobrante) : '';
+  $('#g-borrar').hidden = !r;
+  $('#g-form-titulo').textContent = r ? 'Editar gasto' : 'Nuevo gasto';
+  $('#g-form-grupo').textContent = GASTOS.find(g => g.id === p).titulo;
+  $('#g-dlg').showModal();
+  if (!r) $('#g-total').focus();
 }
 
 // ---------- Bancos (Ciudad y Galicia): cuentas cargadas a mano con ingresos, egresos y el saldo que muestra el banco ----------
@@ -1478,41 +1519,53 @@ $('#hab-form').addEventListener('submit', e => {
   toast('Haber guardado');
 });
 
-// Gastos: se arma una sección por tipo de gasto con sus botones y formulario
-$('#tab-gastos').innerHTML = GASTOS.map(htmlGastos).join('');
+// Gastos: selector de grupo, un panel por grupo y un formulario compartido
+$('#tab-gastos').innerHTML = `<div class="g-selector" role="tablist" aria-label="Grupo de gastos">${GASTOS.map(({ id: p, corto, ico }) =>
+  `<button type="button" role="tab" id="${p}-sel" data-gastos="${p}" aria-controls="${p}-panel"><span class="g-sel-nombre"><span aria-hidden="true">${ico}</span> ${corto}</span><span id="${p}-sel-monto" class="g-sel-monto"></span></button>`).join('')}</div>` +
+  GASTOS.map(htmlGastos).join('');
+elegirGrupoGastos(GASTOS[0].id);
 for (const { key: k, id: p } of GASTOS) {
-  for (const t of ['total', 'sobrante']) {
-    const el = $(`#${p}-${t}`);
-    el.dataset.dec = 2;
-    el.addEventListener('input', onMontoInput);
-    el.addEventListener('blur', e => aplicarFormato(e.target));
-  }
+  $(`#${p}-sel`).addEventListener('click', () => elegirGrupoGastos(p));
   $(`#btn-${p}-nuevo`).addEventListener('click', () => abrirGForm(p, null));
   $(`#${p}-list`).addEventListener('click', e => {
-    const li = e.target.closest('[data-g]');
-    if (li) abrirGForm(p, (state[k] || []).find(r => r.id === li.dataset.g));
+    const b = e.target.closest('[data-g]');
+    if (b) abrirGForm(p, (state[k] || []).find(r => r.id === b.dataset.g));
   });
-  $(`#${p}-cancelar`).addEventListener('click', () => { $(`#${p}-form`).hidden = true; });
-  $(`#${p}-borrar`).addEventListener('click', () => {
-    const id = $(`#${p}-form`).dataset.id;
-    if (!confirm('¿Eliminar este registro?')) return;
-    state[k] = (state[k] || []).filter(r => r.id !== id);
-    $(`#${p}-form`).hidden = true;
-    save();
-    renderGastos();
-  });
-  $(`#${p}-form`).addEventListener('submit', e => {
-    e.preventDefault();
-    if (!$(`#${p}-fecha`).value || !$(`#${p}-total`).value.trim()) return;
-    const r = { id: $(`#${p}-form`).dataset.id || uid(), fecha: $(`#${p}-fecha`).value, total: parseMonto($(`#${p}-total`).value) };
-    if ($(`#${p}-sobrante`).value.trim()) r.sobrante = parseMonto($(`#${p}-sobrante`).value);
-    state[k] = (state[k] || []).filter(x => x.id !== r.id);
-    state[k].push(r);
-    $(`#${p}-form`).hidden = true;
-    save();
-    renderGastos();
+  for (const ev of ['click', 'pointerover', 'focusin']) $(`#${p}-chart`).addEventListener(ev, e => {
+    const b = e.target.closest('[data-r]');
+    if (b) elegirGBarra(p, b);
   });
 }
+for (const t of ['total', 'sobrante']) {
+  const el = $(`#g-${t}`);
+  el.dataset.dec = 2;
+  el.addEventListener('input', onMontoInput);
+  el.addEventListener('blur', e => aplicarFormato(e.target));
+}
+function grupoDelForm() { return GASTOS.find(g => g.id === $('#g-form').dataset.grupo).key; }
+$('#g-cancelar').addEventListener('click', () => $('#g-dlg').close());
+$('#g-borrar').addEventListener('click', () => {
+  const k = grupoDelForm(), id = $('#g-form').dataset.id;
+  if (!confirm('¿Eliminar este gasto?')) return;
+  state[k] = (state[k] || []).filter(r => r.id !== id);
+  $('#g-dlg').close();
+  save();
+  renderGastos();
+  toast('Gasto eliminado');
+});
+$('#g-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!$('#g-fecha').value || !$('#g-total').value.trim()) return;
+  const k = grupoDelForm();
+  const r = { id: $('#g-form').dataset.id || uid(), fecha: $('#g-fecha').value, total: parseMonto($('#g-total').value) };
+  if ($('#g-sobrante').value.trim()) r.sobrante = parseMonto($('#g-sobrante').value);
+  state[k] = (state[k] || []).filter(x => x.id !== r.id);
+  state[k].push(r);
+  $('#g-dlg').close();
+  save();
+  renderGastos();
+  toast('Gasto guardado');
+});
 
 // Bancos: se arma una sección por banco con sus botones y formulario
 $('#tab-bancos').innerHTML = BANCOS_MANUALES.map(htmlBanco).join('') + `
