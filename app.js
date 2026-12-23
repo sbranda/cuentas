@@ -783,6 +783,12 @@ function ultimaRevisionAntesDeHoy() {
   const hoy = fmtISO(today());
   return revisionesOrdenadas().find(r => !r.fecha || r.fecha < hoy) || null;
 }
+// Fila con el total más alto (incluida la actual sin guardar). Si hay empate, la primera que llegó a ese total.
+function indiceMaximo(filas) {
+  if (filas.length < 2) return -1;
+  const cent = r => Math.round(Number(r.total) * 100);
+  return filas.reduce((m, r, i) => (cent(r) >= cent(filas[m]) ? i : m), 0);
+}
 function renderHistorial() {
   const hoy = fmtISO(today());
   const revs = revisionesOrdenadas();
@@ -790,10 +796,12 @@ function renderHistorial() {
   const filas = [];
   if (!hayHoy) filas.push({ actual: true, fecha: hoy, total: totalGeneralPesos() });
   filas.push(...revs);
+  const iMax = indiceMaximo(filas);
   $('#rev-hist').innerHTML = `<li class="hist-head"><span>Fecha</span><span>Total en pesos</span><span>Diferencia</span></li>` + filas.map((r, i) => {
     const prev = filas[i + 1];
     const n = prev ? Number(r.total) - Number(prev.total) : null;
-    const fecha = r.actual ? `${fmtDate(r.fecha)} <small>actual, sin guardar</small>` : r.fecha ? fmtDate(r.fecha) : '<small>sin fecha</small>';
+    const estrella = i === iMax ? ' <span class="rev-max" role="img" aria-label="Máximo" title="Máximo de las revisiones">⭐</span>' : '';
+    const fecha = r.actual ? `${fmtDate(r.fecha)}${estrella} <small>actual, sin guardar</small>` : r.fecha ? fmtDate(r.fecha) + estrella : `<small>sin fecha${estrella}</small>`;
     return `<li class="${r.actual ? 'actual' : 'guardada'}"${r.actual ? '' : ` data-rev="${r.id}"`}>
       <span>${fecha}</span><span>${money(r.total, 'ARS')}</span>
       <span class="${n == null ? '' : clsDif(n)}">${n == null ? '—' : `${fmtDif(n, 'ARS')}<small>${pctDe(n, prev.total).trim()}</small>`}</span>
