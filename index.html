@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=54">
+  <link rel="stylesheet" href="styles.css?v=55">
 </head>
 <body>
   <header class="top">
@@ -39,7 +39,14 @@
 
   <main>
     <div id="tab-resumen" class="panel">
-    <section id="summary" class="summary" aria-label="Totales"></section>
+    <section id="general" class="summary" aria-label="Total general" hidden></section>
+    <section id="rev-chart-card" class="card" hidden>
+      <h2><span class="h-ico" aria-hidden="true">📈</span>Evolución <small class="h-note">(total en pesos)</small></h2>
+      <div id="rev-lectura" class="rev-lectura" aria-live="polite"></div>
+      <div id="rev-chart" class="rev-chart" role="group" tabindex="0" aria-label="Gráfico de revisiones. Usá las flechas para recorrerlas."></div>
+      <p id="rev-desde" class="rev-desde" hidden></p>
+    </section>
+    <section id="summary" class="summary" aria-label="Totales por moneda"></section>
 
     <section id="upcoming" class="card" hidden>
       <h2><span class="h-ico" aria-hidden="true">⏰</span>Próximos vencimientos</h2>
@@ -64,28 +71,11 @@
 
     <section id="revision" class="card">
       <h2><span class="h-ico" aria-hidden="true">🔍</span>Revisiones <small class="h-note">(la más reciente arriba)</small></h2>
-      <ul id="rev-hist" class="hist"></ul>
-      <div class="rev-actions">
-        <button type="button" id="btn-guardar-rev" class="primary small">Guardar la revisión de hoy</button>
-        <button type="button" id="btn-rev-manual" class="small">Cargar una anterior</button>
+      <div class="rev-botones">
+        <button type="button" id="btn-guardar-rev" class="primary">Guardar la revisión de hoy</button>
+        <button type="button" id="btn-rev-manual">Cargar una anterior</button>
       </div>
-      <form id="rev-form" class="rev-form" hidden>
-        <h3 id="rev-form-titulo" class="rev-sub">Cargar una revisión anterior</h3>
-        <div class="row">
-          <label>Fecha
-            <input id="rev-fecha" type="date" required>
-          </label>
-          <label>Total en pesos
-            <input id="rev-total" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 3.500.000" required>
-          </label>
-        </div>
-        <div class="actions">
-          <button type="button" id="rev-borrar" class="danger ghost" hidden>Eliminar</button>
-          <span class="spacer"></span>
-          <button type="button" id="rev-cancelar" class="ghost">Cancelar</button>
-          <button type="submit" class="primary">Guardar</button>
-        </div>
-      </form>
+      <div id="rev-hist"></div>
     </section>
     </div>
 
@@ -325,6 +315,24 @@
     </form>
   </dialog>
 
+  <dialog id="rev-dlg" aria-labelledby="rev-form-titulo">
+    <form id="rev-form">
+      <h2 id="rev-form-titulo">Cargar una revisión anterior</h2>
+      <label>Total en pesos
+        <input id="rev-total" class="hab-monto" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 3.500.000" required>
+      </label>
+      <label>Fecha
+        <input id="rev-fecha" type="date" required>
+      </label>
+      <div class="actions">
+        <button type="button" id="rev-borrar" class="danger ghost" hidden>Eliminar</button>
+        <span class="spacer"></span>
+        <button type="button" id="rev-cancelar" class="ghost">Cancelar</button>
+        <button type="submit" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="g-dlg" aria-labelledby="g-form-titulo">
     <form id="g-form">
       <h2 id="g-form-titulo">Nuevo gasto</h2>
@@ -344,6 +352,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=54"></script>
+  <script src="app.js?v=55"></script>
 </body>
 </html>
