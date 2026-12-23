@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=62">
+  <link rel="stylesheet" href="styles.css?v=63">
 </head>
 <body>
   <header class="top">
@@ -108,6 +108,11 @@
     <div class="acciones">
       <button type="button" id="btn-hab-nuevo" class="primary">＋ Agregar haber</button>
     </div>
+    <section id="bal-card" class="card" hidden>
+      <h2><span class="h-ico" aria-hidden="true">⚖️</span>Balance del mes <small class="h-note">(haberes menos gastos, en pesos)</small></h2>
+      <div id="bal-lectura" class="rev-lectura" aria-live="polite"></div>
+      <div id="bal-chart-card" hidden><div id="bal-chart" class="opb"></div></div>
+    </section>
     <section id="hab-chart-card" class="card" hidden>
       <h2><span class="h-ico" aria-hidden="true">📊</span>Cobrado por mes <small class="h-note">(en pesos)</small></h2>
       <div id="hab-lectura" class="rev-lectura" aria-live="polite"></div>
@@ -545,6 +550,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=62"></script>
+  <script src="app.js?v=63"></script>
 </body>
 </html>
