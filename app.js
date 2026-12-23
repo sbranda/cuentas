@@ -158,10 +158,11 @@ function interesesPesosActual() {
 function renderInteresesHist(hay) {
   const actual = interesesPesosActual();
   const filas = filasConActual(state.interesesRevisiones, actual);
-  $('#int-hist-card').hidden = !hay && !filas.length;
+  $('#int-hist-card').hidden = !filas.length;
+  $('#int-acciones').hidden = !hay && !filas.length;
   $('#int-hist').innerHTML = historialPorAnio(filas, 'int');
   $('#btn-int-guardar').hidden = actual == null;
-  $('#btn-int-guardar').textContent = filas.some(r => r.actual) ? 'Guardar la revisión de hoy' : 'Actualizar la revisión de hoy';
+  $('#btn-int-guardar').textContent = filas.some(r => r.actual) ? 'Guardar revisión de hoy' : 'Actualizar la de hoy';
   renderLinea('int', filas, { primera: 'Primera revisión', vs: 'Vs. la anterior', desde: 'Desde la primera' });
 }
 // Cuánto aporta cada plazo fijo al total en pesos, de mayor a menor y con la misma escala
@@ -291,57 +292,22 @@ function renderOpcionesMeses() {
   const total = sumaOpm(ms);
   $('#opm-total').hidden = !ms.length;
   $('#opm-total').innerHTML = `<span>Total obtenido${ms.length > 1 ? ` (${ms.length} meses)` : ''}</span><span class="${clsDif(total)}">${fmtDif(total, 'ARS')}</span>`;
-  const anios = new Map();
-  ms.forEach((m, i) => {
-    const a = (m.mes || '').slice(0, 4);
-    if (!anios.has(a)) anios.set(a, []);
-    anios.get(a).push({ m, prev: ms[i + 1] });
-  });
-  $('#opm-list').innerHTML = [...anios].map(([a, filas]) => `<section class="hab-anio">
-      <h3><span>${esc(a) || 'Sin fecha'}</span><span>${fmtDif(sumaOpm(filas.map(f => f.m)), 'ARS')}</span></h3>
-      <ul>${filas.map(({ m, prev }) => `<li><button type="button" class="hab-item" data-opm="${esc(m.id)}">
-        <span class="hab-linea"><span class="hab-nombre mes-cap">${esc(fmtMes(m.mes))}${m === mejor ? ESTRELLA : ''}</span><span class="hab-valor ${clsDif(Number(m.monto))}">${fmtDif(Number(m.monto), 'ARS')}</span></span>
-        ${m.detalle || prev ? `<span class="hab-linea"><span class="hab-fecha">${esc(m.detalle)}</span>${difOpmHtml(m, prev)}</span>` : ''}
-      </button></li>`).join('')}</ul>
-    </section>`).join('');
+  $('#opm-list').innerHTML = historialHtml('opm', ms.map((m, i) => ({ m, prev: ms[i + 1] })), f => f.m.mes, ({ m, prev }) => filaHistHtml({
+    attr: 'opm', id: m.id, titulo: `<span class="mes-cap">${esc(fmtMes(m.mes))}</span>`, max: m === mejor,
+    valor: fmtDif(Number(m.monto), 'ARS'), cls: clsDif(Number(m.monto)), nota: esc(m.detalle), dif: difOpmHtml(m, prev),
+  }), fs => fmtDif(sumaOpm(fs.map(f => f.m)), 'ARS'));
   renderOpmGrafico(ms, mejor);
   renderOpAcumulado(ms);
 }
-// Barras de los últimos 12 meses: la ganancia sube desde el cero y la pérdida baja. Un mes sin cargar queda vacío.
+// Barras de los últimos 12 meses: la ganancia sube desde el cero y la pérdida baja
 function renderOpmGrafico(ms, mejor) {
   const porMes = new Map(ms.filter(m => m.mes).map((m, i, l) => [m.mes, { m, prev: l[i + 1] }]));
-  $('#opm-chart-card').hidden = porMes.size < 2;
-  if (porMes.size < 2) { $('#opm-chart').innerHTML = ''; return; }
-  const cargados = [...porMes.keys()].sort();
-  const meses = [];
-  let [y, n] = cargados[cargados.length - 1].split('-').map(Number);
-  while (meses.length < 12) {
-    const mes = `${String(y).padStart(4, '0')}-${String(n).padStart(2, '0')}`;
-    if (mes < cargados[0]) break;
-    meses.unshift(mes);
-    if (--n === 0) { n = 12; y--; }
-  }
-  const montos = meses.map(k => Number(porMes.get(k)?.m.monto) || 0);
-  const marcas = marcasEje(Math.min(0, ...montos), Math.max(0, ...montos));
-  const v1 = marcas[marcas.length - 1], alto = v1 - marcas[0];
-  const Y = v => (v1 - v) / alto * 100;
-  $('#opm-chart').innerHTML = `<div class="rc-ejey" aria-hidden="true">${marcas.map(v => `<span style="top:${Y(v)}%">${fmtCorto.format(v)}</span>`).join('')}</div>
-    <div class="opb-area"><div class="opb-guias" aria-hidden="true">${marcas.map(v => `<i class="rc-guia${v === 0 ? ' cero' : ''}" style="top:${Y(v)}%"></i>`).join('')}</div>
-    ${meses.map((k, i) => {
-      const v = montos[i];
-      return `<button type="button" data-mes="${k}" aria-label="${fmtMes(k)}: ${porMes.has(k) ? fmtDif(v, 'ARS') : 'sin cargar'}">
-        <span class="opb-pista">${v ? `<span class="opb-barra ${clsDif(v)}" style="top:${Y(Math.max(v, 0))}%;height:${Math.abs(v) / alto * 100}%"></span>` : ''}</span>
-        <span class="hab-mes">${MESES[Number(k.slice(5)) - 1].slice(0, 3)}</span></button>`;
-    }).join('')}</div>`;
-  opmGrafico = { porMes, mejor };
-  elegirOpmMes($('#opm-chart .opb-area').lastElementChild);
-}
-let opmGrafico = null; // datos del gráfico de barras, para la lectura del mes elegido
-function elegirOpmMes(b) {
-  for (const x of document.querySelectorAll('#opm-chart [data-mes]')) x.setAttribute('aria-pressed', String(x === b));
-  const { m, prev } = opmGrafico.porMes.get(b.dataset.mes) || {};
-  $('#opm-lectura').innerHTML = `<span class="hab-linea"><span class="mes-cap">${fmtMes(b.dataset.mes)}${m && m === opmGrafico.mejor ? ESTRELLA : ''}</span><strong class="${m ? clsDif(Number(m.monto)) : ''}">${m ? fmtDif(Number(m.monto), 'ARS') : 'Sin cargar'}</strong></span>
-    <span class="hab-linea"><span class="hab-fecha">${m ? (prev ? '' : 'Primer mes') : ''}</span>${m ? difOpmHtml(m, prev) : ''}</span>`;
+  renderBarras('opm', ultimosMeses(porMes.keys()).map(k => {
+    const { m, prev } = porMes.get(k) || {};
+    const v = Number(m?.monto) || 0;
+    return { v, cls: clsDif(v), txt: mesCorto(k), aria: `${fmtMes(k)}: ${m ? fmtDif(v, 'ARS') : 'sin cargar'}`,
+      lectura: lecturaHtml(fmtMes(k) + (m && m === mejor ? ESTRELLA : ''), m ? fmtDif(v, 'ARS') : 'Sin cargar', clsDif(v), m && !prev ? 'Primer mes' : '', m ? difOpmHtml(m, prev) : '') };
+  }));
 }
 // Línea con la suma de lo obtenido hasta cada mes
 function renderOpAcumulado(ms) {
@@ -465,10 +431,11 @@ function criptoPesosActual() { return criptosConCotizacion().reduce((t, c) => t 
 function filasCripto() { return filasConActual(state.criptoSaldos, criptosConCotizacion().length ? criptoPesosActual() : null); }
 function renderCriptoHist(hayCripto) {
   const filas = filasCripto();
-  $('#cripto-hist-card').hidden = !hayCripto && !filas.length;
+  $('#cripto-hist-card').hidden = !filas.length;
+  $('#cr-acciones').hidden = !hayCripto && !filas.length;
   $('#cr-hist').innerHTML = historialPorAnio(filas, 'cr');
   $('#btn-cr-guardar').hidden = !criptosConCotizacion().length;
-  $('#btn-cr-guardar').textContent = filas.some(r => r.actual) ? 'Guardar el saldo de hoy' : 'Actualizar el saldo de hoy';
+  $('#btn-cr-guardar').textContent = filas.some(r => r.actual) ? 'Guardar saldo de hoy' : 'Actualizar el de hoy';
   renderLinea('cr', filas, { primera: 'Primer saldo', vs: 'Vs. el anterior', desde: 'Desde el primero' });
 }
 // Barra única con la parte de BTC y de ETH en el total en pesos. Con una sola moneda no hay nada que repartir.
@@ -611,19 +578,9 @@ function renderHaberes() {
   renderHabResumen(habs);
   renderHabGrafico(habs);
 
-  const anios = new Map();
-  habs.forEach((h, i) => {
-    const a = (h.fecha || '').slice(0, 4);
-    if (!anios.has(a)) anios.set(a, []);
-    anios.get(a).push({ h, prev: habs[i + 1] });
-  });
-  $('#hab-list').innerHTML = [...anios].map(([a, filas]) => `<section class="hab-anio">
-      <h3><span>${esc(a) || 'Sin fecha'}</span><span>${money(sumaHaberes(filas.map(f => f.h)), 'ARS')}</span></h3>
-      <ul>${filas.map(({ h, prev }) => `<li><button type="button" class="hab-item" data-hab="${esc(h.id)}">
-        <span class="hab-linea"><span class="hab-nombre">${esc(h.detalle || 'Haber')}</span><span class="hab-valor">${money(h.monto, 'ARS')}</span></span>
-        <span class="hab-linea"><span class="hab-fecha">${fmtDate(h.fecha)}</span>${difHaberHtml(h, prev)}</span>
-      </button></li>`).join('')}</ul>
-    </section>`).join('');
+  $('#hab-list').innerHTML = historialHtml('hab', habs.map((h, i) => ({ h, prev: habs[i + 1] })), f => f.h.fecha, ({ h, prev }) => filaHistHtml({
+    attr: 'hab', id: h.id, titulo: esc(h.detalle || 'Haber'), valor: money(h.monto, 'ARS'), nota: fmtDate(h.fecha), dif: difHaberHtml(h, prev),
+  }), fs => money(sumaHaberes(fs.map(f => f.h)), 'ARS'));
 }
 // Tarjeta principal: último haber y lo cobrado en ese año
 function renderHabResumen(habs) {
@@ -641,34 +598,20 @@ function renderHabResumen(habs) {
     fila(`Cobrado en ${esc(anio)}`, `<span>${money(total, 'ARS')}</span>`) +
     (meses > 1 ? fila(`Promedio por mes (${meses} meses)`, `<span>${money(total / meses, 'ARS')}</span>`) : '') + '</div></div>';
 }
-// Gráfico: total cobrado en cada uno de los últimos 12 meses (los meses sin haberes quedan vacíos)
+// Gráfico: total cobrado en cada uno de los últimos 12 meses
 function renderHabGrafico(habs) {
   const porMes = new Map();
-  for (const h of habs) if (h.fecha) porMes.set(h.fecha.slice(0, 7), (porMes.get(h.fecha.slice(0, 7)) || 0) + (Number(h.monto) || 0));
-  $('#hab-chart-card').hidden = porMes.size < 2;
-  if (porMes.size < 2) { $('#hab-chart').innerHTML = ''; return; }
-  const cargados = [...porMes.keys()].sort();
-  const ultimo = cargados[cargados.length - 1];
-  const meses = [];
-  let [y, m] = ultimo.split('-').map(Number);
-  while (meses.length < 12) {
-    const mes = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
-    if (mes < cargados[0]) break;
-    meses.unshift(mes);
-    if (--m === 0) { m = 12; y--; }
+  for (const h of habs) if (h.fecha) {
+    const m = porMes.get(h.fecha.slice(0, 7)) || { total: 0, n: 0 };
+    m.total += Number(h.monto) || 0;
+    m.n++;
+    porMes.set(h.fecha.slice(0, 7), m);
   }
-  const max = Math.max(...meses.map(k => porMes.get(k) || 0), 1);
-  $('#hab-chart').innerHTML = meses.map(k => {
-    const v = porMes.get(k) || 0;
-    return `<button type="button" data-mes="${k}" data-total="${v}" aria-label="${fmtMes(k)}: ${money(v, 'ARS')}">
-      <span class="hab-pista"><span class="hab-barra" style="height:${Math.max(v, 0) / max * 100}%"></span></span>
-      <span class="hab-mes">${MESES[Number(k.slice(5)) - 1].slice(0, 3)}</span></button>`;
-  }).join('');
-  elegirHabMes($('#hab-chart').lastElementChild);
-}
-function elegirHabMes(b) {
-  for (const x of $('#hab-chart').children) x.setAttribute('aria-pressed', String(x === b));
-  $('#hab-lectura').innerHTML = `<span class="mes-cap">${fmtMes(b.dataset.mes)}</span><strong>${money(b.dataset.total, 'ARS')}</strong>`;
+  renderBarras('hab', ultimosMeses(porMes.keys()).map(k => {
+    const m = porMes.get(k);
+    const txt = m ? money(m.total, 'ARS') : 'Sin cargar';
+    return { v: m?.total || 0, txt: mesCorto(k), aria: `${fmtMes(k)}: ${txt}`, lectura: lecturaHtml(fmtMes(k), txt, '', m ? (m.n === 1 ? '1 haber' : `${m.n} haberes`) : '', '') };
+  }));
 }
 function abrirHabForm(h) {
   $('#hab-form').dataset.id = h?.id || '';
@@ -697,11 +640,13 @@ function gastosOrdenados(k) {
 function htmlGastos({ id: p, titulo }) {
   return `<div id="${p}-panel" class="g-panel" data-gastos="${p}" role="tabpanel" aria-labelledby="${p}-sel">
       <section id="${p}-summary" class="summary" aria-label="${titulo}: último registro"></section>
-      <button type="button" id="btn-${p}-nuevo" class="primary hab-nuevo">＋ Agregar gasto</button>
+      <div class="acciones">
+        <button type="button" id="btn-${p}-nuevo" class="primary">＋ Agregar gasto</button>
+      </div>
       <section id="${p}-chart-card" class="card" hidden>
-        <h2><span class="h-ico" aria-hidden="true">📊</span>Evolución de los gastos</h2>
-        <div id="${p}-lectura" class="g-lectura" aria-live="polite"></div>
-        <div id="${p}-chart" class="hab-chart g-chart"></div>
+        <h2><span class="h-ico" aria-hidden="true">📊</span>Evolución <small class="h-note">(gastos en pesos)</small></h2>
+        <div id="${p}-lectura" class="rev-lectura" aria-live="polite"></div>
+        <div id="${p}-chart" class="opb"></div>
       </section>
       <section class="card">
         <h2><span class="h-ico" aria-hidden="true">🗓️</span>Historial <small class="h-note">(el más reciente arriba)</small></h2>
@@ -712,10 +657,10 @@ function htmlGastos({ id: p, titulo }) {
 }
 function gNum(v) { return v != null && v !== '' && !isNaN(Number(v)); }
 // Diferencia de gastos contra el registro anterior: gastar más se marca en rojo, gastar menos en verde.
-function gDifHtml(r, prev, cls = 'hab-valor') {
-  if (!prev || !gNum(r.total) || !gNum(prev.total)) return `<span class="${cls}">—</span>`;
+function gDifHtml(r, prev) {
+  if (!prev || !gNum(r.total) || !gNum(prev.total)) return '';
   const n = Number(r.total) - Number(prev.total);
-  return `<span class="${cls} ${clsDif(-n)}">${n ? fmtDif(n, 'ARS') : 'Sin cambios'}</span>`;
+  return `<span class="hab-dif ${clsDif(-n)}">${n ? fmtDif(n, 'ARS') : 'Sin cambios'}</span>`;
 }
 function renderGastos() {
   for (const g of GASTOS) {
@@ -726,20 +671,9 @@ function renderGastos() {
     renderGResumen(g, rs);
     renderGGrafico(p, rs);
 
-    const anios = new Map();
-    rs.forEach((r, i) => {
-      const a = (r.fecha || '').slice(0, 4);
-      if (!anios.has(a)) anios.set(a, []);
-      anios.get(a).push({ r, prev: rs[i + 1] });
-    });
-    $(`#${p}-list`).innerHTML = [...anios].map(([a, filas]) => `<section class="hab-anio">
-        <h3>${esc(a) || 'Sin fecha'}</h3>
-        <ul>${filas.map(({ r, prev }) => `<li><button type="button" class="hab-item g-item" data-g="${esc(r.id)}">
-          <span class="hab-nombre">${fmtDate(r.fecha)}</span>
-          <span class="g-dato"><small>Gastos</small><span class="hab-valor">${money(r.total, 'ARS')}</span></span>
-          <span class="g-dato"><small>Diferencia</small>${gDifHtml(r, prev)}</span>
-        </button></li>`).join('')}</ul>
-      </section>`).join('');
+    $(`#${p}-list`).innerHTML = historialHtml(p, rs.map((r, i) => ({ r, prev: rs[i + 1] })), f => f.r.fecha, ({ r, prev }) => filaHistHtml({
+      attr: 'g', id: r.id, titulo: fmtDate(r.fecha), valor: money(r.total, 'ARS'), nota: prev ? 'Diferencia' : '', dif: gDifHtml(r, prev),
+    }));
   }
 }
 // Tarjeta principal: último registro y su diferencia con el anterior
@@ -749,29 +683,15 @@ function renderGResumen({ id: p, titulo }, rs) {
   if (!ult) { $(`#${p}-summary`).innerHTML = ''; return; }
   $(`#${p}-summary`).innerHTML = `<div class="tile general haberes g-tile"><div class="label">${titulo}</div><div class="value">${money(ult.total, 'ARS')}</div>
     <div class="hab-ult">Último registro · ${fmtDate(ult.fecha)}</div>` +
-    (prev ? `<div class="sub"><span><span>Diferencia con el anterior</span>${gDifHtml(ult, prev, 'hab-dif')}</span></div>` : '') + '</div>';
+    (prev ? `<div class="sub"><span><span>Diferencia con el anterior</span>${gDifHtml(ult, prev)}</span></div>` : '') + '</div>';
 }
 // Gráfico: gastos de los últimos registros, el más nuevo a la derecha
 function renderGGrafico(p, rs) {
-  const ult = rs.filter(r => r.fecha).slice(0, G_MAX_GRAFICO).reverse();
-  $(`#${p}-chart-card`).hidden = ult.length < 2;
-  if (ult.length < 2) { $(`#${p}-chart`).innerHTML = ''; return; }
-  const max = Math.max(...ult.map(r => Number(r.total) || 0), 1);
-  $(`#${p}-chart`).innerHTML = ult.map(r => `<button type="button" data-r="${esc(r.id)}" aria-label="${fmtDate(r.fecha)}: gastos ${money(r.total, 'ARS')}">
-      <span class="hab-pista"><span class="hab-barra" style="height:${Math.max(Number(r.total) || 0, 0) / max * 100}%"></span></span>
-      <span class="hab-mes">${Number(r.fecha.slice(8))}<br>${MESES[Number(r.fecha.slice(5, 7)) - 1].slice(0, 3)}</span></button>`).join('');
-  elegirGBarra(p, $(`#${p}-chart`).lastElementChild);
-}
-function elegirGBarra(p, b) {
-  const { key: k } = GASTOS.find(g => g.id === p);
-  const rs = gastosOrdenados(k);
-  const i = rs.findIndex(x => x.id === b.dataset.r);
-  if (i < 0) return;
-  const r = rs[i];
-  for (const x of $(`#${p}-chart`).children) x.setAttribute('aria-pressed', String(x === b));
-  $(`#${p}-lectura`).innerHTML = `<span class="g-lectura-fecha">${fmtDate(r.fecha)}</span>
-    <span class="g-dato"><small>Gastos</small><span class="hab-valor">${money(r.total, 'ARS')}</span></span>
-    <span class="g-dato"><small>Diferencia</small>${gDifHtml(r, rs[i + 1])}</span>`;
+  const con = rs.filter(r => r.fecha);
+  renderBarras(p, con.slice(0, G_MAX_GRAFICO).map((r, i) => ({
+    v: r.total, txt: `${Number(r.fecha.slice(8))}<br>${mesCorto(r.fecha)}`, aria: `${fmtDate(r.fecha)}: gastos ${money(r.total, 'ARS')}`,
+    lectura: lecturaHtml(fmtDate(r.fecha), money(r.total, 'ARS'), '', con[i + 1] ? 'Diferencia' : 'Primer registro', gDifHtml(r, con[i + 1])),
+  })).reverse());
 }
 function elegirGrupoGastos(p) {
   for (const { id } of GASTOS) {
@@ -807,44 +727,9 @@ function htmlBanco({ key: k, nombre }) {
   return `<section class="card banco" data-banco="${k}">
       <h2><span class="h-ico" aria-hidden="true">🏦</span>${nombre} <small class="h-note">(cargado a mano)</small></h2>
       <ul id="${k}-list" class="cd-list"></ul>
-      <p id="${k}-empty" class="empty">Todavía no cargaste cuentas del ${nombre}. Tocá <strong>Agregar cuenta</strong> para cargar la primera.</p>
-      <div class="rev-actions">
-        <button type="button" id="${k}-nueva" class="primary small">Agregar cuenta</button>
-      </div>
-      <form id="${k}-form" class="rev-form" hidden>
-        <h3 id="${k}-form-titulo" class="rev-sub">Nueva cuenta</h3>
-        <label>Cuenta
-          <input id="${k}-nombre" autocomplete="off" placeholder="Ej: Caja de ahorro en pesos" required>
-        </label>
-        <div class="row">
-          <label>Ingresos
-            <input id="${k}-ingresos" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
-          </label>
-          <label>Egresos
-            <input id="${k}-egresos" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
-          </label>
-        </div>
-        <label>Saldo final <small>(automático: ingresos − egresos)</small>
-          <input id="${k}-saldo" type="text" readonly tabindex="-1" placeholder="0,00">
-        </label>
-        <p id="${k}-calc" class="calc" hidden></p>
-        <div class="row">
-          <label>Fecha de revisión
-            <input id="${k}-fecha" type="date">
-          </label>
-          <label>Saldo en pantalla
-            <input id="${k}-pantalla" type="text" inputmode="decimal" autocomplete="off" placeholder="Lo que muestra el banco">
-          </label>
-        </div>
-        <div class="actions">
-          <button type="button" id="${k}-borrar" class="danger ghost" hidden>Eliminar</button>
-          <span class="spacer"></span>
-          <button type="button" id="${k}-cancelar" class="ghost">Cancelar</button>
-          <button type="submit" class="primary">Guardar</button>
-        </div>
-      </form>
-    </section>
-    <section id="${k}-totales" class="summary" aria-label="Totales del ${nombre}"></section>`;
+      <p id="${k}-empty" class="empty">Todavía no cargaste cuentas del ${nombre}.</p>
+      <button type="button" id="${k}-nueva" class="cd-nueva">＋ Agregar cuenta</button>
+    </section>`;
 }
 function totalesBanco(cs) {
   const conPant = cs.filter(c => cdNum(c.pantalla) && cdSaldo(c) != null);
@@ -856,16 +741,17 @@ function totalesBanco(cs) {
     nPant: conPant.length, pant, difPant: pant - conPant.reduce((t, c) => t + cdSaldo(c), 0),
   };
 }
-function heroBanco(cls, titulo, n, d) {
-  return `<div class="tile general banco-hero ${cls}"><div class="label">${titulo} · Saldo final (ingresos − egresos) · ${n} ${n === 1 ? 'cuenta' : 'cuentas'}</div>` +
+// Tarjeta de cada banco: saldo final (ingresos − egresos) y lo que muestra el banco
+function tileBanco(k, nombre, n, d) {
+  return `<div class="tile moneda" data-moneda="${k}"><div class="label">${nombre} · ${n} ${n === 1 ? 'cuenta' : 'cuentas'}</div>` +
     `<div class="value">${money(d.ing - d.egr, 'ARS')}</div><div class="sub">` +
-    `<span><span>Total de ingresos</span><span>${money(d.ing, 'ARS')}</span></span>` +
-    `<span><span>Total de egresos</span><span>${money(d.egr, 'ARS')}</span></span>` +
+    `<span><span>Ingresos</span><span>${money(d.ing, 'ARS')}</span></span>` +
+    `<span><span>Egresos</span><span>${money(d.egr, 'ARS')}</span></span>` +
     (d.nPant ? `<span><span>Saldo en pantalla${d.nPant < n ? ` (${d.nPant} de ${n})` : ''}</span><span>${money(d.pant, 'ARS')}</span></span>` +
       `<span><span>Diferencia (pantalla − saldo final)</span>${cdDifHtml(d.difPant)}</span>` : '') +
     `</div></div>`;
 }
-function renderBanco({ key: k, nombre }) {
+function renderBanco({ key: k }) {
   const cs = state[k] || [];
   bq(k, 'empty').hidden = cs.length > 0;
   bq(k, 'list').innerHTML = cs.map(c => {
@@ -882,7 +768,6 @@ function renderBanco({ key: k, nombre }) {
         <div class="cr-filas">
           ${filaCripto('Ingresos', `<span class="cd-ing">${money(c.ingresos, 'ARS')}</span>`)}
           ${filaCripto('Egresos', `<span class="cd-egr">${money(c.egresos, 'ARS')}</span>`)}
-          ${filaCripto('Saldo final', saldoHtml, tieneSaldo ? 'destacada' : '')}
         </div>
       </div>
       <div class="cd-rev">
@@ -895,11 +780,6 @@ function renderBanco({ key: k, nombre }) {
       </div>
     </li>`;
   }).join('');
-  if (!cs.length) { bq(k, 'totales').innerHTML = ''; return; }
-  const d = totalesBanco(cs);
-  bq(k, 'totales').innerHTML = heroBanco(k, nombre, cs.length, d) +
-    `<div class="tile moneda" data-moneda="ING"><div class="label">⬆ Ingresos de todas las cuentas</div><div class="value">${money(d.ing, 'ARS')}</div></div>` +
-    `<div class="tile moneda" data-moneda="EGR"><div class="label">⬇ Egresos de todas las cuentas</div><div class="value">${money(d.egr, 'ARS')}</div></div>`;
 }
 function sumaBanco(k) {
   const cs = state[k] || [];
@@ -907,19 +787,15 @@ function sumaBanco(k) {
 }
 function renderBancos() {
   for (const b of BANCOS_MANUALES) renderBanco(b);
-  // Al final: ingresos de ambos bancos, debajo los egresos y la diferencia
-  const tot = $('#bancos-total');
-  const hay = BANCOS_MANUALES.some(b => (state[b.key] || []).length);
-  tot.hidden = !hay;
-  if (hay) {
-    const por = BANCOS_MANUALES.map(b => ({ ...b, ...sumaBanco(b.key) }));
-    const ing = por.reduce((t, b) => t + b.ing, 0), egr = por.reduce((t, b) => t + b.egr, 0);
-    const detalle = f => `<small>${por.map(b => `${b.nombre.replace('Banco ', '')} ${f(b)}`).join(' · ')}</small>`;
-    $('#bt-filas').innerHTML =
-      `<div class="bt-fila ing"><span>⬆ Ingresos de ambos bancos</span><strong>${money(ing, 'ARS')}</strong>${detalle(b => money(b.ing, 'ARS'))}</div>` +
-      `<div class="bt-fila egr"><span>⬇ Egresos de ambos bancos</span><strong>${money(egr, 'ARS')}</strong>${detalle(b => money(b.egr, 'ARS'))}</div>` +
-      `<div class="bt-fila dif ${clsDif(ing - egr)}"><span>＝ Saldo final (ingresos − egresos)</span><strong>${fmtDif(ing - egr, 'ARS')}</strong>${detalle(b => fmtDif(b.ing - b.egr, 'ARS'))}</div>`;
-  }
+  // Arriba: saldo final de ambos bancos, con los ingresos y debajo los egresos; después, una tarjeta por banco
+  const con = BANCOS_MANUALES.filter(b => (state[b.key] || []).length);
+  const hay = con.length > 0;
+  const ing = con.reduce((t, b) => t + sumaBanco(b.key).ing, 0), egr = con.reduce((t, b) => t + sumaBanco(b.key).egr, 0);
+  $('#bancos-summary').innerHTML = !hay ? '' : `<div class="tile general bancos"><div class="label">Saldo final de ambos bancos</div><div class="value">${money(ing - egr, 'ARS')}</div>
+    <div class="hab-ult">Ingresos − egresos</div><div class="sub">` +
+    `<span><span>Ingresos de ambos bancos</span><span>${money(ing, 'ARS')}</span></span>` +
+    `<span><span>Egresos de ambos bancos</span><span>${money(egr, 'ARS')}</span></span></div></div>`;
+  $('#bancos-tiles').innerHTML = con.map(b => tileBanco(b.key, b.nombre, state[b.key].length, totalesBanco(state[b.key]))).join('');
   renderBancosMeses(hay);
 }
 
@@ -932,6 +808,8 @@ function mesesOrdenados() { return [...(state.bancosMeses || [])].sort((a, b) =>
 function difMesBanco(r, k) { const d = r[k] || {}; return (Number(d.ing) || 0) - (Number(d.egr) || 0); }
 function renderBancosMeses(hayCuentas) {
   const guardados = mesesOrdenados();
+  $('#bm-acciones').hidden = !hayCuentas && !guardados.length;
+  $('#btn-bm-guardar').hidden = !hayCuentas;
   $('#bm-card').hidden = !hayCuentas && !guardados.length;
   const hoy = mesActual();
   const filas = [];
@@ -941,21 +819,29 @@ function renderBancosMeses(hayCuentas) {
     filas.push(r);
   }
   filas.push(...guardados);
-  $('#bm-list').innerHTML = filas.map(r => {
-    const total = BANCOS_MANUALES.reduce((t, b) => t + difMesBanco(r, b.key), 0);
-    const bancos = BANCOS_MANUALES.map(b => {
-      const d = r[b.key] || {};
-      const n = difMesBanco(r, b.key);
-      return `<div class="bm-banco" data-banco="${b.key}"><span>${b.nombre}<small>Ingresos ${money(d.ing, 'ARS')}</small><small>Egresos ${money(d.egr, 'ARS')}</small></span><span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span></div>`;
-    }).join('');
-    return `<li class="bm-mes${r.actual ? ' actual' : ''}"${r.actual ? '' : ` data-bm="${r.id}"`}>
-      <div class="bm-head"><span class="bm-nombre">${fmtMes(r.mes)}${r.actual ? '<small>Mes actual, sin guardar</small>' : ''}</span><span class="bm-total ${clsDif(total)}">${fmtDif(total, 'ARS')}</span></div>
-      ${bancos}
-    </li>`;
-  }).join('');
+  $('#btn-bm-guardar').textContent = guardados.some(r => r.mes === hoy) ? 'Actualizar el mes actual' : 'Guardar mes actual';
+  const totalMes = r => BANCOS_MANUALES.reduce((t, b) => t + difMesBanco(r, b.key), 0);
+  $('#bm-list').innerHTML = historialHtml('bm', filas, r => r.mes, r => {
+    const total = totalMes(r);
+    return filaHistHtml({
+      attr: r.actual ? '' : 'bm', id: r.id, titulo: `<span class="mes-cap">${fmtMes(r.mes)}</span>`, valor: fmtDif(total, 'ARS'), cls: clsDif(total),
+      nota: r.actual ? 'Mes actual, sin guardar' : '',
+      extra: BANCOS_MANUALES.map(b => {
+        const d = r[b.key] || {}, n = difMesBanco(r, b.key);
+        return `<span class="bm-banco" data-banco="${b.key}"><span>${b.nombre}<small>Ingresos ${money(d.ing, 'ARS')}</small><small>Egresos ${money(d.egr, 'ARS')}</small></span><span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span></span>`;
+      }).join(''),
+    });
+  });
+  const porMes = new Map(filas.filter(r => r.mes).map(r => [r.mes, r]));
+  renderBarras('bm', ultimosMeses(porMes.keys()).map(k => {
+    const r = porMes.get(k);
+    const v = r ? totalMes(r) : 0;
+    const txt = r ? fmtDif(v, 'ARS') : 'Sin cargar';
+    return { v, cls: clsDif(v), actual: r?.actual, txt: mesCorto(k), aria: `${fmtMes(k)}: ${txt}`,
+      lectura: lecturaHtml(fmtMes(k), txt, clsDif(v), r?.actual ? 'Mes actual, sin guardar' : r ? 'Ingresos − egresos' : '', '') };
+  }));
 }
 function abrirBmForm(r) {
-  $('#bm-form').hidden = false;
   $('#bm-form').dataset.id = r?.id || '';
   $('#bm-mes').value = r?.mes || '';
   for (const b of BANCOS_MANUALES) {
@@ -964,8 +850,8 @@ function abrirBmForm(r) {
   }
   $('#bm-borrar').hidden = !r;
   $('#bm-form-titulo').textContent = r ? 'Editar mes' : 'Cargar un mes anterior';
-  $('#bm-form').scrollIntoView({ block: 'nearest' });
-  $('#bm-mes').focus();
+  $('#bm-dlg').showModal();
+  if (!r) $('#bm-mes').focus();
 }
 function guardarMes(r) {
   state.bancosMeses = (state.bancosMeses || []).filter(x => x.id !== r.id && x.mes !== r.mes);
@@ -974,27 +860,29 @@ function guardarMes(r) {
   renderBancosMeses(BANCOS_MANUALES.some(b => (state[b.key] || []).length));
 }
 function abrirCdForm(k, c) {
-  bq(k, 'form').hidden = false;
-  bq(k, 'form').dataset.id = c?.id || '';
-  bq(k, 'nombre').value = c?.nombre || '';
-  bq(k, 'ingresos').value = c && cdNum(c.ingresos) ? montoATexto(c.ingresos) : '';
-  bq(k, 'egresos').value = c && cdNum(c.egresos) ? montoATexto(c.egresos) : '';
-  bq(k, 'fecha').value = c ? (c.fecha || '') : fmtISO(today());
-  bq(k, 'pantalla').value = c && cdNum(c.pantalla) ? montoATexto(c.pantalla) : '';
-  bq(k, 'borrar').hidden = !c;
-  bq(k, 'form-titulo').textContent = c ? 'Editar cuenta' : 'Nueva cuenta';
-  updateCdCalc(k);
-  bq(k, 'form').scrollIntoView({ block: 'nearest' });
-  bq(k, 'nombre').focus();
+  $('#cd-form').dataset.banco = k;
+  $('#cd-form').dataset.id = c?.id || '';
+  $('#cd-form-banco').textContent = BANCOS_MANUALES.find(b => b.key === k).nombre;
+  $('#cd-nombre').value = c?.nombre || '';
+  $('#cd-ingresos').value = c && cdNum(c.ingresos) ? montoATexto(c.ingresos) : '';
+  $('#cd-egresos').value = c && cdNum(c.egresos) ? montoATexto(c.egresos) : '';
+  $('#cd-fecha').value = c ? (c.fecha || '') : fmtISO(today());
+  $('#cd-pantalla').value = c && cdNum(c.pantalla) ? montoATexto(c.pantalla) : '';
+  $('#cd-borrar').hidden = !c;
+  $('#cd-form-titulo').textContent = c ? 'Editar cuenta' : 'Nueva cuenta';
+  updateCdCalc();
+  $('#cd-dlg').showModal();
+  if (!c) $('#cd-nombre').focus();
 }
-function updateCdCalc(k) {
-  // Solo compara lo cargado: saldo en pantalla − saldo final
-  const out = bq(k, 'calc');
-  bq(k, 'saldo').value = money(parseMonto(bq(k, 'ingresos').value) - parseMonto(bq(k, 'egresos').value), 'ARS');
-  const hay = bq(k, 'pantalla').value.trim();
+function updateCdCalc() {
+  // Saldo final automático y, si se cargó lo que muestra el banco, la diferencia: saldo en pantalla − saldo final
+  const saldo = parseMonto($('#cd-ingresos').value) - parseMonto($('#cd-egresos').value);
+  $('#cd-saldo').value = money(saldo, 'ARS');
+  const out = $('#cd-calc');
+  const hay = $('#cd-pantalla').value.trim();
   out.hidden = !hay;
   if (!hay) return;
-  const d = parseMonto(bq(k, 'pantalla').value) - parseMonto(bq(k, 'saldo').value);
+  const d = Math.round((parseMonto($('#cd-pantalla').value) - saldo) * 100) / 100;
   out.textContent = d === 0 ? 'El saldo final coincide con la pantalla' : `Diferencia con la pantalla: ${fmtDif(d, 'ARS')}`;
 }
 
@@ -1054,33 +942,105 @@ function filasConActual(guardadas, actual) {
   const iMax = indiceMaximo(filas);
   return filas.map((r, i) => ({ ...r, prev: filas[i + 1], max: i === iMax }));
 }
-function filasRevisiones() { return filasConActual(state.revisiones, totalGeneralPesos()); }
+// Sin conceptos cargados no hay total de hoy: no se muestra como si fuera cero
+function filasRevisiones() { return filasConActual(state.revisiones, state.conceptos.length ? totalGeneralPesos() : null); }
 const ESTRELLA = ' <span class="rev-max" role="img" aria-label="Máximo" title="El más alto">⭐</span>';
 function difRevHtml(r) {
   if (!r.prev) return '';
   const n = Number(r.total) - Number(r.prev.total);
   return `<span class="hab-dif ${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, r.prev.total) : 'Sin cambios'}</span>`;
 }
-function historialPorAnio(filas, attr) {
+// ---------- Piezas compartidas por todas las pestañas: historial por año y gráfico de barras ----------
+// Historial agrupado por año. El año más nuevo queda abierto y los demás se despliegan al tocarlos.
+const aniosAbiertos = {}; // lo que la persona abrió o cerró: { 'rev-2025': true }
+function historialHtml(p, filas, anioDe, itemHtml, sumaHtml) {
   const anios = new Map();
-  for (const r of filas) {
-    const a = (r.fecha || '').slice(0, 4);
+  for (const f of filas) {
+    const a = (anioDe(f) || '').slice(0, 4);
     if (!anios.has(a)) anios.set(a, []);
-    anios.get(a).push(r);
+    anios.get(a).push(f);
   }
-  return [...anios].map(([a, rs]) => `<section class="hab-anio">
-      <h3>${esc(a) || 'Sin fecha'}</h3>
-      <ul>${rs.map(r => {
-        const cont = `<span class="hab-linea"><span class="hab-nombre">${r.fecha ? fmtDate(r.fecha) : 'Sin fecha'}${r.max ? ESTRELLA : ''}</span><span class="hab-valor">${money(r.total, 'ARS')}</span></span>` +
-          (r.actual || r.prev ? `<span class="hab-linea"><span class="hab-fecha">${r.actual ? 'Hoy, sin guardar' : ''}</span>${difRevHtml(r)}</span>` : '');
-        return r.actual ? `<li><div class="hab-item rev-actual">${cont}</div></li>` : `<li><button type="button" class="hab-item" data-${attr}="${esc(r.id)}">${cont}</button></li>`;
-      }).join('')}</ul>
-    </section>`).join('');
+  return [...anios].map(([a, fs], i) => {
+    const k = `${p}-${a}`;
+    const n = fs.filter(f => !f.actual).length; // la fila de hoy, sin guardar, no se cuenta
+    return `<details class="hab-anio" data-anio="${esc(k)}"${aniosAbiertos[k] ?? i === 0 ? ' open' : ''}>
+      <summary><span>${esc(a) || 'Sin fecha'}</span><span>${sumaHtml ? sumaHtml(fs) : !n ? '' : n === 1 ? '1 registro' : `${n} registros`}</span></summary>
+      <ul>${fs.map(itemHtml).join('')}</ul>
+    </details>`;
+  }).join('');
+}
+// Fila de un historial: título y monto arriba, dato secundario y diferencia abajo. Sin attr no se puede tocar (la de hoy, sin guardar).
+function filaHistHtml({ attr, id, titulo, max, valor, cls = '', nota = '', dif = '', extra = '' }) {
+  const cont = `<span class="hab-linea"><span class="hab-nombre">${titulo}${max ? ESTRELLA : ''}</span><span class="hab-valor ${cls}">${valor}</span></span>` +
+    (nota || dif ? `<span class="hab-linea"><span class="hab-fecha">${nota}</span>${dif}</span>` : '') + extra;
+  return attr ? `<li><button type="button" class="hab-item" data-${attr}="${esc(id)}">${cont}</button></li>` : `<li><div class="hab-item rev-actual">${cont}</div></li>`;
+}
+document.addEventListener('click', e => {
+  const d = e.target.closest('.hab-anio > summary')?.parentElement;
+  if (d) aniosAbiertos[d.dataset.anio] = !d.open;
+});
+
+// Barras desde el cero (Haberes, Bancos, Gastos y Opciones). items: [{v, txt, aria, lectura, cls?, actual?}], el último queda elegido.
+const barras = {};
+function renderBarras(p, items) {
+  barras[p] = items;
+  $(`#${p}-chart-card`).hidden = items.length < 2;
+  if (items.length < 2) { $(`#${p}-chart`).innerHTML = ''; return; }
+  const vs = items.map(x => Number(x.v) || 0);
+  const marcas = marcasEje(Math.min(0, ...vs), Math.max(0, ...vs));
+  const v1 = marcas[marcas.length - 1], alto = v1 - marcas[0];
+  const Y = v => (v1 - v) / alto * 100;
+  $(`#${p}-chart`).innerHTML = `<div class="rc-ejey" aria-hidden="true">${marcas.map(v => `<span style="top:${Y(v)}%">${fmtCorto.format(v)}</span>`).join('')}</div>
+    <div class="opb-area"><div class="opb-guias" aria-hidden="true">${marcas.map(v => `<i class="rc-guia${v === 0 ? ' cero' : ''}" style="top:${Y(v)}%"></i>`).join('')}</div>
+    ${items.map((x, i) => `<button type="button" data-i="${i}" aria-label="${esc(x.aria)}">
+        <span class="opb-pista">${vs[i] ? `<span class="opb-barra ${x.cls || ''}${x.actual ? ' actual' : ''}" style="top:${Y(Math.max(vs[i], 0))}%;height:${Math.abs(vs[i]) / alto * 100}%"></span>` : ''}</span>
+        <span class="hab-mes">${x.txt}</span></button>`).join('')}</div>`;
+  elegirBarra(p, items.length - 1);
+}
+function elegirBarra(p, i) {
+  for (const b of document.querySelectorAll(`#${p}-chart [data-i]`)) b.setAttribute('aria-pressed', String(Number(b.dataset.i) === i));
+  $(`#${p}-lectura`).innerHTML = barras[p][i].lectura;
+}
+function escucharBarras(p) {
+  for (const ev of ['click', 'pointerover', 'focusin']) $(`#${p}-chart`).addEventListener(ev, e => {
+    const b = e.target.closest('[data-i]');
+    if (b) elegirBarra(p, Number(b.dataset.i));
+  });
+}
+function lecturaHtml(titulo, valor, cls, nota, dif) {
+  return `<span class="hab-linea"><span class="mes-cap">${titulo}</span><strong class="${cls}">${valor}</strong></span>
+    <span class="hab-linea"><span class="hab-fecha">${nota}</span>${dif}</span>`;
+}
+// Los últimos 12 meses hasta el más nuevo cargado, sin pasar del primero (un mes sin cargar queda vacío)
+function ultimosMeses(cargados) {
+  const orden = [...cargados].sort();
+  const meses = [];
+  if (!orden.length) return meses;
+  let [y, n] = orden[orden.length - 1].split('-').map(Number);
+  while (meses.length < 12) {
+    const mes = `${String(y).padStart(4, '0')}-${String(n).padStart(2, '0')}`;
+    if (mes < orden[0]) break;
+    meses.unshift(mes);
+    if (--n === 0) { n = 12; y--; }
+  }
+  return meses;
+}
+function mesCorto(mes) { return MESES[Number(mes.slice(5, 7)) - 1].slice(0, 3); }
+
+// Revisiones de Resumen, Cripto e Intereses
+function historialPorAnio(filas, attr) {
+  return historialHtml(attr, filas, r => r.fecha, r => filaHistHtml({
+    attr: r.actual ? '' : attr, id: r.id, titulo: r.fecha ? fmtDate(r.fecha) : 'Sin fecha', max: r.max, valor: money(r.total, 'ARS'),
+    nota: r.actual ? 'Hoy, sin guardar' : '', dif: difRevHtml(r),
+  }));
 }
 function renderHistorial() {
   const filas = filasRevisiones();
+  $('#revision').hidden = !filas.length;
+  $('#rev-acciones').hidden = !state.conceptos.length && !filas.length;
+  $('#btn-guardar-rev').hidden = !state.conceptos.length;
   $('#rev-hist').innerHTML = historialPorAnio(filas, 'rev');
-  $('#btn-guardar-rev').textContent = filas.some(r => r.actual) ? 'Guardar la revisión de hoy' : 'Actualizar la revisión de hoy';
+  $('#btn-guardar-rev').textContent = filas.some(r => r.actual) ? 'Guardar revisión de hoy' : 'Actualizar la de hoy';
 }
 
 // Gráfico de línea con el total de cada fecha (Resumen: 'rev', Cripto: 'cr', Intereses: 'int', Opciones: 'opa'). El eje horizontal respeta los días entre una y otra.
@@ -1173,7 +1133,7 @@ function guardarRevision(rev) {
 function renderRevision() {
   // Debajo de las revisiones no se muestra nada más (sin detalle por concepto).
   renderHistorial();
-  renderLinea('rev', filasRevisiones().filter(r => !r.actual || state.conceptos.length), { primera: 'Primera revisión', vs: 'Vs. la anterior', desde: 'Desde la primera' });
+  renderLinea('rev', filasRevisiones(), { primera: 'Primera revisión', vs: 'Vs. la anterior', desde: 'Desde la primera' });
 }
 
 // Capital inicial (Inversiones Online y Cripto): campo aparte del valor de referencia.
@@ -1278,6 +1238,7 @@ function renderList() {
   const filtro = $('#filter').value;
   const items = state.conceptos.filter(c => !filtro || c.tipo === filtro);
   $('#empty').hidden = state.conceptos.length > 0;
+  $('#filter').hidden = !state.conceptos.length;
   $('#btn-orden').hidden = state.conceptos.length < 2;
   if (state.conceptos.length < 2) ordenando = false;
   $('#btn-orden').textContent = ordenando ? 'Listo' : 'Ordenar';
@@ -1579,6 +1540,11 @@ $('#btn-delete').addEventListener('click', () => {
 });
 
 $('#btn-add').addEventListener('click', () => openForm());
+// Avisos de pestaña vacía: abren el formulario de conceptos con el tipo que corresponde
+for (const b of document.querySelectorAll('[data-nuevo]')) b.addEventListener('click', () => {
+  const tipo = b.dataset.nuevo;
+  openForm(tipo ? { tipo, moneda: TIPOS[tipo].monedas?.[0] || 'ARS' } : undefined, 'Nuevo concepto');
+});
 $('#list').addEventListener('click', e => {
   const li = e.target.closest('[data-id]');
   if (!li) return;
@@ -1681,10 +1647,6 @@ $('#opm-list').addEventListener('click', e => {
   const li = e.target.closest('[data-opm]');
   if (li) abrirOpmForm((state.opcionesMeses || []).find(m => m.id === li.dataset.opm));
 });
-for (const ev of ['click', 'pointerover', 'focusin']) $('#opm-chart').addEventListener(ev, e => {
-  const b = e.target.closest('[data-mes]');
-  if (b) elegirOpmMes(b);
-});
 $('#opm-cancelar').addEventListener('click', () => $('#opm-dlg').close());
 $('#opm-borrar').addEventListener('click', () => {
   const id = $('#opm-form').dataset.id;
@@ -1773,10 +1735,8 @@ $('#hab-list').addEventListener('click', e => {
   const b = e.target.closest('[data-hab]');
   if (b) abrirHabForm((state.haberes || []).find(h => h.id === b.dataset.hab));
 });
-for (const ev of ['click', 'pointerover', 'focusin']) $('#hab-chart').addEventListener(ev, e => {
-  const b = e.target.closest('[data-mes]');
-  if (b) elegirHabMes(b);
-});
+// Gráficos de barras: se elige una con el dedo, el mouse o el teclado
+for (const p of ['hab', 'opm']) escucharBarras(p);
 $('#hab-cancelar').addEventListener('click', () => $('#hab-dlg').close());
 $('#hab-borrar').addEventListener('click', () => {
   const id = $('#hab-form').dataset.id;
@@ -1813,10 +1773,7 @@ for (const { key: k, id: p } of GASTOS) {
     const b = e.target.closest('[data-g]');
     if (b) abrirGForm(p, (state[k] || []).find(r => r.id === b.dataset.g));
   });
-  for (const ev of ['click', 'pointerover', 'focusin']) $(`#${p}-chart`).addEventListener(ev, e => {
-    const b = e.target.closest('[data-r]');
-    if (b) elegirGBarra(p, b);
-  });
+  escucharBarras(p);
 }
 $('#g-total').dataset.dec = 2;
 $('#g-total').addEventListener('input', onMontoInput);
@@ -1847,40 +1804,32 @@ $('#g-form').addEventListener('submit', e => {
   toast('Gasto guardado');
 });
 
-// Bancos: se arma una sección por banco con sus botones y formulario
-$('#tab-bancos').innerHTML = BANCOS_MANUALES.map(htmlBanco).join('') + `
-    <section id="bancos-total" class="card bancos-total" hidden>
-      <h2><span class="h-ico" aria-hidden="true">🧮</span>Ambos bancos</h2>
-      <div id="bt-filas" class="bt-filas"></div>
+// Bancos: tarjeta de ambos, acciones, gráfico, tarjeta y cuentas de cada banco, y diferencia por mes
+$('#tab-bancos').innerHTML = `<section id="bancos-summary" class="summary" aria-label="Saldo final de ambos bancos"></section>
+    <div id="bm-acciones" class="acciones">
+      <button type="button" id="btn-bm-guardar" class="primary">Guardar mes actual</button>
+      <button type="button" id="btn-bm-manual">Cargar anterior</button>
+    </div>
+    <section id="bm-chart-card" class="card" hidden>
+      <h2><span class="h-ico" aria-hidden="true">📊</span>Evolución <small class="h-note">(diferencia de cada mes, en pesos)</small></h2>
+      <div id="bm-lectura" class="rev-lectura" aria-live="polite"></div>
+      <div id="bm-chart" class="opb"></div>
     </section>
+    <section id="bancos-tiles" class="summary" aria-label="Saldo final de cada banco"></section>
+    ${BANCOS_MANUALES.map(htmlBanco).join('')}
     <section id="bm-card" class="card" hidden>
-      <h2><span class="h-ico" aria-hidden="true">📅</span>Diferencia por mes</h2>
-      <ul id="bm-list" class="bm-list"></ul>
-      <div class="rev-actions">
-        <button type="button" id="btn-bm-guardar" class="primary small">Guardar el mes actual</button>
-        <button type="button" id="btn-bm-manual" class="small">Cargar un mes anterior</button>
-      </div>
-      <form id="bm-form" class="rev-form" hidden>
-        <h3 id="bm-form-titulo" class="rev-sub">Cargar un mes anterior</h3>
-        <label>Mes
-          <input id="bm-mes" type="month" required>
-        </label>
-        ${BANCOS_MANUALES.map(b => `<div class="row">
-          <label>${b.nombre}: ingresos
-            <input id="bm-${b.key}-ing" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
-          </label>
-          <label>${b.nombre}: egresos
-            <input id="bm-${b.key}-egr" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
-          </label>
-        </div>`).join('')}
-        <div class="actions">
-          <button type="button" id="bm-borrar" class="danger ghost" hidden>Eliminar</button>
-          <span class="spacer"></span>
-          <button type="button" id="bm-cancelar" class="ghost">Cancelar</button>
-          <button type="submit" class="primary">Guardar</button>
-        </div>
-      </form>
+      <h2><span class="h-ico" aria-hidden="true">🗓️</span>Diferencia por mes <small class="h-note">(el más reciente arriba)</small></h2>
+      <div id="bm-list"></div>
     </section>`;
+$('#bm-campos').innerHTML = BANCOS_MANUALES.map(b => `<fieldset class="pf"><legend>${b.nombre}</legend><div class="row">
+    <label>Ingresos
+      <input id="bm-${b.key}-ing" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+    </label>
+    <label>Egresos
+      <input id="bm-${b.key}-egr" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+    </label>
+  </div></fieldset>`).join('');
+escucharBarras('bm');
 // Diferencia por mes: guardar el mes actual, cargar o editar uno anterior
 for (const b of BANCOS_MANUALES) for (const t of ['ing', 'egr']) {
   const el = $(`#bm-${b.key}-${t}`);
@@ -1895,66 +1844,73 @@ $('#btn-bm-guardar').addEventListener('click', () => {
   const r = { id: prev?.id || uid(), mes };
   for (const b of BANCOS_MANUALES) r[b.key] = sumaBanco(b.key);
   guardarMes(r);
-  toast(`${fmtMes(mes)} guardado`);
+  toast('Mes guardado');
 });
 $('#btn-bm-manual').addEventListener('click', () => abrirBmForm(null));
 $('#bm-list').addEventListener('click', e => {
   const li = e.target.closest('[data-bm]');
   if (li) abrirBmForm((state.bancosMeses || []).find(r => r.id === li.dataset.bm));
 });
-$('#bm-cancelar').addEventListener('click', () => { $('#bm-form').hidden = true; });
+$('#bm-cancelar').addEventListener('click', () => $('#bm-dlg').close());
 $('#bm-borrar').addEventListener('click', () => {
   const id = $('#bm-form').dataset.id;
   if (!confirm('¿Eliminar este mes?')) return;
   state.bancosMeses = (state.bancosMeses || []).filter(r => r.id !== id);
-  $('#bm-form').hidden = true;
+  $('#bm-dlg').close();
   save();
   renderBancos();
+  toast('Mes eliminado');
 });
 $('#bm-form').addEventListener('submit', e => {
   e.preventDefault();
   if (!$('#bm-mes').value) return;
   const r = { id: $('#bm-form').dataset.id || uid(), mes: $('#bm-mes').value };
+  // Un registro por mes: si el mes ya estaba cargado, se reemplaza (preguntando antes)
+  if ((state.bancosMeses || []).some(x => x.id !== r.id && x.mes === r.mes) && !confirm(`Ya cargaste ${fmtMes(r.mes)}. ¿Reemplazarlo?`)) return;
   for (const b of BANCOS_MANUALES) r[b.key] = { ing: parseMonto($(`#bm-${b.key}-ing`).value), egr: parseMonto($(`#bm-${b.key}-egr`).value) };
-  $('#bm-form').hidden = true;
+  $('#bm-dlg').close();
   guardarMes(r);
+  toast('Mes guardado');
 });
-for (const { key: k, nombre } of BANCOS_MANUALES) {
-  for (const campo of ['ingresos', 'egresos', 'pantalla']) {
-    const el = bq(k, campo);
-    el.dataset.dec = 2;
-    el.addEventListener('input', e => { onMontoInput(e); updateCdCalc(k); });
-    el.addEventListener('blur', e => { aplicarFormato(e.target); updateCdCalc(k); });
-  }
+for (const { key: k } of BANCOS_MANUALES) {
   bq(k, 'nueva').addEventListener('click', () => abrirCdForm(k, null));
   bq(k, 'list').addEventListener('click', e => {
     const li = e.target.closest('[data-cd]');
     if (li) abrirCdForm(k, (state[k] || []).find(c => c.id === li.dataset.cd));
   });
-  bq(k, 'cancelar').addEventListener('click', () => { bq(k, 'form').hidden = true; });
-  bq(k, 'borrar').addEventListener('click', () => {
-    const id = bq(k, 'form').dataset.id;
-    if (!confirm(`¿Eliminar esta cuenta del ${nombre}?`)) return;
-    state[k] = (state[k] || []).filter(c => c.id !== id);
-    bq(k, 'form').hidden = true;
-    save();
-    renderBancos();
-  });
-  bq(k, 'form').addEventListener('submit', e => {
-    e.preventDefault();
-    const nom = bq(k, 'nombre').value.trim();
-    if (!nom) return;
-    const c = { id: bq(k, 'form').dataset.id || uid(), nombre: nom, ingresos: parseMonto(bq(k, 'ingresos').value), egresos: parseMonto(bq(k, 'egresos').value) };
-    if (bq(k, 'fecha').value) c.fecha = bq(k, 'fecha').value;
-    if (bq(k, 'pantalla').value.trim()) c.pantalla = parseMonto(bq(k, 'pantalla').value);
-    state[k] = state[k] || [];
-    const i = state[k].findIndex(x => x.id === c.id);
-    if (i >= 0) state[k][i] = c; else state[k].push(c);
-    bq(k, 'form').hidden = true;
-    save();
-    renderBancos();
-  });
 }
+for (const campo of ['ingresos', 'egresos', 'pantalla']) {
+  const el = $(`#cd-${campo}`);
+  el.dataset.dec = 2;
+  el.addEventListener('input', e => { onMontoInput(e); updateCdCalc(); });
+  el.addEventListener('blur', e => { aplicarFormato(e.target); updateCdCalc(); });
+}
+$('#cd-cancelar').addEventListener('click', () => $('#cd-dlg').close());
+$('#cd-borrar').addEventListener('click', () => {
+  const { banco: k, id } = $('#cd-form').dataset;
+  if (!confirm(`¿Eliminar esta cuenta del ${BANCOS_MANUALES.find(b => b.key === k).nombre}?`)) return;
+  state[k] = (state[k] || []).filter(c => c.id !== id);
+  $('#cd-dlg').close();
+  save();
+  renderBancos();
+  toast('Cuenta eliminada');
+});
+$('#cd-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const { banco: k, id } = $('#cd-form').dataset;
+  const nombre = $('#cd-nombre').value.trim();
+  if (!nombre) return;
+  const c = { id: id || uid(), nombre, ingresos: parseMonto($('#cd-ingresos').value), egresos: parseMonto($('#cd-egresos').value) };
+  if ($('#cd-fecha').value) c.fecha = $('#cd-fecha').value;
+  if ($('#cd-pantalla').value.trim()) c.pantalla = parseMonto($('#cd-pantalla').value);
+  state[k] = state[k] || [];
+  const i = state[k].findIndex(x => x.id === c.id);
+  if (i >= 0) state[k][i] = c; else state[k].push(c);
+  $('#cd-dlg').close();
+  save();
+  renderBancos();
+  toast('Cuenta guardada');
+});
 
 // ---------- Pestañas: Resumen / Haberes / Cripto / Bancos / Gastos / Intereses / Opciones ----------
 function mostrarPestana(nombre) {
@@ -1969,6 +1925,7 @@ function mostrarPestana(nombre) {
   $('#tab-intereses').hidden = nombre !== 'intereses';
   $('#tab-opciones').hidden = nombre !== 'opciones';
   $('#btn-add').hidden = nombre !== 'resumen';
+  $('.tabs [aria-selected="true"]').scrollIntoView({ block: 'nearest', inline: 'center' });
   if (location.hash.slice(1) !== nombre) history.replaceState(null, '', nombre === 'resumen' ? location.pathname + location.search : '#' + nombre);
   window.scrollTo(0, 0);
 }
