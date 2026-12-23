@@ -708,3 +708,17 @@ label > input.hab-monto { font-size: 1.5rem; font-weight: 700; }
 .cot-pasar p { margin: 0 0 8px; font-size: .9rem; }
 .cot-pasar button { width: 100%; min-height: 48px; border-radius: 14px; border-color: var(--accent); font-weight: 600; }
 input[name="monto"][readonly] { background: var(--accent-soft); border-color: transparent; }
+
+/* ---------- Pasar montos a "anterior" ---------- */
+.pase-texto { margin: 0; font-size: .95rem; }
+.pase-nota { white-space: pre-line; }
+.pase-lista { list-style: none; margin: 0; padding: 0; border-block: 1px solid var(--line); }
+.pase-lista li { display: grid; gap: 2px; padding: 10px 0; }
+.pase-lista li + li { border-top: 1px solid var(--line); }
+.pase-nombre { font-weight: 600; overflow-wrap: anywhere; }
+.pase-montos { display: flex; flex-wrap: wrap; gap: 2px 8px; font-variant-numeric: tabular-nums; font-size: .95rem; }
+.pase-antes { color: var(--muted); }
+.pase-ultimo { padding: 12px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
+.pase-ultimo p { margin: 0 0 8px; font-size: .9rem; }
+.pase-ultimo button { width: 100%; min-height: 44px; border-radius: 12px; }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
