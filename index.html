@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=64">
+  <link rel="stylesheet" href="styles.css?v=65">
 </head>
 <body>
   <header class="top">
@@ -36,6 +36,7 @@
     <button data-action="compartir" id="menu-compartir" hidden>Enviar copia a Drive, mail…</button>
     <button data-action="export">Descargar copia en este dispositivo</button>
     <label class="menu-item">Recuperar una copia<input type="file" id="import-file" accept="application/json,.json,text/plain,.txt" hidden></label>
+    <button data-action="bloqueo" id="menu-bloqueo" hidden>Bloquear la app con PIN</button>
     <button data-action="clear" class="danger">Borrar todos los datos</button>
   </div>
 
@@ -596,6 +597,72 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=64"></script>
+  <dialog id="bl-dlg" aria-labelledby="bl-titulo">
+    <form id="bl-form" novalidate>
+      <h2 id="bl-titulo">Bloquear la app</h2>
+      <div id="bl-activo" class="bl-activo">
+        <p id="bl-activo-texto" class="calc"></p>
+        <button type="button" id="bl-huella-btn"></button>
+        <button type="button" id="bl-cambiar">Cambiar el PIN</button>
+        <button type="button" id="bl-quitar" class="danger">Quitar el bloqueo</button>
+      </div>
+      <div id="bl-crear" class="bl-activo">
+        <p id="bl-texto" class="pase-texto">Al abrir la app, o al volver después de más de un minuto, se va a pedir el PIN.</p>
+        <label>PIN (de 4 a 6 números)
+          <input id="bl-pin" class="bl-pin" type="text" inputmode="numeric" maxlength="6" autocomplete="off">
+        </label>
+        <label>Repetí el PIN
+          <input id="bl-pin2" class="bl-pin" type="text" inputmode="numeric" maxlength="6" autocomplete="off">
+        </label>
+        <label id="bl-huella-campo" class="check"><input id="bl-huella" type="checkbox"> Entrar también con la huella o el desbloqueo del celular</label>
+        <p id="bl-error" class="calc pierde" role="alert"></p>
+        <p class="cot-estado">Si olvidás el PIN y no tenés la huella activada, la única salida es borrar los datos y recuperar una copia. <span id="bl-copia"></span></p>
+      </div>
+      <p class="cot-estado">Evita que alguien con tu celular en la mano vea tus cuentas. No cifra los datos ni las copias de seguridad.</p>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" id="bl-cancelar" class="ghost">Cancelar</button>
+        <button type="submit" id="bl-guardar" class="primary">Activar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="bl-lock" aria-labelledby="bl-lock-titulo">
+    <div id="bl-teclado" class="bl-caja">
+      <span class="bl-logo" aria-hidden="true">🔒</span>
+      <h2 id="bl-lock-titulo" tabindex="-1" autofocus>Ingresá tu PIN</h2>
+      <div id="bl-puntos" class="bl-puntos" aria-hidden="true"></div>
+      <p id="bl-lock-msg" class="bl-msg" role="alert"></p>
+      <div class="bl-teclas">
+        <button type="button" data-tecla="1">1</button>
+        <button type="button" data-tecla="2">2</button>
+        <button type="button" data-tecla="3">3</button>
+        <button type="button" data-tecla="4">4</button>
+        <button type="button" data-tecla="5">5</button>
+        <button type="button" data-tecla="6">6</button>
+        <button type="button" data-tecla="7">7</button>
+        <button type="button" data-tecla="8">8</button>
+        <button type="button" data-tecla="9">9</button>
+        <button type="button" id="bl-lock-huella" aria-label="Entrar con la huella"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M14 13.12c0 2.38 0 6.38-1 8.88M17.29 21.02c.12-.6.43-2.3.5-3.02M2 12a10 10 0 0 1 18-6M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2M8.65 22c.21-.66.45-1.32.57-2M9 6.8a6 6 0 0 1 9 5.2v2"/></svg></button>
+        <button type="button" data-tecla="0">0</button>
+        <button type="button" data-tecla="borrar" aria-label="Borrar el último número">⌫</button>
+      </div>
+      <button type="button" id="bl-olvide" class="bl-link">Olvidé el PIN</button>
+      <button type="button" id="bl-lock-cancelar" class="bl-link">Cancelar</button>
+    </div>
+    <div id="bl-olvido" class="bl-caja" hidden>
+      <h2>Olvidé el PIN</h2>
+      <p id="bl-olvido-texto"></p>
+      <div id="bl-borrado" class="bl-borrado">
+        <label>Para borrar todo, escribí BORRAR
+          <input id="bl-borrar-texto" type="text" autocomplete="off" autocapitalize="characters">
+        </label>
+        <button type="button" id="bl-borrar" disabled>Borrar los datos y empezar de nuevo</button>
+      </div>
+      <button type="button" id="bl-volver" class="bl-link">Volver</button>
+    </div>
+  </dialog>
+
+  <script src="app.js?v=65"></script>
 </body>
 </html>

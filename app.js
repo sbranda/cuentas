@@ -2572,6 +2572,9 @@ menu.addEventListener('click', e => {
   if (action === 'export' || action === 'compartir') {
     menu.hidden = true;
     if (action === 'export') descargarCopia(); else compartirCopia();
+  } else if (action === 'bloqueo') {
+    menu.hidden = true;
+    abrirBloqueoForm();
   } else if (action === 'clear') {
     menu.hidden = true;
     if (confirm('¿Borrar todos los conceptos? Esta acción no se puede deshacer. Guardá una copia antes si la necesitás.')) {
@@ -2610,6 +2613,301 @@ function toast(msg) {
   setTimeout(() => t.remove(), 2500);
 }
 
+// ---------- Bloqueo con PIN o huella ----------
+// Es una traba de pantalla: los datos siguen sin cifrar en localStorage. Se guarda aparte de los datos
+// porque es de este dispositivo: no viaja en la copia ni se pierde al recuperar una.
+const BLOQUEO_KEY = 'cuentas.bloqueo';
+const BLOQUEO_RECARGA = 'cuentas.recarga'; // sessionStorage: la app se recargó sola para actualizarse
+const BLOQUEO_ESPERA = 60000;   // al volver a la app después de este tiempo se pide de nuevo
+const BLOQUEO_INTENTOS = 5;     // cada tantos errores seguidos hay que esperar
+const BLOQUEO_PAUSA = 30000;    // primera espera; después se duplica
+const BLOQUEO_PAUSA_MAX = 900000;
+const PIN_VUELTAS = 200000;
+let bloqueo = null; // { sal, hash, largo, huella, fallos, hasta }
+try { bloqueo = JSON.parse(localStorage.getItem(BLOQUEO_KEY)); } catch (e) { /* ilegible: sin bloqueo */ }
+if (!bloqueo?.hash) bloqueo = null;
+let bloqueada = false;     // la app está tapada hasta que se ingrese el PIN o la huella
+let alConfirmar = null;    // pedido de PIN desde el menú, para cambiar o quitar el bloqueo
+let pinEscrito = '';
+let verificando = false;
+let huellaEnCurso = null;
+let salio = 0;
+const lockDlg = $('#bl-lock');
+
+function guardarBloqueo(nuevo) {
+  if (nuevo) localStorage.setItem(BLOQUEO_KEY, JSON.stringify(nuevo));
+  else localStorage.removeItem(BLOQUEO_KEY);
+  bloqueo = nuevo;
+  renderBloqueoMenu();
+}
+function aB64(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))); }
+function deB64(s) { return Uint8Array.from(atob(s), ch => ch.charCodeAt(0)); }
+async function hashPin(pin, sal) {
+  const clave = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return aB64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: PIN_VUELTAS }, clave, 256));
+}
+
+// Huella: la verifica el celular (WebAuthn). La app solo recibe si la persona pasó o no.
+async function hayHuella() {
+  try { return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { return false; }
+}
+async function registrarHuella() {
+  const cred = await navigator.credentials.create({ publicKey: {
+    rp: { name: 'Resumen de Cuentas' },
+    user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'Resumen de Cuentas', displayName: 'Resumen de Cuentas' },
+    challenge: crypto.getRandomValues(new Uint8Array(32)),
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+    timeout: 60000,
+  } });
+  return aB64(cred.rawId);
+}
+async function pedirHuella(automatico) {
+  if (!bloqueo?.huella || huellaEnCurso) return;
+  const control = huellaEnCurso = new AbortController();
+  try {
+    const cred = await navigator.credentials.get({ signal: control.signal, publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials: [{ type: 'public-key', id: deB64(bloqueo.huella), transports: ['internal'] }],
+      userVerification: 'required',
+      timeout: 60000,
+    } });
+    // Bit 2 de los flags: el celular verificó a la persona (huella, cara o patrón)
+    if (!(new Uint8Array(cred.response.authenticatorData)[32] & 4)) throw new Error('sin verificar');
+    if (huellaEnCurso === control) desbloquear();
+  } catch (e) {
+    if (huellaEnCurso === control && !automatico) mensajeLock('No se pudo leer la huella. Probá otra vez o usá el PIN.');
+  } finally {
+    if (huellaEnCurso === control) huellaEnCurso = null;
+  }
+}
+
+function mensajeLock(texto) { $('#bl-lock-msg').textContent = texto; }
+function faltaEsperar() {
+  // El tope evita quedar trabado de más si cambió la hora del celular
+  return Math.min(Math.max(0, (bloqueo?.hasta || 0) - Date.now()), BLOQUEO_PAUSA_MAX);
+}
+function renderLock() {
+  $('#bl-puntos').innerHTML = Array.from({ length: bloqueo?.largo || 4 }, (_, i) => `<i${i < pinEscrito.length ? ' class="lleno"' : ''}></i>`).join('');
+  const espera = faltaEsperar() > 0;
+  document.querySelectorAll('#bl-lock [data-tecla]').forEach(b => { b.disabled = espera; });
+}
+let relojEspera = 0;
+function contarEspera() {
+  clearTimeout(relojEspera);
+  renderLock();
+  const ms = faltaEsperar();
+  if (!lockDlg.open) return;
+  if (!ms) { mensajeLock(''); return; }
+  const s = Math.ceil(ms / 1000);
+  mensajeLock(`Muchos intentos seguidos. Esperá ${s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`}.`);
+  relojEspera = setTimeout(contarEspera, 1000);
+}
+function mostrarLock() {
+  pinEscrito = '';
+  $('#bl-teclado').hidden = false;
+  $('#bl-olvido').hidden = true;
+  $('#bl-lock-titulo').textContent = bloqueada ? 'Ingresá tu PIN' : 'Confirmá que sos vos';
+  $('#bl-lock-huella').hidden = !bloqueo.huella;
+  $('#bl-lock-cancelar').hidden = bloqueada;
+  // Al confirmar desde el menú, Atrás cancela; con la app bloqueada no hace nada
+  lockDlg.setAttribute('closedby', bloqueada ? 'none' : 'closerequest');
+  if (!lockDlg.open) lockDlg.showModal();
+  contarEspera();
+}
+function bloquear() {
+  if (!bloqueo || bloqueada) return;
+  bloqueada = true;
+  document.documentElement.classList.add('bloqueado');
+  if (alConfirmar) { alConfirmar(false); alConfirmar = null; }
+  // Cerrar y abrir la deja por encima de cualquier otra ventana abierta
+  if (lockDlg.open) lockDlg.close();
+  mostrarLock();
+  const pedir = () => { if (bloqueada) pedirHuella(true); };
+  if (document.hasFocus()) pedir(); else window.addEventListener('focus', pedir, { once: true });
+}
+function cerrarLock(ok) {
+  huellaEnCurso?.abort();
+  huellaEnCurso = null;
+  clearTimeout(relojEspera);
+  pinEscrito = '';
+  bloqueada = false;
+  document.documentElement.classList.remove('bloqueado');
+  lockDlg.close();
+  const fin = alConfirmar;
+  alConfirmar = null;
+  fin?.(ok);
+}
+function desbloquear() {
+  if (bloqueo.fallos || bloqueo.hasta) guardarBloqueo({ ...bloqueo, fallos: 0, hasta: 0 });
+  cerrarLock(true);
+}
+// Pide el PIN o la huella antes de cambiar o quitar el bloqueo
+function confirmarIdentidad() {
+  return new Promise(res => { alConfirmar = res; mostrarLock(); pedirHuella(true); });
+}
+async function teclaPin(t) {
+  if (verificando || faltaEsperar() || $('#bl-teclado').hidden) return;
+  if (t === 'borrar') pinEscrito = pinEscrito.slice(0, -1);
+  else pinEscrito += t;
+  mensajeLock('');
+  renderLock();
+  if (pinEscrito.length < bloqueo.largo) return;
+  verificando = true;
+  try {
+    const bien = await hashPin(pinEscrito, deB64(bloqueo.sal)) === bloqueo.hash;
+    if (!lockDlg.open) return; // entró con la huella mientras tanto
+    if (bien) { desbloquear(); return; }
+    const fallos = (bloqueo.fallos || 0) + 1;
+    const tandas = fallos % BLOQUEO_INTENTOS ? 0 : fallos / BLOQUEO_INTENTOS;
+    guardarBloqueo({ ...bloqueo, fallos, hasta: tandas ? Date.now() + Math.min(BLOQUEO_PAUSA * 2 ** (tandas - 1), BLOQUEO_PAUSA_MAX) : 0 });
+    pinEscrito = '';
+    contarEspera();
+    if (!tandas) mensajeLock('Ese PIN no es. Probá otra vez.');
+  } finally {
+    verificando = false;
+  }
+}
+lockDlg.addEventListener('click', e => {
+  const t = e.target.closest('[data-tecla]');
+  if (t) teclaPin(t.dataset.tecla);
+});
+lockDlg.addEventListener('keydown', e => {
+  if ($('#bl-teclado').hidden) return;
+  if (/^\d$/.test(e.key)) teclaPin(e.key);
+  else if (e.key === 'Backspace') teclaPin('borrar');
+});
+// El botón Atrás de Android no puede cerrar el bloqueo; si el navegador lo cierra igual, se vuelve a abrir
+lockDlg.addEventListener('cancel', e => {
+  e.preventDefault();
+  if (!bloqueada) cerrarLock(false);
+});
+lockDlg.addEventListener('close', () => {
+  if (lockDlg.open) return;
+  if (bloqueada) mostrarLock();
+  else if (alConfirmar) cerrarLock(false);
+});
+$('#bl-lock-cancelar').addEventListener('click', () => cerrarLock(false));
+$('#bl-lock-huella').addEventListener('click', () => { mensajeLock(''); pedirHuella(false); });
+
+// Olvidé el PIN: con la app abierta todavía se puede guardar una copia; bloqueada, solo queda borrar
+$('#bl-olvide').addEventListener('click', () => {
+  $('#bl-teclado').hidden = true;
+  $('#bl-olvido').hidden = false;
+  $('#bl-borrado').hidden = !bloqueada;
+  $('#bl-borrar-texto').value = '';
+  $('#bl-borrar').disabled = true;
+  const conHuella = bloqueo.huella ? 'Volvé y entrá con la huella: después podés poner otro PIN desde el menú ⋯. ' : '';
+  $('#bl-olvido-texto').textContent = conHuella + (bloqueada
+    ? `${conHuella ? 'Si tampoco podés con la huella,' : 'El PIN no se puede recuperar:'} hay que borrar los datos de este dispositivo y recuperar una copia. ${copia.fecha ? `Tu última copia es del ${fmtDate(copia.fecha)}.` : 'No hay registro de que hayas guardado una copia.'}`
+    : 'Antes de cerrar la app, cancelá y guardá una copia desde el menú ⋯. Así vas a poder recuperar todo.');
+});
+$('#bl-volver').addEventListener('click', mostrarLock);
+$('#bl-borrar-texto').addEventListener('input', e => { $('#bl-borrar').disabled = e.target.value.trim().toUpperCase() !== 'BORRAR'; });
+$('#bl-borrar').addEventListener('click', () => {
+  if (!bloqueada || $('#bl-borrar').disabled) return;
+  Object.keys(localStorage).filter(k => k.startsWith('cuentas.')).forEach(k => localStorage.removeItem(k));
+  location.reload();
+});
+
+// Al salir se tapa la pantalla, para que al volver no se alcance a ver nada antes del PIN
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    salio = Date.now();
+    document.documentElement.classList.toggle('tapado', !!bloqueo);
+    return;
+  }
+  const fuera = Date.now() - salio;
+  if (salio && (fuera >= BLOQUEO_ESPERA || fuera < 0)) bloquear();
+  document.documentElement.classList.remove('tapado');
+});
+// La recarga por una versión nueva llega apenas se entra: no hay que pedir el PIN dos veces
+function recordarDesbloqueo() {
+  if (bloqueo && !bloqueada) sessionStorage.setItem(BLOQUEO_RECARGA, String(Date.now()));
+}
+function recienDesbloqueada() {
+  const hace = Date.now() - Number(sessionStorage.getItem(BLOQUEO_RECARGA) || 0);
+  sessionStorage.removeItem(BLOQUEO_RECARGA);
+  return hace >= 0 && hace < 10000;
+}
+
+// Ventana para activar, cambiar o quitar
+function renderBloqueoMenu() {
+  $('#menu-bloqueo').hidden = !globalThis.crypto?.subtle;
+  $('#menu-bloqueo').textContent = bloqueo ? `Bloqueo: ${bloqueo.huella ? 'PIN y huella' : 'PIN'}` : 'Bloquear la app con PIN';
+}
+async function abrirBloqueoForm(cambiarPin) {
+  const huella = await hayHuella();
+  const crear = !bloqueo || cambiarPin === true;
+  $('#bl-titulo').textContent = cambiarPin ? 'Cambiar el PIN' : bloqueo ? 'Bloqueo de la app' : 'Bloquear la app';
+  $('#bl-activo').hidden = crear;
+  $('#bl-crear').hidden = !crear;
+  $('#bl-guardar').hidden = !crear;
+  $('#bl-guardar').textContent = cambiarPin ? 'Guardar' : 'Activar';
+  $('#bl-cancelar').textContent = crear ? 'Cancelar' : 'Cerrar';
+  $('#bl-texto').hidden = !!cambiarPin;
+  $('#bl-pin').value = $('#bl-pin2').value = '';
+  $('#bl-error').textContent = '';
+  $('#bl-huella-campo').hidden = !huella || !!bloqueo;
+  $('#bl-huella').checked = huella && !bloqueo;
+  $('#bl-copia').textContent = $('#copia-estado').textContent + '.';
+  if (bloqueo) {
+    $('#bl-activo-texto').textContent = `Activado con ${bloqueo.huella ? 'PIN y huella' : 'PIN'}. Se pide al abrir la app y al volver después de más de un minuto.`;
+    $('#bl-huella-btn').textContent = bloqueo.huella ? 'Dejar de usar la huella' : 'Entrar también con la huella';
+    $('#bl-huella-btn').hidden = !huella && !bloqueo.huella;
+  }
+  if (!$('#bl-dlg').open) $('#bl-dlg').showModal();
+  $('#bl-dlg').scrollTop = 0;
+  if (crear) $('#bl-pin').focus();
+}
+document.querySelectorAll('.bl-pin').forEach(i => i.addEventListener('input', () => { i.value = i.value.replace(/\D/g, ''); $('#bl-error').textContent = ''; }));
+$('#bl-cancelar').addEventListener('click', () => $('#bl-dlg').close());
+$('#bl-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if ($('#bl-crear').hidden || $('#bl-guardar').disabled) return;
+  const pin = $('#bl-pin').value;
+  if (!/^\d{4,6}$/.test(pin)) { $('#bl-error').textContent = 'El PIN tiene que tener de 4 a 6 números.'; return; }
+  if (pin !== $('#bl-pin2').value) { $('#bl-error').textContent = 'Los dos PIN no coinciden.'; return; }
+  $('#bl-guardar').disabled = true;
+  try {
+    const cambio = !!bloqueo;
+    const quiereHuella = !cambio && $('#bl-huella').checked;
+    const sal = crypto.getRandomValues(new Uint8Array(16));
+    const hash = await hashPin(pin, sal);
+    guardarBloqueo({ sal: aB64(sal), hash, largo: pin.length, huella: bloqueo?.huella || null, fallos: 0, hasta: 0 });
+    let msg = cambio ? 'PIN cambiado' : 'Bloqueo activado';
+    if (quiereHuella) {
+      try { guardarBloqueo({ ...bloqueo, huella: await registrarHuella() }); } catch { msg = 'Bloqueo activado solo con PIN: no se pudo agregar la huella'; }
+    }
+    $('#bl-dlg').close();
+    toast(msg);
+  } catch {
+    $('#bl-error').textContent = 'No se pudo guardar el PIN en este dispositivo.';
+  } finally {
+    $('#bl-guardar').disabled = false;
+  }
+});
+$('#bl-huella-btn').addEventListener('click', async () => {
+  if (!await confirmarIdentidad()) return;
+  if (bloqueo.huella) {
+    guardarBloqueo({ ...bloqueo, huella: null });
+    toast('Ahora se entra solo con el PIN');
+  } else {
+    try { guardarBloqueo({ ...bloqueo, huella: await registrarHuella() }); toast('Huella agregada'); } catch { toast('No se pudo agregar la huella'); }
+  }
+  $('#bl-dlg').close();
+});
+$('#bl-cambiar').addEventListener('click', async () => { if (await confirmarIdentidad()) abrirBloqueoForm(true); });
+$('#bl-quitar').addEventListener('click', async () => {
+  if (!await confirmarIdentidad()) return;
+  guardarBloqueo(null);
+  $('#bl-dlg').close();
+  toast('Bloqueo quitado');
+});
+
+renderBloqueoMenu();
+if (!recienDesbloqueada()) bloquear();
+
 // ---------- PWA ----------
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', e => {
@@ -2634,6 +2932,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!habiaControlador || recargando) return;
     recargando = true;
+    recordarDesbloqueo();
     location.reload();
   });
 }
