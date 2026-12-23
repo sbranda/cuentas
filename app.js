@@ -16,7 +16,8 @@ const TIPOS = {
   cripto_eth: { label: 'Cripto - ETH',           icon: '💎', banco: true,  pf: false, cotiz: true, monedas: ['USD'], capital: true, capPesos: true },
   inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false, cotiz: true },
   deuda_cobrar: { label: 'Deudas a cobrar',      icon: '🤝', banco: false, pf: false, cotiz: true },
-  a_cuenta:   { label: 'A cuenta',               icon: '🧾', banco: false, pf: false, cotiz: true },
+  // Ya no se ofrece para conceptos nuevos; se mantiene para que los cargados antes sigan funcionando
+  a_cuenta:   { label: 'A cuenta',               icon: '🧾', banco: false, pf: false, cotiz: true, oculto: true },
   otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false, cotiz: true },
 };
 
@@ -971,7 +972,7 @@ const F = name => form.elements[name];
 
 function fillTipos(sel) {
   sel.insertAdjacentHTML('beforeend', Object.entries(TIPOS)
-    .map(([k, t]) => `<option value="${k}">${t.icon} ${esc(t.label)}</option>`).join(''));
+    .map(([k, t]) => `<option value="${k}"${t.oculto ? ' hidden' : ''}>${t.icon} ${esc(t.label)}</option>`).join(''));
 }
 
 function syncTipo() {
