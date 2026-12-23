@@ -744,3 +744,32 @@ input[name="monto"][readonly] { background: var(--accent-soft); border-color: tr
 .meta-conceptos { display: grid; gap: 12px; max-height: 40vh; overflow-y: auto; }
 .meta-concepto { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; overflow-wrap: anywhere; }
 .meta-concepto > span + span { color: var(--muted); font-size: .85rem; }
+
+/* ---------- Bloqueo con PIN o huella ---------- */
+/* Con la app bloqueada no se ve nada más que el teclado, ni siquiera una ventana que hubiera quedado abierta */
+html.tapado body, html.bloqueado body > :not(#bl-lock) { visibility: hidden; }
+.bl-activo { display: grid; gap: 12px; }
+.bl-activo button { min-height: 48px; border-radius: 14px; font-weight: 600; }
+.bl-pin { -webkit-text-security: disc; letter-spacing: .3em; }
+#bl-lock { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; border-radius: 0; background: var(--hero); color: #fff; }
+#bl-lock[open] { display: grid; place-items: center; overflow-y: auto; }
+.bl-caja { width: min(320px, calc(100vw - 48px)); padding: 24px 0; display: grid; gap: 14px; justify-items: center; text-align: center; }
+.bl-caja h2 { margin: 0; font-size: 1.35rem; outline: none; }
+.bl-caja p { margin: 0; }
+.bl-logo { width: 60px; height: 60px; display: grid; place-items: center; font-size: 1.7rem; border-radius: 18px; background: rgba(255,255,255,.18); }
+.bl-puntos { display: flex; gap: 14px; }
+.bl-puntos i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; }
+.bl-puntos i.lleno { background: #fff; }
+.bl-msg { min-height: 2.8em; font-size: .95rem; }
+.bl-teclas { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.bl-teclas button { min-height: 64px; padding: 0; border: 0; border-radius: 20px; font-size: 1.6rem; font-weight: 600; color: #fff; background: rgba(255,255,255,.16); touch-action: manipulation; }
+.bl-teclas button:disabled { opacity: .45; }
+.bl-teclas [data-tecla="0"] { grid-column: 2; }
+.bl-teclas svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+.bl-link { min-height: 44px; border: 0; background: none; color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.bl-borrado { width: 100%; display: grid; gap: 12px; }
+.bl-borrado label { color: #fff; text-align: left; }
+.bl-borrado button { min-height: 48px; border: 0; border-radius: 14px; font-weight: 600; background: #fff; color: #b3261e; }
+.bl-borrado button:disabled { opacity: .55; }
+#bl-lock button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (max-height: 620px) { .bl-logo { display: none; } .bl-teclas button { min-height: 52px; } .bl-caja { gap: 8px; padding: 12px 0; } }

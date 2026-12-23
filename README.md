@@ -16,6 +16,7 @@ Se publica en GitHub Pages: https://sbranda.github.io/cuentas/
 - Balance del mes (en Haberes): haberes menos gastos de cada mes, con gráfico de los últimos 12. Se calcula solo.
 - Metas de ahorro (en Resumen): un objetivo en pesos o dólares, cuánto hay y cuánto falta. Lo ahorrado sale de todos los conceptos, de algunos elegidos o de un monto a mano; con fecha, calcula cuánto juntar por mes.
 - Copia de seguridad: cada 15 días, si hubo cambios, un aviso propone guardar una copia (en el celular se puede mandar a Drive o al mail). También se guarda y se recupera desde el menú ⋯.
+- Bloqueo opcional con PIN o huella (menú ⋯): se pide al abrir la app y al volver después de más de un minuto. La huella la verifica el celular con WebAuthn. Es una traba de pantalla: no cifra los datos ni las copias. Sin el PIN ni la huella, la única salida es borrar los datos y recuperar una copia.
 
 Los datos se guardan solo en el navegador (localStorage) del dispositivo. No se envían a ningún servidor (de internet solo se piden los precios), así que conviene guardar una copia fuera del dispositivo.
 
