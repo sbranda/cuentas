@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=56">
+  <link rel="stylesheet" href="styles.css?v=57">
 </head>
 <body>
   <header class="top">
@@ -132,35 +132,34 @@
 
     <div id="tab-intereses" class="panel" hidden>
     <section id="int-summary" class="summary" aria-label="Total de intereses"></section>
+    <section id="int-chart-card" class="card" hidden>
+      <h2><span class="h-ico" aria-hidden="true">📈</span>Evolución <small class="h-note">(intereses en pesos)</small></h2>
+      <div id="int-lectura" class="rev-lectura" aria-live="polite"></div>
+      <div id="int-chart" class="rev-chart" role="group" tabindex="0" aria-label="Gráfico de revisiones de intereses. Usá las flechas para recorrerlas."></div>
+      <p id="int-desde" class="rev-desde" hidden></p>
+    </section>
+    <div class="crg-par">
+    <section id="int-aporte-card" class="card" hidden>
+      <h2><span class="h-ico" aria-hidden="true">📊</span>Cuánto aporta cada uno <small class="h-note">(en pesos)</small></h2>
+      <div id="int-aporte"></div>
+    </section>
+    <section id="int-avance-card" class="card" hidden>
+      <h2><span class="h-ico" aria-hidden="true">⏳</span>Cuánto falta para cobrar</h2>
+      <div id="int-avance"></div>
+    </section>
+    </div>
     <section class="card">
       <h2><span class="h-ico" aria-hidden="true">💹</span>Intereses de plazos fijos <small class="h-note">(datos de la pestaña Resumen)</small></h2>
       <ul id="int-list" class="cripto-list"></ul>
       <p id="int-empty" class="empty">No hay plazos fijos con intereses. Cargalos en <strong>Resumen</strong> con el tipo <strong>Plazo fijo</strong> (con TNA o intereses a mano) y aparecen acá solos.</p>
     </section>
     <section id="int-hist-card" class="card">
-      <h2><span class="h-ico" aria-hidden="true">📈</span>Revisiones <small class="h-note">(la más reciente arriba)</small></h2>
-      <ul id="int-hist" class="hist"></ul>
-      <div class="rev-actions">
-        <button type="button" id="btn-int-guardar" class="primary small">Guardar la revisión de hoy</button>
-        <button type="button" id="btn-int-manual" class="small">Cargar una anterior</button>
+      <h2><span class="h-ico" aria-hidden="true">🔍</span>Revisiones <small class="h-note">(la más reciente arriba)</small></h2>
+      <div class="rev-botones">
+        <button type="button" id="btn-int-guardar" class="primary">Guardar la revisión de hoy</button>
+        <button type="button" id="btn-int-manual">Cargar una anterior</button>
       </div>
-      <form id="int-form" class="rev-form" hidden>
-        <h3 id="int-form-titulo" class="rev-sub">Cargar una revisión anterior</h3>
-        <div class="row">
-          <label>Fecha
-            <input id="int-fecha" type="date" required>
-          </label>
-          <label>Total de intereses en pesos
-            <input id="int-total" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 150.000" required>
-          </label>
-        </div>
-        <div class="actions">
-          <button type="button" id="int-borrar" class="danger ghost" hidden>Eliminar</button>
-          <span class="spacer"></span>
-          <button type="button" id="int-cancelar" class="ghost">Cancelar</button>
-          <button type="submit" class="primary">Guardar</button>
-        </div>
-      </form>
+      <div id="int-hist"></div>
     </section>
     </div>
     <div id="tab-opciones" class="panel" hidden>
@@ -351,6 +350,24 @@
     </form>
   </dialog>
 
+  <dialog id="int-dlg" aria-labelledby="int-form-titulo">
+    <form id="int-form">
+      <h2 id="int-form-titulo">Cargar una revisión anterior</h2>
+      <label>Total de intereses en pesos
+        <input id="int-total" class="hab-monto" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 150.000" required>
+      </label>
+      <label>Fecha
+        <input id="int-fecha" type="date" required>
+      </label>
+      <div class="actions">
+        <button type="button" id="int-borrar" class="danger ghost" hidden>Eliminar</button>
+        <span class="spacer"></span>
+        <button type="button" id="int-cancelar" class="ghost">Cancelar</button>
+        <button type="submit" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="g-dlg" aria-labelledby="g-form-titulo">
     <form id="g-form">
       <h2 id="g-form-titulo">Nuevo gasto</h2>
@@ -370,6 +387,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=56"></script>
+  <script src="app.js?v=57"></script>
 </body>
 </html>
