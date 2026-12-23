@@ -58,7 +58,7 @@ function normalizarPase(x) {
   const num = v => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v));
   const cambios = (Array.isArray(x?.cambios) ? x.cambios : [])
     .filter(k => k?.id && num(k.ahora) != null)
-    .map(k => ({ id: String(k.id), moneda: String(k.moneda || ''), antes: num(k.antes), ahora: num(k.ahora), ...(k.usd ? { usd: true } : {}) }));
+    .map(k => ({ id: String(k.id), moneda: String(k.moneda || ''), antes: num(k.antes), ahora: num(k.ahora), ...(k.usd ? { usd: true } : k.pesos ? { pesos: true } : {}) }));
   return cambios.length ? { fecha: /^\d{4}-\d\d-\d\d$/.test(x.fecha) ? x.fecha : '', cambios } : undefined;
 }
 
@@ -1030,10 +1030,25 @@ function difAnt(c) { return actualAnt(c) - Number(c.saldoAnterior); }
 function llevaAntUsd(c) { return c.moneda === 'USD' && antEnPesos(c); }
 function cargoAnteriorUsd(c) { return c.saldoAnteriorUsd != null && c.saldoAnteriorUsd !== '' && !isNaN(Number(c.saldoAnteriorUsd)); }
 function difAntUsd(c) { return Math.round(((Number(c.monto) || 0) - Number(c.saldoAnteriorUsd)) * 100) / 100; }
+// Moneda extranjera es al revés: saldoAnterior va en su moneda y además puede llevarlo en pesos (saldoAnteriorPesos)
+function llevaAntPesos(c) { return c.tipo === 'moneda_ext'; }
+function cargoAnteriorPesos(c) { return c.saldoAnteriorPesos != null && c.saldoAnteriorPesos !== '' && !isNaN(Number(c.saldoAnteriorPesos)); }
+function actualPesos(c) { return Math.round(enPesos(c, Number(c.monto) || 0) * 100) / 100; }
+function difAntPesos(c) { return Math.round((actualPesos(c) - Number(c.saldoAnteriorPesos)) * 100) / 100; }
 function antHtml(c) {
   const linea = (n, moneda, base) => `<small class="${clsDif(n)}">vs. anterior: ${fmtDif(n, moneda)}${pctDe(n, base)}</small>`;
-  return (tieneAnterior(c) ? linea(difAnt(c), monedaAnt(c), c.saldoAnterior) : '')
+  return (llevaAntPesos(c) && cargoAnteriorPesos(c) && tieneCotizacion(c) ? linea(difAntPesos(c), 'ARS', c.saldoAnteriorPesos) : '')
+    + (tieneAnterior(c) ? linea(difAnt(c), monedaAnt(c), c.saldoAnterior) : '')
     + (llevaAntUsd(c) && cargoAnteriorUsd(c) ? linea(difAntUsd(c), 'USD', c.saldoAnteriorUsd) : '');
+}
+function updateAntPesos() {
+  const c = readForm();
+  const out = $('#ant-pesos-calc');
+  const hay = llevaAntPesos(c) && cargoAnteriorPesos(c) && F('monto').value.trim();
+  const n = hay && tieneCotizacion(c) ? difAntPesos(c) : 0;
+  out.className = `calc ${clsDif(n)}`;
+  out.textContent = !hay ? '' : !tieneCotizacion(c) ? 'Cargá la cotización para comparar en pesos.'
+    : `Desde la revisión anterior: ${fmtDif(n, 'ARS')}${pctDe(n, c.saldoAnteriorPesos)} (en pesos: ${money(actualPesos(c), 'ARS')} vs. ${money(c.saldoAnteriorPesos, 'ARS')})`;
 }
 function updateAntUsd() {
   const c = readForm();
@@ -1064,8 +1079,9 @@ function pasePendiente() {
   const cambios = [], iguales = [], sinCotiz = [];
   for (const c of state.conceptos) {
     const propios = [];
-    if (antEnPesos(c) && !tieneCotizacion(c)) sinCotiz.push(c);
-    else propios.push({ id: c.id, moneda: monedaAnt(c), antes: cargoAnterior(c) ? Number(c.saldoAnterior) : null, ahora: Math.round(actualAnt(c) * 100) / 100 });
+    if ((antEnPesos(c) || llevaAntPesos(c)) && !tieneCotizacion(c)) sinCotiz.push(c);
+    if (llevaAntPesos(c) && tieneCotizacion(c)) propios.push({ id: c.id, moneda: 'ARS', pesos: true, antes: cargoAnteriorPesos(c) ? Number(c.saldoAnteriorPesos) : null, ahora: actualPesos(c) });
+    if (!antEnPesos(c) || tieneCotizacion(c)) propios.push({ id: c.id, moneda: monedaAnt(c), antes: cargoAnterior(c) ? Number(c.saldoAnterior) : null, ahora: Math.round(actualAnt(c) * 100) / 100 });
     if (llevaAntUsd(c)) propios.push({ id: c.id, moneda: 'USD', usd: true, antes: cargoAnteriorUsd(c) ? Number(c.saldoAnteriorUsd) : null, ahora: Math.round((Number(c.monto) || 0) * 100) / 100 });
     const nuevos = propios.filter(k => k.antes !== k.ahora);
     cambios.push(...nuevos);
@@ -1074,13 +1090,14 @@ function pasePendiente() {
   return { cambios, iguales, sinCotiz };
 }
 // Campo del concepto que toca cada cambio del pase
-function campoPase(k) { return k.usd ? 'saldoAnteriorUsd' : 'saldoAnterior'; }
+function campoPase(k) { return k.usd ? 'saldoAnteriorUsd' : k.pesos ? 'saldoAnteriorPesos' : 'saldoAnterior'; }
 // Al deshacer no se tocan los que se corrigieron a mano, cambiaron de moneda o se borraron después del pase
 function paseReversible() {
   return (state.pase?.cambios || []).filter(k => {
     const c = state.conceptos.find(x => x.id === k.id);
     if (!c) return false;
     if (k.usd) return llevaAntUsd(c) && cargoAnteriorUsd(c) && Number(c.saldoAnteriorUsd) === k.ahora;
+    if (k.pesos) return llevaAntPesos(c) && cargoAnteriorPesos(c) && Number(c.saldoAnteriorPesos) === k.ahora;
     return monedaAnt(c) === k.moneda && cargoAnterior(c) && Number(c.saldoAnterior) === k.ahora;
   });
 }
@@ -1649,6 +1666,8 @@ function syncTipo() {
   $('#cap-moneda').textContent = F('moneda').value === 'ARS' ? '' : t.capPesos ? ' en pesos' : ` en ${F('moneda').value}`;
   $('#ant-moneda').textContent = F('moneda').value === 'ARS' ? '' : antEnPesos(enPesosForm) ? ' en pesos' : F('moneda').value === 'USD' ? ' en dólares' : ` en ${F('moneda').value}`;
   form.querySelector('[data-show="ant-usd"]').hidden = !llevaAntUsd(enPesosForm);
+  form.querySelector('[data-show="ant-pesos"]').hidden = !llevaAntPesos(enPesosForm);
+  updateAntPesos();
   updateAntUsd();
   updateCap();
   updateRef();
@@ -1766,9 +1785,9 @@ function onMontoInput(e) {
   }
   aplicarFormato(el);
 }
-for (const name of ['monto', 'saldoAnterior', 'saldoAnteriorUsd', 'referencia', 'capitalInicial', 'interesManual', 'cotizacion']) {
+for (const name of ['monto', 'saldoAnterior', 'saldoAnteriorUsd', 'saldoAnteriorPesos', 'referencia', 'capitalInicial', 'interesManual', 'cotizacion']) {
   F(name).addEventListener('input', onMontoInput);
-  F(name).addEventListener('compositionend', e => { aplicarFormato(e.target); updateCalc(name); updateRef(); updateCap(); updateAnt(); updateAntUsd(); });
+  F(name).addEventListener('compositionend', e => { aplicarFormato(e.target); updateCalc(name); updateRef(); updateCap(); updateAnt(); updateAntUsd(); updateAntPesos(); });
   F(name).addEventListener('blur', e => aplicarFormato(e.target));
 }
 
@@ -1788,6 +1807,7 @@ function readForm() {
     referencia: F('referencia').value.trim() ? parseMonto(F('referencia').value) : null,
     capitalInicial: F('capitalInicial').value.trim() ? parseMonto(F('capitalInicial').value) : null,
     saldoAnterior: F('saldoAnterior').value.trim() ? parseMonto(F('saldoAnterior').value) : null,
+    saldoAnteriorPesos: F('saldoAnteriorPesos').value.trim() ? parseMonto(F('saldoAnteriorPesos').value) : null,
     saldoAnteriorUsd: F('saldoAnteriorUsd').value.trim() ? parseMonto(F('saldoAnteriorUsd').value) : null,
     fechaVenc: F('fechaVenc').value,
     renovAuto: F('renovAuto').checked,
@@ -1812,6 +1832,7 @@ function openForm(c, title) {
   F('referencia').value = cargoReferencia(data) ? montoATexto(data.referencia, refEnPesos(data) ? 2 : decDe(data.moneda)) : '';
   F('capitalInicial').value = cargoCapital(data) ? montoATexto(data.capitalInicial) : '';
   F('saldoAnterior').value = cargoAnterior(data) ? montoATexto(data.saldoAnterior, antEnPesos(data) ? 2 : decDe(data.moneda)) : '';
+  F('saldoAnteriorPesos').value = cargoAnteriorPesos(data) ? montoATexto(data.saldoAnteriorPesos) : '';
   F('saldoAnteriorUsd').value = cargoAnteriorUsd(data) ? montoATexto(data.saldoAnteriorUsd) : '';
   F('cantidad').value = Number(data.cantidad) > 0 ? montoATexto(data.cantidad, 8) : '';
   F('cotizAuto').checked = data.id ? !!data.cotizAuto : true; // los nuevos arrancan en automático; los que ya estaban, como se cargaron
@@ -1849,6 +1870,7 @@ form.addEventListener('submit', e => {
   if (c.interesManual == null) delete c.interesManual;
   if (c.referencia == null || esCripto(c)) delete c.referencia;
   if (c.saldoAnterior == null) delete c.saldoAnterior;
+  if (c.saldoAnteriorPesos == null || !llevaAntPesos(c)) delete c.saldoAnteriorPesos;
   if (c.saldoAnteriorUsd == null || !llevaAntUsd(c)) delete c.saldoAnteriorUsd;
   if (c.capitalInicial == null || !TIPOS[c.tipo].capital) delete c.capitalInicial;
   if (!TIPOS[c.tipo].cotiz || c.moneda === 'ARS' || !(c.cotizacion > 0)) delete c.cotizacion;
@@ -1881,6 +1903,7 @@ form.addEventListener('input', e => {
   if (['monto', 'capitalInicial', 'moneda', 'cotizacion'].includes(e.target.name)) updateCap();
   if (['monto', 'saldoAnterior', 'moneda', 'cotizacion'].includes(e.target.name)) updateAnt();
   if (['monto', 'saldoAnteriorUsd', 'moneda'].includes(e.target.name)) updateAntUsd();
+  if (['monto', 'saldoAnteriorPesos', 'moneda', 'cotizacion'].includes(e.target.name)) updateAntPesos();
   if (e.target.name === 'tipo') { setMonedas(e.target.value, F('moneda').value); updateRef(); }
   if (e.target.name === 'tipo' || e.target.name === 'moneda') syncTipo();
   else if (['fechaInicio', 'plazo', 'fechaVenc', 'tna', 'monto', 'interesManual', 'cotizacion'].includes(e.target.name)) updateCalc(e.target.name);
@@ -2632,7 +2655,7 @@ function syncCotizForm() {
   F('monto').readOnly = !!p;
   if (p) F('monto').value = montoATexto(Math.round(cant * p.valor * 100) / 100);
   $('#cantidad-nota').textContent = p ? `Monto automático: ${montoATexto(cant, 8)} × ${money(p.valor, 'USD')}. Para cargarlo a mano, borrá la cantidad.` : '';
-  if (v || p) { updateRef(); updateCap(); updateAnt(); updateCalc(); }
+  if (v || p) { updateRef(); updateCap(); updateAnt(); updateAntPesos(); updateCalc(); }
 }
 F('cantidad').addEventListener('input', onMontoInput);
 F('cantidad').addEventListener('compositionend', e => { aplicarFormato(e.target); syncCotizForm(); });
