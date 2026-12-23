@@ -321,6 +321,7 @@ function renderOpciones() {
 
 // ---------- Criptomonedas: muestra los conceptos BTC y ETH cargados en Resumen (no se cargan de nuevo) ----------
 const CRIPTOS = ['cripto_btc', 'cripto_eth'];
+function siglaCripto(tipo) { return tipo === 'cripto_btc' ? 'BTC' : 'ETH'; }
 function filaCripto(label, valor, cls = '') {
   return `<div class="cr-fila${cls ? ' ' + cls : ''}"><span>${label}</span><span>${valor}</span></div>`;
 }
@@ -328,41 +329,68 @@ function difCriptoHtml(n, moneda, base) {
   return `<span class="${clsDif(n)}">${fmtDif(n, moneda)}${pctDe(n, base)}</span>`;
 }
 // Historial de saldos de cripto en pesos: el actual (calculado desde Resumen) arriba y los guardados debajo,
-// cada uno con la diferencia contra el anterior, igual que en Haberes.
-function criptoPesosActual() {
-  return state.conceptos.filter(c => CRIPTOS.includes(c.tipo) && tieneCotizacion(c)).reduce((t, c) => t + montoEnPesos(c), 0);
-}
-function criptoSaldosOrdenados() {
-  return [...(state.criptoSaldos || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
-}
+// cada uno con la diferencia contra el anterior, igual que las revisiones de Resumen.
+function criptosConCotizacion() { return state.conceptos.filter(c => CRIPTOS.includes(c.tipo) && tieneCotizacion(c)); }
+function criptoPesosActual() { return criptosConCotizacion().reduce((t, c) => t + montoEnPesos(c), 0); }
+// Sin ninguna cotización no hay saldo actual en pesos: no se muestra como si fuera cero
+function filasCripto() { return filasConActual(state.criptoSaldos, criptosConCotizacion().length ? criptoPesosActual() : null); }
 function renderCriptoHist(hayCripto) {
-  const hoy = fmtISO(today());
-  const guardados = criptoSaldosOrdenados();
-  $('#cripto-hist-card').hidden = !hayCripto && !guardados.length;
-  const hayHoy = guardados.some(r => r.fecha === hoy);
-  const filas = [];
-  if (!hayHoy && hayCripto) filas.push({ actual: true, fecha: hoy, total: criptoPesosActual() });
-  filas.push(...guardados);
-  $('#cr-hist').innerHTML = `<li class="hist-head"><span>Fecha</span><span>Saldo en pesos</span><span>Diferencia</span></li>` + filas.map((r, i) => {
-    const prev = filas[i + 1];
-    const n = prev ? Number(r.total) - Number(prev.total) : null;
-    const fecha = r.actual ? `${fmtDate(r.fecha)} <small>actual, sin guardar</small>` : fmtDate(r.fecha);
-    return `<li class="${r.actual ? 'actual' : 'guardada'}"${r.actual ? '' : ` data-cr="${r.id}"`}>
-      <span>${fecha}</span><span>${money(r.total, 'ARS')}</span>
-      <span class="${n == null ? '' : clsDif(n)}">${n == null ? '—' : `${fmtDif(n, 'ARS')}<small>${pctDe(n, prev.total).trim()}</small>`}</span>
-    </li>`;
-  }).join('');
-  $('#btn-cr-guardar').hidden = !hayCripto;
-  $('#btn-cr-guardar').textContent = hayHoy ? 'Actualizar el saldo de hoy' : 'Guardar el saldo de hoy';
+  const filas = filasCripto();
+  $('#cripto-hist-card').hidden = !hayCripto && !filas.length;
+  $('#cr-hist').innerHTML = historialPorAnio(filas, 'cr');
+  $('#btn-cr-guardar').hidden = !criptosConCotizacion().length;
+  $('#btn-cr-guardar').textContent = filas.some(r => r.actual) ? 'Guardar el saldo de hoy' : 'Actualizar el saldo de hoy';
+  renderLinea('cr', filas, { primera: 'Primer saldo', vs: 'Vs. el anterior', desde: 'Desde el primero' });
+}
+// Barra única con la parte de BTC y de ETH en el total en pesos. Con una sola moneda no hay nada que repartir.
+function renderCriptoReparto() {
+  const partes = CRIPTOS.map(t => ({ t, pesos: criptosConCotizacion().filter(c => c.tipo === t).reduce((s, c) => s + montoEnPesos(c), 0) })).filter(x => x.pesos > 0);
+  const total = partes.reduce((s, x) => s + x.pesos, 0);
+  $('#cr-reparto-card').hidden = partes.length < 2;
+  $('#cr-reparto').innerHTML = partes.length < 2 ? '' : `<div class="crg-barra" aria-hidden="true">${partes.map(x => `<i data-cripto="${x.t}" style="flex-grow:${x.pesos / total}"></i>`).join('')}</div>
+    <ul class="crg-leyenda">${partes.map(x => `<li data-cripto="${x.t}"><span class="crg-nombre"><i class="crg-color" aria-hidden="true"></i>${siglaCripto(x.t)}</span>
+      <strong>${(x.pesos / total * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%</strong><span class="crg-monto">${money(x.pesos, 'ARS')}</span></li>`).join('')}</ul>`;
+}
+// Lo puesto contra lo que vale hoy, por moneda y con la misma escala. Usa el capital inicial;
+// si ningún concepto lo tiene cargado, usa el valor de referencia.
+function renderCriptoInversion() {
+  const cs = criptosConCotizacion();
+  const conCap = cs.some(tieneCapital);
+  const tiene = conCap ? tieneCapital : tieneReferencia;
+  const base = c => Number(conCap ? c.capitalInicial : c.referencia);
+  const grupos = CRIPTOS.map(t => {
+    const l = cs.filter(c => c.tipo === t && tiene(c));
+    return { t, n: l.length, base: l.reduce((s, c) => s + base(c), 0), hoy: l.reduce((s, c) => s + montoEnPesos(c), 0) };
+  }).filter(g => g.n && g.base > 0);
+  $('#cr-inv-card').hidden = !grupos.length;
+  if (!grupos.length) { $('#cr-inv').innerHTML = ''; return; }
+  const nombreBase = conCap ? 'Capital inicial' : 'Referencia';
+  $('#cr-inv-titulo').textContent = `${nombreBase} y valor de hoy`;
+  const max = Math.max(...grupos.flatMap(g => [g.base, g.hoy]));
+  const barra = (nombre, v, cls) => `<div class="crg-fila"><span>${nombre}</span><span>${money(v, 'ARS')}</span><i class="crg-pista" aria-hidden="true"><i class="${cls}" style="width:${v / max * 100}%"></i></i></div>`;
+  const faltan = state.conceptos.filter(c => CRIPTOS.includes(c.tipo)).length - grupos.reduce((s, g) => s + g.n, 0);
+  $('#cr-inv').innerHTML = grupos.map(g => {
+    const n = g.hoy - g.base;
+    return `<div class="crg-grupo" data-cripto="${g.t}"><div class="crg-tit"><span class="crg-nombre">${TIPOS[g.t].icon} ${siglaCripto(g.t)}</span><span class="hab-dif ${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, g.base) : 'Sin cambios'}</span></div>
+      ${barra(nombreBase, g.base, 'crg-base')}${barra('Valor de hoy', g.hoy, 'crg-hoy')}</div>`;
+  }).join('') + (faltan ? `<p class="crg-nota">${faltan === 1 ? 'Hay 1 concepto que no se cuenta' : `Hay ${faltan} conceptos que no se cuentan`} porque falta la cotización o ${conCap ? 'el capital inicial' : 'la referencia'}.</p>` : '');
 }
 function abrirCrForm(r) {
-  $('#cr-form').hidden = false;
   $('#cr-form').dataset.id = r?.id || '';
   $('#cr-fecha').value = r?.fecha || '';
   $('#cr-total').value = r ? montoATexto(r.total) : '';
   $('#cr-borrar').hidden = !r;
   $('#cr-form-titulo').textContent = r ? 'Editar saldo' : 'Cargar un saldo anterior';
-  $('#cr-fecha').focus();
+  $('#cr-dlg').showModal();
+  if (!r) $('#cr-total').focus();
+}
+// Cambio del total de hoy contra el último saldo guardado antes de hoy
+function difSaldoCriptoHtml() {
+  const hoy = fmtISO(today());
+  const r = criptosConCotizacion().length && porFecha(state.criptoSaldos).find(x => x.fecha && x.fecha < hoy);
+  if (!r) return '';
+  const n = Math.round((criptoPesosActual() - Number(r.total)) * 100) / 100;
+  return `<div class="sub gen-dif"><span><span class="${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, r.total) : 'Sin cambios'}</span><span>desde el ${fmtDate(r.fecha)}</span></span></div>`;
 }
 function guardarCriptoSaldo(rev) {
   state.criptoSaldos = (state.criptoSaldos || []).filter(r => r.id !== rev.id && r.fecha !== rev.fecha);
@@ -374,6 +402,8 @@ function guardarCriptoSaldo(rev) {
 function renderCripto() {
   const cs = state.conceptos.filter(c => CRIPTOS.includes(c.tipo));
   renderCriptoHist(cs.length > 0);
+  renderCriptoReparto();
+  renderCriptoInversion();
   $('#cripto-empty').hidden = cs.length > 0;
   // Totales: en pesos (solo los que tienen cotización), por moneda (BTC / ETH) y ganancias en pesos
   const tot = (lista) => {
@@ -395,19 +425,20 @@ function renderCripto() {
     (d.cap != null ? `<span><span>Ganancia / pérdida (vs. capital inicial)</span>${difCriptoHtml(d.cap, 'ARS', d.capBase)}</span>` : '') +
     (d.ant != null ? `<span><span>Vs. revisión anterior</span>${difCriptoHtml(d.ant, 'USD')}</span>` : '') +
     (d.sinCot ? `<span><span>Sin cotización (no suman en pesos)</span><span>${d.sinCot}</span></span>` : '');
-  if (!cs.length) { $('#cripto-summary').innerHTML = ''; $('#cripto-list').innerHTML = ''; return; }
+  if (!cs.length) { $('#cripto-summary').innerHTML = ''; $('#cripto-monedas').innerHTML = ''; $('#cripto-list').innerHTML = ''; return; }
   const g = tot(cs);
   const totalGen = totalGeneralPesos();
   const parte = totalGen ? `<span><span>Parte del total general</span><span>${(g.pesos / totalGen * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%</span></span>` : '';
-  const hero = `<div class="tile general cripto"><div class="label">Total cripto en pesos</div><div class="value">${money(g.pesos, 'ARS')}</div><div class="sub">` +
+  const hero = `<div class="tile general cripto"><div class="label">Total cripto en pesos</div><div class="value">${money(g.pesos, 'ARS')}</div>${difSaldoCriptoHtml()}<div class="sub">` +
     `<span><span>En dólares</span><span>${money(g.usd, 'USD')}</span></span>${parte}${subs(g)}</div></div>`;
   const porMoneda = CRIPTOS.filter(t => cs.some(c => c.tipo === t)).map(t => {
     const d = tot(cs.filter(c => c.tipo === t));
-    const sigla = t === 'cripto_btc' ? 'BTC' : 'ETH';
+    const sigla = siglaCripto(t);
     return `<div class="tile moneda" data-moneda="${sigla}"><div class="label">${TIPOS[t].icon} ${sigla}</div><div class="value">${money(d.usd, 'USD')}</div><div class="sub">` +
       `<span><span>En pesos (a cotización)</span><span>≈ ${money(d.pesos, 'ARS')}</span></span>${subs(d)}</div></div>`;
   }).join('');
-  $('#cripto-summary').innerHTML = hero + porMoneda;
+  $('#cripto-summary').innerHTML = hero;
+  $('#cripto-monedas').innerHTML = porMoneda;
 
   $('#cripto-list').innerHTML = cs.map(c => {
     const t = TIPOS[c.tipo];
@@ -873,9 +904,8 @@ function totalGeneralPesos() {
 // ---------- Historial de revisiones ----------
 // Cada revisión guarda la fecha y el total general en pesos. Se muestran de la más nueva a la más vieja,
 // cada una con la diferencia contra la anterior. La de hoy se guarda con el botón; las viejas se pueden cargar a mano.
-function revisionesOrdenadas() {
-  return [...(state.revisiones || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
-}
+function porFecha(guardadas) { return [...(guardadas || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')); }
+function revisionesOrdenadas() { return porFecha(state.revisiones); }
 function ultimaRevisionAntesDeHoy() {
   const hoy = fmtISO(today());
   return revisionesOrdenadas().find(r => !r.fecha || r.fecha < hoy) || null;
@@ -886,43 +916,47 @@ function indiceMaximo(filas) {
   const cent = r => Math.round(Number(r.total) * 100);
   return filas.reduce((m, r, i) => (cent(r) >= cent(filas[m]) ? i : m), 0);
 }
-// Revisiones guardadas más la actual (si hoy todavía no se guardó), de la más nueva a la más vieja
-function filasRevisiones() {
+// Guardadas más la actual (si hoy todavía no se guardó), de la más nueva a la más vieja.
+// Lo usan Resumen (revisiones) y Cripto (saldos). Con actual = null no se agrega la fila de hoy.
+function filasConActual(guardadas, actual) {
   const hoy = fmtISO(today());
-  const filas = revisionesOrdenadas();
-  if (!filas.some(r => r.fecha === hoy)) filas.unshift({ actual: true, fecha: hoy, total: totalGeneralPesos() });
+  const filas = porFecha(guardadas);
+  if (actual != null && !filas.some(r => r.fecha === hoy)) filas.unshift({ actual: true, fecha: hoy, total: actual });
   const iMax = indiceMaximo(filas);
   return filas.map((r, i) => ({ ...r, prev: filas[i + 1], max: i === iMax }));
 }
-const ESTRELLA = ' <span class="rev-max" role="img" aria-label="Máximo" title="Máximo de las revisiones">⭐</span>';
+function filasRevisiones() { return filasConActual(state.revisiones, totalGeneralPesos()); }
+const ESTRELLA = ' <span class="rev-max" role="img" aria-label="Máximo" title="El más alto">⭐</span>';
 function difRevHtml(r) {
   if (!r.prev) return '';
   const n = Number(r.total) - Number(r.prev.total);
   return `<span class="hab-dif ${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, r.prev.total) : 'Sin cambios'}</span>`;
 }
-function renderHistorial() {
-  const filas = filasRevisiones();
+function historialPorAnio(filas, attr) {
   const anios = new Map();
   for (const r of filas) {
     const a = (r.fecha || '').slice(0, 4);
     if (!anios.has(a)) anios.set(a, []);
     anios.get(a).push(r);
   }
-  $('#rev-hist').innerHTML = [...anios].map(([a, rs]) => `<section class="hab-anio">
+  return [...anios].map(([a, rs]) => `<section class="hab-anio">
       <h3>${esc(a) || 'Sin fecha'}</h3>
       <ul>${rs.map(r => {
         const cont = `<span class="hab-linea"><span class="hab-nombre">${r.fecha ? fmtDate(r.fecha) : 'Sin fecha'}${r.max ? ESTRELLA : ''}</span><span class="hab-valor">${money(r.total, 'ARS')}</span></span>` +
           (r.actual || r.prev ? `<span class="hab-linea"><span class="hab-fecha">${r.actual ? 'Hoy, sin guardar' : ''}</span>${difRevHtml(r)}</span>` : '');
-        return r.actual ? `<li><div class="hab-item rev-actual">${cont}</div></li>` : `<li><button type="button" class="hab-item" data-rev="${esc(r.id)}">${cont}</button></li>`;
+        return r.actual ? `<li><div class="hab-item rev-actual">${cont}</div></li>` : `<li><button type="button" class="hab-item" data-${attr}="${esc(r.id)}">${cont}</button></li>`;
       }).join('')}</ul>
     </section>`).join('');
+}
+function renderHistorial() {
+  const filas = filasRevisiones();
+  $('#rev-hist').innerHTML = historialPorAnio(filas, 'rev');
   $('#btn-guardar-rev').textContent = filas.some(r => r.actual) ? 'Guardar la revisión de hoy' : 'Actualizar la revisión de hoy';
 }
 
-// Gráfico: línea con el total de cada revisión. El eje horizontal respeta los días entre una y otra.
+// Gráfico de línea con el total de cada fecha (Resumen: 'rev', Cripto: 'cr'). El eje horizontal respeta los días entre una y otra.
 // La actual sin guardar va con el punto hueco. El eje vertical no arranca en cero para que se noten los cambios.
-let revPuntos = [];
-let revElegida = 0;
+const lineas = {}; // por gráfico: { puntos, elegida, textos }
 function marcasEje(min, max) {
   if (min === max) { const m = Math.abs(min) * .05 || 1; min -= m; max += m; }
   const bruto = (max - min) / 3;
@@ -945,12 +979,11 @@ function marcasFecha(t0, t1) {
   });
 }
 const fmtCorto = new Intl.NumberFormat('es-AR', { notation: 'compact', maximumFractionDigits: 2 });
-function renderRevGrafico() {
-  revPuntos = filasRevisiones().filter(r => r.fecha && (!r.actual || state.conceptos.length))
-    .sort((a, b) => a.fecha.localeCompare(b.fecha));
-  const ps = revPuntos;
-  $('#rev-chart-card').hidden = ps.length < 2;
-  if (ps.length < 2) { $('#rev-chart').innerHTML = ''; return; }
+function renderLinea(p, filas, textos) {
+  const ps = filas.filter(r => r.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  lineas[p] = { puntos: ps, elegida: 0, textos };
+  $(`#${p}-chart-card`).hidden = ps.length < 2;
+  if (ps.length < 2) { $(`#${p}-chart`).innerHTML = ''; return; }
   const t0 = parseDate(ps[0].fecha), t1 = parseDate(ps[ps.length - 1].fecha);
   const totales = ps.map(r => Number(r.total) || 0);
   const marcas = marcasEje(Math.min(...totales), Math.max(...totales));
@@ -961,11 +994,11 @@ function renderRevGrafico() {
   const tramo = rs => `M${rs.map(r => `${r.x.toFixed(2)} ${r.y.toFixed(2)}`).join('L')}`;
   const guardadas = ps.filter(r => !r.actual);
   const iAct = ps.findIndex(r => r.actual);
-  $('#rev-chart').classList.toggle('muchas', ps.length > 20);
-  $('#rev-chart').innerHTML = `<div class="rc-ejey" aria-hidden="true">${marcas.map(v => `<span style="top:${Y(v)}%">${fmtCorto.format(v)}</span>`).join('')}</div>
+  $(`#${p}-chart`).classList.toggle('muchas', ps.length > 20);
+  $(`#${p}-chart`).innerHTML = `<div class="rc-ejey" aria-hidden="true">${marcas.map(v => `<span style="top:${Y(v)}%">${fmtCorto.format(v)}</span>`).join('')}</div>
     <div class="rc-area">
       ${marcas.map(v => `<i class="rc-guia" style="top:${Y(v)}%"></i>`).join('')}
-      <i id="rc-cursor" class="rc-cursor"></i>
+      <i class="rc-cursor"></i>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         ${guardadas.length > 1 ? `<path d="${tramo(guardadas)}"/>` : ''}
         ${iAct > 0 ? `<path class="rc-sin-guardar" d="${tramo(ps.slice(iAct - 1, iAct + 1))}"/>` : ''}
@@ -975,18 +1008,18 @@ function renderRevGrafico() {
       ${marcasFecha(t0, t1).map(({ t, txt }) => `<span class="rc-fecha" aria-hidden="true" style="left:${X(t)}%">${txt}</span>`).join('')}
     </div>`;
   const ini = ps[0], n = totales[totales.length - 1] - totales[0];
-  $('#rev-desde').hidden = ps.length < 3;
-  $('#rev-desde').innerHTML = `<span>Desde la primera (${fmtDate(ini.fecha)})</span><span class="hab-dif ${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, ini.total) : 'Sin cambios'}</span>`;
-  elegirRevision(ps.length - 1);
+  $(`#${p}-desde`).hidden = ps.length < 3;
+  $(`#${p}-desde`).innerHTML = `<span>${textos.desde} (${fmtDate(ini.fecha)})</span><span class="hab-dif ${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, ini.total) : 'Sin cambios'}</span>`;
+  elegirPunto(p, ps.length - 1);
 }
-function elegirRevision(i) {
-  const r = revPuntos[i];
+function elegirPunto(p, i) {
+  const r = lineas[p].puntos[i];
   if (!r) return;
-  revElegida = i;
-  document.querySelectorAll('#rev-chart .rc-punto').forEach((p, j) => p.classList.toggle('elegida', j === i));
-  $('#rc-cursor').style.left = `${r.x}%`;
-  $('#rev-lectura').innerHTML = `<span class="hab-linea"><span>${fmtDate(r.fecha)}${r.max ? ESTRELLA : ''}</span><strong>${money(r.total, 'ARS')}</strong></span>
-    <span class="hab-linea"><span class="hab-fecha">${r.actual ? 'Hoy, sin guardar' : r.prev ? 'Vs. la anterior' : 'Primera revisión'}</span>${difRevHtml(r)}</span>`;
+  lineas[p].elegida = i;
+  document.querySelectorAll(`#${p}-chart .rc-punto`).forEach((el, j) => el.classList.toggle('elegida', j === i));
+  $(`#${p}-chart .rc-cursor`).style.left = `${r.x}%`;
+  $(`#${p}-lectura`).innerHTML = `<span class="hab-linea"><span>${fmtDate(r.fecha)}${r.max ? ESTRELLA : ''}</span><strong>${money(r.total, 'ARS')}</strong></span>
+    <span class="hab-linea"><span class="hab-fecha">${r.actual ? 'Hoy, sin guardar' : r.prev ? lineas[p].textos.vs : lineas[p].textos.primera}</span>${difRevHtml(r)}</span>`;
 }
 function abrirRevForm(r) {
   $('#rev-form').dataset.id = r?.id || '';
@@ -1007,7 +1040,7 @@ function guardarRevision(rev) {
 function renderRevision() {
   // Debajo de las revisiones no se muestra nada más (sin detalle por concepto).
   renderHistorial();
-  renderRevGrafico();
+  renderLinea('rev', filasRevisiones().filter(r => !r.actual || state.conceptos.length), { primera: 'Primera revisión', vs: 'Vs. la anterior', desde: 'Desde la primera' });
 }
 
 // Capital inicial (Inversiones Online y Cripto): campo aparte del valor de referencia.
@@ -1449,20 +1482,22 @@ $('#cr-hist').addEventListener('click', e => {
   const li = e.target.closest('[data-cr]');
   if (li) abrirCrForm((state.criptoSaldos || []).find(r => r.id === li.dataset.cr));
 });
-$('#cr-cancelar').addEventListener('click', () => { $('#cr-form').hidden = true; });
+$('#cr-cancelar').addEventListener('click', () => $('#cr-dlg').close());
 $('#cr-borrar').addEventListener('click', () => {
   const id = $('#cr-form').dataset.id;
   if (!confirm('¿Eliminar este saldo?')) return;
   state.criptoSaldos = (state.criptoSaldos || []).filter(r => r.id !== id);
-  $('#cr-form').hidden = true;
+  $('#cr-dlg').close();
   save();
   render();
+  toast('Saldo eliminado');
 });
 $('#cr-form').addEventListener('submit', e => {
   e.preventDefault();
   if (!$('#cr-fecha').value || !$('#cr-total').value.trim()) return;
   guardarCriptoSaldo({ id: $('#cr-form').dataset.id || uid(), fecha: $('#cr-fecha').value, total: parseMonto($('#cr-total').value) });
-  $('#cr-form').hidden = true;
+  $('#cr-dlg').close();
+  toast('Saldo guardado');
 });
 
 // Intereses: revisiones (total de intereses en pesos)
@@ -1566,20 +1601,25 @@ $('#rev-form').addEventListener('submit', e => {
   $('#rev-dlg').close();
   toast('Revisión guardada');
 });
-// Gráfico de revisiones: se elige el punto más cercano al dedo o al mouse, o con las flechas
-for (const ev of ['pointerdown', 'pointermove']) $('#rev-chart').addEventListener(ev, e => {
-  const area = $('#rev-chart .rc-area')?.getBoundingClientRect();
-  if (!area?.width) return;
-  const x = (e.clientX - area.left) / area.width * 100;
-  const i = revPuntos.reduce((m, r, j) => (Math.abs(r.x - x) < Math.abs(revPuntos[m].x - x) ? j : m), 0);
-  if (i !== revElegida) elegirRevision(i);
-});
-$('#rev-chart').addEventListener('keydown', e => {
-  const i = { ArrowLeft: revElegida - 1, ArrowRight: revElegida + 1, Home: 0, End: revPuntos.length - 1 }[e.key];
-  if (i == null) return;
-  e.preventDefault();
-  elegirRevision(Math.min(Math.max(i, 0), revPuntos.length - 1));
-});
+// Gráficos de línea: se elige el punto más cercano al dedo o al mouse, o con las flechas
+for (const p of ['rev', 'cr']) {
+  const graf = $(`#${p}-chart`);
+  for (const ev of ['pointerdown', 'pointermove']) graf.addEventListener(ev, e => {
+    const area = graf.querySelector('.rc-area')?.getBoundingClientRect();
+    if (!area?.width) return;
+    const { puntos, elegida } = lineas[p];
+    const x = (e.clientX - area.left) / area.width * 100;
+    const i = puntos.reduce((m, r, j) => (Math.abs(r.x - x) < Math.abs(puntos[m].x - x) ? j : m), 0);
+    if (i !== elegida) elegirPunto(p, i);
+  });
+  graf.addEventListener('keydown', e => {
+    const { puntos, elegida } = lineas[p];
+    const i = { ArrowLeft: elegida - 1, ArrowRight: elegida + 1, Home: 0, End: puntos.length - 1 }[e.key];
+    if (i == null) return;
+    e.preventDefault();
+    elegirPunto(p, Math.min(Math.max(i, 0), puntos.length - 1));
+  });
+}
 
 // Haberes: botones y formulario
 $('#hab-monto').dataset.dec = 2;
