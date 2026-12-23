@@ -12,6 +12,7 @@ Se publica en GitHub Pages: https://sbranda.github.io/cuentas/
 - Botón **Renovar** en cada vencimiento: arranca un período nuevo desde la fecha de vencimiento (sumando intereses si corresponde) y guarda el período anterior en el historial.
 - Saldo de la revisión anterior (opcional, por concepto): muestra la diferencia con el monto actual y, al final, una comparación con anterior, actual y diferencia de cada concepto, totales por moneda y total general en pesos.
 - Botón **Pasar montos a “anterior”**: al cerrar una revisión, copia el monto actual de cada concepto a su saldo anterior (mostrando antes qué cambia), guarda la revisión de hoy y se puede deshacer.
+- Resumen muestra primero el total, lo que vence en 7 días o menos y los conceptos. Evolución, metas, totales por moneda, cotizaciones, otros vencimientos y revisiones van plegados, cada uno con un dato a la vista.
 - Cotizaciones: trae de internet el dólar (oficial, blue, MEP, CCL o cripto) y el euro desde DolarApi, y BTC y ETH desde Coinbase. Cada concepto elige si se actualiza solo o usa una cotización fija, y cualquier valor se puede corregir a mano. En cripto se puede cargar la cantidad de monedas para que el monto se calcule solo.
 - Balance del mes (en Haberes): haberes menos gastos de cada mes, con gráfico de los últimos 12. Se calcula solo.
 - Metas de ahorro (en Resumen): un objetivo en pesos o dólares, cuánto hay y cuánto falta. Lo ahorrado sale de todos los conceptos, de algunos elegidos o de un monto a mano; con fecha, calcula cuánto juntar por mes.

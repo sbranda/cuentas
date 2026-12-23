@@ -773,3 +773,20 @@ html.tapado body, html.bloqueado body > :not(#bl-lock) { visibility: hidden; }
 .bl-borrado button:disabled { opacity: .55; }
 #bl-lock button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (max-height: 620px) { .bl-logo { display: none; } .bl-teclas button { min-height: 52px; } .bl-caja { gap: 8px; padding: 12px 0; } }
+
+/* ---------- Resumen: secciones plegadas ---------- */
+.pliegues { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.pliegue { padding: 0 18px; }
+.pliegue[open] { padding-bottom: 18px; }
+.pliegue > summary { display: flex; align-items: center; gap: 10px; min-height: 60px; margin: 0 -18px; padding: 12px 18px; cursor: pointer; list-style: none; border-radius: var(--radius); }
+.pliegue > summary::-webkit-details-marker { display: none; }
+.pliegue > summary h2 { flex: 1; min-width: 0; margin: 0; }
+.pliegue > summary .h-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pliegue > summary .h-note.meta-aviso { color: var(--warn); white-space: normal; }
+.pliegue > summary .gana { color: var(--gain); }
+.pliegue > summary .pierde { color: var(--danger); }
+.pliegue > summary::after { content: "▾"; flex: none; color: var(--muted); transition: transform .15s; transform: rotate(-90deg); }
+.pliegue[open] > summary::after { transform: none; }
+.pliegue > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#metas-ayuda { margin-bottom: 4px; }
+#revision > .acciones { margin-bottom: 14px; }
