@@ -479,7 +479,9 @@ function renderOpciones() {
         : filaCripto('Cotización', '<span class="sin-cotiz">Falta cotización</span>')) : '',
       ext && cot ? filaCripto('En pesos', money(montoEnPesos(c), 'ARS'), 'destacada') : '',
       tieneReferencia(c) ? filaCripto('Vs. referencia', difOpHtml(difRef(c), monedaDif(c), c.referencia)) : '',
-      cargoAnterior(c) ? filaCripto('Revisión anterior', money(c.saldoAnterior, c.moneda)) : '',
+      ext && cargoAnteriorPesos(c) ? filaCripto('Revisión anterior (en pesos)', money(c.saldoAnteriorPesos, 'ARS')) : '',
+      ext && cargoAnteriorPesos(c) && cot ? filaCripto('Vs. revisión anterior', difOpHtml(difAntPesos(c), 'ARS', c.saldoAnteriorPesos)) : '',
+      cargoAnterior(c) ? filaCripto(`Revisión anterior${ext ? ` (en ${c.moneda === 'USD' ? 'dólares' : esc(c.moneda)})` : ''}`, money(c.saldoAnterior, c.moneda)) : '',
       cargoAnterior(c) ? filaCripto('Vs. revisión anterior', difOpHtml(difAnt(c), c.moneda, c.saldoAnterior)) : '',
     ].join('');
     return `<li class="cripto-item" data-id="${c.id}">
@@ -1030,8 +1032,8 @@ function difAnt(c) { return actualAnt(c) - Number(c.saldoAnterior); }
 function llevaAntUsd(c) { return c.moneda === 'USD' && antEnPesos(c); }
 function cargoAnteriorUsd(c) { return c.saldoAnteriorUsd != null && c.saldoAnteriorUsd !== '' && !isNaN(Number(c.saldoAnteriorUsd)); }
 function difAntUsd(c) { return Math.round(((Number(c.monto) || 0) - Number(c.saldoAnteriorUsd)) * 100) / 100; }
-// Moneda extranjera e Inversiones Online en USD son al revés: saldoAnterior va en su moneda y además puede llevarlo en pesos (saldoAnteriorPesos)
-function llevaAntPesos(c) { return c.tipo === 'moneda_ext' || c.tipo === 'inv_online_usd'; }
+// El resto de los conceptos en moneda extranjera es al revés: saldoAnterior va en su moneda y además puede llevarlo en pesos (saldoAnteriorPesos)
+function llevaAntPesos(c) { return !!c.moneda && c.moneda !== 'ARS' && !antEnPesos(c); }
 function cargoAnteriorPesos(c) { return c.saldoAnteriorPesos != null && c.saldoAnteriorPesos !== '' && !isNaN(Number(c.saldoAnteriorPesos)); }
 function actualPesos(c) { return Math.round(enPesos(c, Number(c.monto) || 0) * 100) / 100; }
 function difAntPesos(c) { return Math.round((actualPesos(c) - Number(c.saldoAnteriorPesos)) * 100) / 100; }
