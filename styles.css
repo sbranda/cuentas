@@ -691,3 +691,20 @@ label > input.hab-monto { font-size: 1.5rem; font-weight: 700; }
 .copia-aviso p { margin: 0 0 14px; }
 .menu-nota { margin: 0; padding: 8px 12px; font-size: .85rem; color: var(--muted); border-bottom: 1px solid var(--line); }
 .menu .menu-item { color: var(--text); font-size: 1rem; }
+
+/* ---------- Cotizaciones de internet ---------- */
+.cot-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 700px) { .cot-lista { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.cot-item { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); color: var(--text); font-weight: 400; min-width: 0; }
+.cot-nombre { font-size: .85rem; color: var(--muted); }
+.cot-valor { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cot-nota { font-size: .78rem; color: var(--muted); }
+.cot-estado { margin: 0; font-size: .85rem; color: var(--muted); }
+.cot-estado:empty { display: none; }
+#cot-estado { margin: 10px 0; }
+#cotiz .acciones { margin-top: 10px; }
+.cotiz-auto { display: grid; gap: 6px; }
+.cot-pasar { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.cot-pasar p { margin: 0 0 8px; font-size: .9rem; }
+.cot-pasar button { width: 100%; min-height: 48px; border-radius: 14px; border-color: var(--accent); font-weight: 600; }
+input[name="monto"][readonly] { background: var(--accent-soft); border-color: transparent; }

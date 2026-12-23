@@ -39,6 +39,20 @@ const BANCOS = ['Banco Nación', 'Banco Provincia', 'Banco Ciudad', 'Galicia', '
 
 const AVISO_DIAS = 7; // resaltar vencimientos dentro de esta cantidad de días
 
+// Cotizaciones de internet: van antes de load() porque se usan al leer los datos guardados
+const CASAS = { oficial: 'oficial', blue: 'blue', bolsa: 'MEP', contadoconliqui: 'CCL', cripto: 'cripto' };
+const COTIZ_MONEDA = { USD: 'usd', EUR: 'eur' };        // moneda del concepto → cotización en pesos
+const COTIZ_CRIPTO = { cripto_btc: 'btc', cripto_eth: 'eth' }; // tipo de concepto → precio en dólares
+const COTIZ_FILAS = ['usd', 'eur', 'btc', 'eth'];
+function normalizarCotiz(x) {
+  const manual = {};
+  for (const k of COTIZ_FILAS) {
+    const m = x?.manual?.[k];
+    if (Number(m?.valor) > 0) manual[k] = { valor: Number(m.valor), fecha: /^\d{4}-\d\d-\d\d$/.test(m.fecha) ? m.fecha : '' };
+  }
+  return { casa: Object.hasOwn(CASAS, x?.casa) ? x.casa : 'oficial', manual };
+}
+
 function load() {
   try {
     const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -74,6 +88,7 @@ function normalizar(data) {
   if (!Array.isArray(data.interesesRevisiones)) data.interesesRevisiones = [];
   if (!Array.isArray(data.opcionesMeses)) data.opcionesMeses = [];
   if (!Array.isArray(data.opcionesRevisiones)) data.opcionesRevisiones = [];
+  if (data.cotiz) data.cotiz = normalizarCotiz(data.cotiz);
   return data;
 }
 function save() {
@@ -157,6 +172,7 @@ function render() {
   renderGastos();
   renderIntereses();
   renderOpciones();
+  renderCotiz();
 }
 
 // ---------- Intereses: suma los intereses de los plazos fijos de Resumen (pesos + moneda extranjera a cotización) ----------
@@ -555,6 +571,7 @@ function renderCripto() {
     const t = TIPOS[c.tipo];
     const cot = tieneCotizacion(c);
     const filas = [
+      Number(c.cantidad) > 0 ? filaCripto('Cantidad', `${montoATexto(c.cantidad, 8)} ${COTIZ_CRIPTO[c.tipo].toUpperCase()}`) : '',
       filaCripto('Monto', money(c.monto, c.moneda)),
       cot ? filaCripto('Cotización', `${fmtCotiz(c.cotizacion)}${c.fechaCotizacion ? `<small>al ${fmtDate(c.fechaCotizacion)}</small>` : ''}`)
         : filaCripto('Cotización', '<span class="sin-cotiz">Falta cotización</span>'),
@@ -1275,7 +1292,7 @@ function renderList() {
       }
       if (c.renovAuto) meta.push('renov. automática');
     }
-    if (tieneCotizacion(c)) meta.push(`cotiz. ${fmtCotiz(c.cotizacion)}${c.fechaCotizacion ? ` (${fmtDate(c.fechaCotizacion)})` : ''}`);
+    if (tieneCotizacion(c)) meta.push(`cotiz. ${usaCotizAuto(c) ? 'automática ' : ''}${fmtCotiz(c.cotizacion)}${c.fechaCotizacion ? ` (${fmtDate(c.fechaCotizacion)})` : ''}`);
     const interes = c.tipo === 'plazo_fijo' && (c.tna || tieneInteresManual(c)) ? `<small>+${money(interesPF(c), c.moneda)}</small>` : '';
     const pesos = tieneCotizacion(c) ? `<small>≈ ${money(enPesos(c, Number(c.monto)), 'ARS')}</small>`
       : t.cotiz && c.moneda !== 'ARS' ? '<small class="sin-cotiz">Falta cotización</small>' : '';
@@ -1462,6 +1479,8 @@ function readForm() {
     fechaVenc: F('fechaVenc').value,
     renovAuto: F('renovAuto').checked,
     renovIntereses: F('renovIntereses').checked,
+    cotizAuto: F('cotizAuto').checked,
+    cantidad: F('cantidad').value.trim() ? parseMonto(F('cantidad').value) : null,
     notas: F('notas').value.trim(),
   };
 }
@@ -1480,6 +1499,8 @@ function openForm(c, title) {
   F('referencia').value = cargoReferencia(data) ? montoATexto(data.referencia, refEnPesos(data) ? 2 : decDe(data.moneda)) : '';
   F('capitalInicial').value = cargoCapital(data) ? montoATexto(data.capitalInicial) : '';
   F('saldoAnterior').value = cargoAnterior(data) ? montoATexto(data.saldoAnterior, antEnPesos(data) ? 2 : decDe(data.moneda)) : '';
+  F('cantidad').value = Number(data.cantidad) > 0 ? montoATexto(data.cantidad, 8) : '';
+  F('cotizAuto').checked = data.id ? !!data.cotizAuto : true; // los nuevos arrancan en automático; los que ya estaban, como se cargaron
   form.dataset.cotizacion = JSON.stringify({ valor: data.cotizacion ?? null, fecha: data.fechaCotizacion || null });
   F('id').value = data.id || ''; // los input hidden no se limpian con form.reset()
   if (!data.fechaInicio) F('fechaInicio').value = fmtISO(today());
@@ -1489,6 +1510,7 @@ function openForm(c, title) {
   $('#btn-delete').hidden = !(c && state.conceptos.some(x => x.id === c.id));
   setMonedas(data.tipo, data.moneda);
   syncTipo();
+  syncCotizForm();
   dlg.showModal();
 }
 
@@ -1520,6 +1542,8 @@ form.addEventListener('submit', e => {
     const prev = JSON.parse(form.dataset.cotizacion || '{}');
     c.fechaCotizacion = prev.valor === c.cotizacion && prev.fecha ? prev.fecha : fmtISO(today());
   }
+  if (!usaCotizAuto(c)) delete c.cotizAuto;
+  if (!(c.cantidad > 0) || !COTIZ_CRIPTO[c.tipo]) delete c.cantidad;
   if (!TIPOS[c.tipo].banco) delete c.banco;
   const historial = JSON.parse(form.dataset.historial || '[]');
   if (historial.length) c.historial = historial;
@@ -1530,6 +1554,7 @@ form.addEventListener('submit', e => {
     const ult = state.conceptos.map(x => x.tipo).lastIndexOf(c.tipo);
     state.conceptos.splice(ult >= 0 ? ult + 1 : state.conceptos.length, 0, c);
   }
+  aplicarCotizaciones();
   save();
   dlg.close();
   render();
@@ -2025,6 +2050,206 @@ $('#upcoming-list').addEventListener('click', e => {
 });
 $('#filter').addEventListener('change', renderList);
 
+// ---------- Cotizaciones de internet ----------
+// Dólar y euro en pesos (DolarApi) y BTC / ETH en dólares (Coinbase). Son servicios públicos: solo se
+// piden precios, no se envía ningún dato de la app. Lo que trae internet queda en este dispositivo;
+// en los datos (state.cotiz) solo va lo que eligió la persona: tipo de dólar y valores corregidos a mano.
+const COTIZ_KEY = 'cuentas.cotiz';
+const COTIZ_MINUTOS = 30; // al abrir la app no se vuelve a consultar antes de este tiempo
+let cotizNet = {};
+try { cotizNet = JSON.parse(localStorage.getItem(COTIZ_KEY)) || {}; } catch (e) { /* sin guardar: se consulta de nuevo */ }
+let cotizEstado = ''; // '' | 'cargando' | 'error' | 'parcial'
+
+function cotizCfg() { return (state.cotiz ||= normalizarCotiz()); }
+function cotizInternet(k, casa = cotizCfg().casa) {
+  const v = k === 'usd' ? cotizNet.dolares?.[casa] : cotizNet[k];
+  return v && Number(v.valor) > 0 ? v : null;
+}
+// La que se usa: la corregida a mano si existe; si no, la de internet
+function cotizVigente(k) {
+  const m = cotizCfg().manual[k];
+  return m ? { ...m, manual: true } : cotizInternet(k);
+}
+function cotizNombre(k) { return { usd: `Dólar ${CASAS[cotizCfg().casa]}`, eur: 'Euro oficial', btc: 'Bitcoin', eth: 'Ethereum' }[k]; }
+function cotizTexto(k, valor) { return k === 'usd' || k === 'eur' ? fmtCotiz(valor) : money(valor, 'USD'); }
+function fechaLocal(t) { const d = new Date(t); return fmtISO(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); }
+
+async function pedirJson(url) {
+  const corte = new AbortController();
+  const reloj = setTimeout(() => corte.abort(), 12000);
+  try {
+    const r = await fetch(url, { signal: corte.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return await r.json();
+  } finally { clearTimeout(reloj); }
+}
+function precioValido(valor, fecha) {
+  const n = Number(valor), t = fecha ? Date.parse(fecha) : Date.now();
+  if (!(n > 0) || !isFinite(n)) throw new Error('precio');
+  return { valor: Math.round(n * 1e4) / 1e4, fecha: fechaLocal(isNaN(t) ? Date.now() : t) };
+}
+async function pedirDolares() {
+  const res = {};
+  for (const d of await pedirJson('https://dolarapi.com/v1/dolares')) {
+    if (Object.hasOwn(CASAS, d?.casa) && Number(d.venta) > 0) res[d.casa] = precioValido(d.venta, d.fechaActualizacion);
+  }
+  if (!Object.keys(res).length) throw new Error('sin dólares');
+  return res;
+}
+async function pedirEuro() { const d = await pedirJson('https://dolarapi.com/v1/cotizaciones/eur'); return precioValido(d.venta, d.fechaActualizacion); }
+async function pedirCripto(par) { return precioValido((await pedirJson(`https://api.coinbase.com/v2/prices/${par}/spot`)).data?.amount); }
+
+async function traerCotizaciones(pedidoAMano = false) {
+  if (cotizEstado === 'cargando') return;
+  if (!pedidoAMano && Date.now() - (cotizNet.hora || 0) < COTIZ_MINUTOS * 60000 && cotizNet.hora <= Date.now()) return;
+  cotizEstado = 'cargando';
+  renderCotiz();
+  const [dolares, eur, btc, eth] = await Promise.allSettled([pedirDolares(), pedirEuro(), pedirCripto('BTC-USD'), pedirCripto('ETH-USD')]);
+  let bien = 0;
+  // Si una falla se conserva la última que se trajo, con su fecha
+  if (dolares.status === 'fulfilled') { cotizNet.dolares = { ...cotizNet.dolares, ...dolares.value }; bien++; }
+  for (const [k, r] of [['eur', eur], ['btc', btc], ['eth', eth]]) if (r.status === 'fulfilled') { cotizNet[k] = r.value; bien++; }
+  cotizEstado = bien === 4 ? '' : bien ? 'parcial' : 'error';
+  if (bien === 4) cotizNet.hora = Date.now();
+  if (bien) try { localStorage.setItem(COTIZ_KEY, JSON.stringify(cotizNet)); } catch (e) { /* sin espacio: se usa igual hasta cerrar */ }
+  refrescarCotiz();
+  if (pedidoAMano) toast(bien === 4 ? 'Cotizaciones actualizadas' : bien ? 'Algunas cotizaciones no se pudieron traer' : 'No se pudieron traer las cotizaciones');
+}
+
+function usaCotizAuto(c) { return !!c.cotizAuto && !!COTIZ_MONEDA[c.moneda] && !!TIPOS[c.tipo]?.cotiz; }
+// Pone al día los conceptos que lo tienen activado. Los que tienen la cotización a mano no se tocan.
+function aplicarCotizaciones() {
+  let cambio = false;
+  for (const c of state.conceptos) {
+    const v = usaCotizAuto(c) && cotizVigente(COTIZ_MONEDA[c.moneda]);
+    if (v && (c.cotizacion !== v.valor || (c.fechaCotizacion || '') !== v.fecha)) { c.cotizacion = v.valor; c.fechaCotizacion = v.fecha; cambio = true; }
+    const p = Number(c.cantidad) > 0 && COTIZ_CRIPTO[c.tipo] && cotizVigente(COTIZ_CRIPTO[c.tipo]);
+    if (p) {
+      const monto = Math.round(c.cantidad * p.valor * 100) / 100;
+      if (c.monto !== monto) { c.monto = monto; cambio = true; }
+    }
+  }
+  return cambio;
+}
+function refrescarCotiz() {
+  if (aplicarCotizaciones()) {
+    // Sin save(): que cambie el dólar no cuenta como un cambio que haya que resguardar en una copia
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    // Mientras se ordena la lista no se redibuja, para no cortar el arrastre
+    if (ordenando) renderSummary(); else render();
+  }
+  renderCotiz();
+  if (dlg.open) syncCotizForm();
+}
+
+function conceptosCotizAMano() {
+  return state.conceptos.filter(c => COTIZ_MONEDA[c.moneda] && TIPOS[c.tipo]?.cotiz && !c.cotizAuto);
+}
+function renderCotiz() {
+  $('#cot-lista').innerHTML = COTIZ_FILAS.map(k => {
+    const v = cotizVigente(k);
+    const nota = !v ? 'Sin datos' : `${v.manual ? '✏️ a mano' : 'internet'}${v.fecha ? ` · ${fmtDate(v.fecha)}` : ''}`;
+    return `<button type="button" class="cot-item" data-cot="${k}"><span class="cot-nombre">${esc(cotizNombre(k))}</span>` +
+      `<span class="cot-valor">${v ? cotizTexto(k, v.valor) : '—'}</span><span class="cot-nota">${nota}</span></button>`;
+  }).join('');
+  const hora = cotizNet.hora ? new Date(cotizNet.hora) : null;
+  const cuando = hora ? `Última actualización completa: ${fmtDate(fechaLocal(hora))} ${hora.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}.` : '';
+  $('#cot-estado').textContent = cotizEstado === 'cargando' ? 'Buscando cotizaciones…'
+    : cotizEstado === 'error' ? `No se pudieron traer. Revisá la conexión o cargalas a mano. ${cuando}`
+    : cotizEstado === 'parcial' ? `Algunas no se pudieron traer; fijate la fecha de cada una. ${cuando}` : cuando;
+  $('#btn-cot-traer').disabled = cotizEstado === 'cargando';
+  const n = conceptosCotizAMano().length;
+  $('#cot-pasar').hidden = !n;
+  $('#cot-pasar-texto').textContent = n === 1 ? 'Hay 1 concepto con la cotización cargada a mano: no se actualiza solo.' : `Hay ${n} conceptos con la cotización cargada a mano: no se actualizan solos.`;
+}
+$('#btn-cot-traer').addEventListener('click', () => traerCotizaciones(true));
+$('#btn-cot-pasar').addEventListener('click', () => {
+  const cs = conceptosCotizAMano().filter(c => cotizVigente(COTIZ_MONEDA[c.moneda]));
+  if (!cs.length) { toast('Todavía no hay cotización para usar'); return; }
+  const detalle = cs.map(c => `• ${c.nombre}: ${Number(c.cotizacion) > 0 ? fmtCotiz(c.cotizacion) : 'sin cotización'} → ${fmtCotiz(cotizVigente(COTIZ_MONEDA[c.moneda]).valor)}`).join('\n');
+  if (!confirm(`Estos conceptos van a usar la cotización automática (${cotizNombre('usd').toLowerCase()}, euro oficial) y se van a actualizar solos:\n\n${detalle}\n\n¿Seguimos?`)) return;
+  for (const c of cs) c.cotizAuto = true;
+  aplicarCotizaciones();
+  save();
+  render();
+  toast('Listo: se actualizan solos');
+});
+
+// Ventana: elegir el dólar y corregir valores. Un campo vacío usa el de internet.
+const cotDlg = $('#cot-dlg');
+function cotPlaceholders() {
+  for (const k of COTIZ_FILAS) {
+    const v = cotizInternet(k, $('#cot-casa').value);
+    $(`#cot-${k}`).placeholder = v ? montoATexto(v.valor, 4) : 'Sin datos';
+  }
+}
+function abrirCotiz(foco) {
+  const cfg = cotizCfg();
+  $('#cot-casa').innerHTML = Object.entries(CASAS).map(([k, n]) => {
+    const v = cotizInternet('usd', k);
+    return `<option value="${k}">Dólar ${n}${v ? ` (${fmtCotiz(v.valor)})` : ''}</option>`;
+  }).join('');
+  $('#cot-casa').value = cfg.casa;
+  for (const k of COTIZ_FILAS) $(`#cot-${k}`).value = cfg.manual[k] ? montoATexto(cfg.manual[k].valor, 4) : '';
+  cotPlaceholders();
+  cotDlg.showModal();
+  $(foco ? `#cot-${foco}` : '#cot-casa').focus();
+}
+$('#btn-cot-editar').addEventListener('click', () => abrirCotiz());
+$('#cot-lista').addEventListener('click', e => { const b = e.target.closest('[data-cot]'); if (b) abrirCotiz(b.dataset.cot); });
+// Un valor corregido era del dólar anterior: al elegir otro se vuelve al de internet
+$('#cot-casa').addEventListener('change', () => { $('#cot-usd').value = ''; cotPlaceholders(); });
+$('#cot-cancelar').addEventListener('click', () => cotDlg.close());
+$('#cot-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const cfg = cotizCfg(), manual = {};
+  for (const k of COTIZ_FILAS) {
+    const valor = parseMonto($(`#cot-${k}`).value);
+    if (valor > 0) manual[k] = cfg.manual[k]?.valor === valor ? cfg.manual[k] : { valor, fecha: fmtISO(today()) };
+  }
+  state.cotiz = { casa: $('#cot-casa').value, manual };
+  aplicarCotizaciones();
+  save();
+  cotDlg.close();
+  render();
+  toast('Cotizaciones guardadas');
+});
+for (const k of COTIZ_FILAS) {
+  $(`#cot-${k}`).addEventListener('input', onMontoInput);
+  $(`#cot-${k}`).addEventListener('compositionend', e => aplicarFormato(e.target));
+}
+
+// Formulario de concepto: "Actualizar sola" y, en cripto, la cantidad de monedas
+function syncCotizForm() {
+  const tipo = F('tipo').value, k = TIPOS[tipo]?.cotiz && COTIZ_MONEDA[F('moneda').value];
+  $('#cotiz-auto').hidden = !k;
+  const v = k && F('cotizAuto').checked && cotizVigente(k);
+  if (v) F('cotizacion').value = montoATexto(v.valor, 4);
+  $('#cotiz-nota').textContent = !k ? '' : v ? `${cotizNombre(k)}${v.manual ? ', corregido a mano' : ''}${v.fecha ? `, al ${fmtDate(v.fecha)}` : ''}. Si escribís otro valor, queda fijo para este concepto.`
+    : F('cotizAuto').checked ? 'Todavía no hay cotización de internet: se completa sola cuando haya conexión.' : '';
+  const kc = COTIZ_CRIPTO[tipo];
+  $('#cantidad-campo').hidden = !kc;
+  $('#cantidad-moneda').textContent = kc ? kc.toUpperCase() : '';
+  const cant = kc ? parseMonto(F('cantidad').value) : 0;
+  const p = cant > 0 && cotizVigente(kc);
+  F('monto').readOnly = !!p;
+  if (p) F('monto').value = montoATexto(Math.round(cant * p.valor * 100) / 100);
+  $('#cantidad-nota').textContent = p ? `Monto automático: ${montoATexto(cant, 8)} × ${money(p.valor, 'USD')}. Para cargarlo a mano, borrá la cantidad.` : '';
+  if (v || p) { updateRef(); updateCap(); updateAnt(); updateCalc(); }
+}
+F('cantidad').addEventListener('input', onMontoInput);
+F('cantidad').addEventListener('compositionend', e => { aplicarFormato(e.target); syncCotizForm(); });
+form.addEventListener('input', e => {
+  // Escribir una cotización propia apaga la automática de ese concepto
+  if (e.target.name === 'cotizacion') F('cotizAuto').checked = false;
+  // Al pasar a otra moneda, el valor que se había completado solo ya no corresponde
+  if (['tipo', 'moneda'].includes(e.target.name) && F('cotizAuto').checked) F('cotizacion').value = '';
+  if (['tipo', 'moneda', 'cotizacion', 'cotizAuto', 'cantidad'].includes(e.target.name)) syncCotizForm();
+});
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) traerCotizaciones(); });
+window.addEventListener('online', () => traerCotizaciones());
+
 // ---------- Copia de seguridad ----------
 function textoCopia() { return JSON.stringify(state, null, 2); }
 function nombreCopia(ext) { return `cuentas-${fmtISO(today())}.${ext}`; }
@@ -2109,7 +2334,8 @@ $('#import-file').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
     if (!confirm(`¿Recuperar esta copia (${data.conceptos.length} conceptos)? Reemplaza todos los datos actuales.`)) return;
-    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, bancosMeses: Array.isArray(data.bancosMeses) ? data.bancosMeses : undefined, gastos: Array.isArray(data.gastos) ? data.gastos : undefined, gastosAnto: Array.isArray(data.gastosAnto) ? data.gastosAnto : undefined, interesesRevisiones: Array.isArray(data.interesesRevisiones) ? data.interesesRevisiones : undefined, opcionesMeses: Array.isArray(data.opcionesMeses) ? data.opcionesMeses : undefined, opcionesRevisiones: Array.isArray(data.opcionesRevisiones) ? data.opcionesRevisiones : undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    state = normalizar({ ordenManual: !!data.ordenManual, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, bancosMeses: Array.isArray(data.bancosMeses) ? data.bancosMeses : undefined, gastos: Array.isArray(data.gastos) ? data.gastos : undefined, gastosAnto: Array.isArray(data.gastosAnto) ? data.gastosAnto : undefined, interesesRevisiones: Array.isArray(data.interesesRevisiones) ? data.interesesRevisiones : undefined, opcionesMeses: Array.isArray(data.opcionesMeses) ? data.opcionesMeses : undefined, opcionesRevisiones: Array.isArray(data.opcionesRevisiones) ? data.opcionesRevisiones : undefined, cotiz: data.cotiz || undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
+    aplicarCotizaciones();
     save();
     render();
     copiaHecha('Copia recuperada');
@@ -2158,5 +2384,7 @@ if ('serviceWorker' in navigator) {
 fillTipos(F('tipo'));
 fillTipos($('#filter'));
 $('#bancos').innerHTML = BANCOS.map(b => `<option value="${esc(b)}">`).join('');
+aplicarCotizaciones();
 render();
 renderCopia();
+traerCotizaciones();
