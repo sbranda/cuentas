@@ -623,6 +623,7 @@ function renderHaberes() {
   $('#hab-list').innerHTML = historialHtml('hab', habs.map((h, i) => ({ h, prev: habs[i + 1] })), f => f.h.fecha, ({ h, prev }) => filaHistHtml({
     attr: 'hab', id: h.id, titulo: esc(h.detalle || 'Haber'), valor: money(h.monto, 'ARS'), nota: fmtDate(h.fecha), dif: difHaberHtml(h, prev),
   }), fs => money(sumaHaberes(fs.map(f => f.h)), 'ARS'));
+  renderBalance();
 }
 // Tarjeta principal: último haber y lo cobrado en ese año
 function renderHabResumen(habs) {
@@ -642,13 +643,7 @@ function renderHabResumen(habs) {
 }
 // Gráfico: total cobrado en cada uno de los últimos 12 meses
 function renderHabGrafico(habs) {
-  const porMes = new Map();
-  for (const h of habs) if (h.fecha) {
-    const m = porMes.get(h.fecha.slice(0, 7)) || { total: 0, n: 0 };
-    m.total += Number(h.monto) || 0;
-    m.n++;
-    porMes.set(h.fecha.slice(0, 7), m);
-  }
+  const porMes = sumarPorMes(habs, 'monto');
   renderBarras('hab', ultimosMeses(porMes.keys()).map(k => {
     const m = porMes.get(k);
     const txt = m ? money(m.total, 'ARS') : 'Sin cargar';
@@ -717,6 +712,7 @@ function renderGastos() {
       attr: 'g', id: r.id, titulo: fmtDate(r.fecha), valor: money(r.total, 'ARS'), nota: prev ? 'Diferencia' : '', dif: gDifHtml(r, prev),
     }));
   }
+  renderBalance();
 }
 // Tarjeta principal: último registro y su diferencia con el anterior
 function renderGResumen({ id: p, titulo }, rs) {
@@ -752,6 +748,41 @@ function abrirGForm(p, r) {
   $('#g-form-grupo').textContent = GASTOS.find(g => g.id === p).titulo;
   $('#g-dlg').showModal();
   if (!r) $('#g-total').focus();
+}
+
+// ---------- Balance del mes (en Haberes): haberes menos gastos, según el mes de la fecha de cada registro ----------
+// Se calcula solo, no guarda nada. Si en un mes hay varios registros, se suman.
+const GASTOS_BALANCE = ['gastos', 'gastosAnto']; // grupos de GASTOS que se restan
+function sumarPorMes(registros, campo) {
+  const porMes = new Map();
+  for (const r of registros || []) if (r.fecha) {
+    const k = r.fecha.slice(0, 7);
+    const m = porMes.get(k) || { total: 0, n: 0 };
+    m.total += Number(r[campo]) || 0;
+    m.n++;
+    porMes.set(k, m);
+  }
+  return porMes;
+}
+function renderBalance() {
+  const haberes = sumarPorMes(state.haberes, 'monto');
+  const grupos = GASTOS.filter(g => GASTOS_BALANCE.includes(g.key)).map(g => ({ titulo: g.titulo, porMes: sumarPorMes(state[g.key], 'total') }));
+  const meses = ultimosMeses(new Set([haberes, ...grupos.map(g => g.porMes)].flatMap(m => [...m.keys()])));
+  $('#bal-card').hidden = !meses.length;
+  const items = meses.map(k => {
+    const hab = haberes.get(k), gastos = grupos.map(g => g.porMes.get(k));
+    // Sin haberes o sin ningún gasto el resultado engañaría: se avisa qué falta en lugar de mostrarlo
+    const falta = [!hab && 'haberes', !gastos.some(Boolean) && 'gastos'].filter(Boolean).join(' y ');
+    const v = falta ? 0 : Math.round((hab.total - gastos.reduce((t, g) => t + (g?.total || 0), 0)) * 100) / 100;
+    const txt = falta ? `Falta cargar ${falta}` : fmtDif(v, 'ARS');
+    const fila = (titulo, m, signo) => `<span class="hab-linea"><span class="hab-fecha">${titulo}${m?.n > 1 ? ` (suma&nbsp;de&nbsp;${m.n})` : ''}</span><span class="bal-monto">${m ? signo + money(m.total, 'ARS') : 'Sin cargar'}</span></span>`;
+    return { v, cls: clsDif(v), txt: mesCorto(k), aria: `${fmtMes(k)}: ${txt}`,
+      lectura: `<span class="bal-mes"><span class="mes-cap">${fmtMes(k)}</span>${k === mesActual() ? ' · mes en curso' : ''}</span>` +
+        fila('Haberes', hab, '') + grupos.map((g, i) => fila(g.titulo, gastos[i], '−')).join('') +
+        `<span class="hab-linea bal-total"><span>${falta ? 'Balance' : v < 0 ? 'Te faltó' : 'Te quedó'}</span>${falta ? `<span class="hab-fecha">${txt}</span>` : `<strong class="${clsDif(v)}">${money(Math.abs(v), 'ARS')}</strong>`}</span>` };
+  });
+  $('#bal-lectura').innerHTML = items.length ? items[items.length - 1].lectura : '';
+  renderBarras('bal', items);
 }
 
 // ---------- Bancos (Ciudad y Galicia): cuentas cargadas a mano con ingresos, egresos y el saldo que muestra el banco ----------
@@ -1088,7 +1119,7 @@ document.addEventListener('click', e => {
   if (d) aniosAbiertos[d.dataset.anio] = !d.open;
 });
 
-// Barras desde el cero (Haberes, Bancos, Gastos y Opciones). items: [{v, txt, aria, lectura, cls?, actual?}], el último queda elegido.
+// Barras desde el cero (Haberes, Balance del mes, Bancos, Gastos y Opciones). items: [{v, txt, aria, lectura, cls?, actual?}], el último queda elegido.
 const barras = {};
 function renderBarras(p, items) {
   barras[p] = items;
@@ -1864,7 +1895,7 @@ $('#hab-list').addEventListener('click', e => {
   if (b) abrirHabForm((state.haberes || []).find(h => h.id === b.dataset.hab));
 });
 // Gráficos de barras: se elige una con el dedo, el mouse o el teclado
-for (const p of ['hab', 'opm']) escucharBarras(p);
+for (const p of ['hab', 'bal', 'opm']) escucharBarras(p);
 $('#hab-cancelar').addEventListener('click', () => $('#hab-dlg').close());
 $('#hab-borrar').addEventListener('click', () => {
   const id = $('#hab-form').dataset.id;
