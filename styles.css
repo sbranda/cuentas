@@ -684,3 +684,10 @@ label > input.hab-monto { font-size: 1.5rem; font-weight: 700; }
   .item .badge { width: 38px; height: 38px; font-size: 1.15rem; }
   .item .amount { max-width: 54%; }
 }
+
+/* ---------- Aviso de copia de seguridad ---------- */
+.copia-aviso { border-color: var(--warn); background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--card); }
+.copia-aviso h2 { margin-bottom: 8px; }
+.copia-aviso p { margin: 0 0 14px; }
+.menu-nota { margin: 0; padding: 8px 12px; font-size: .85rem; color: var(--muted); border-bottom: 1px solid var(--line); }
+.menu .menu-item { color: var(--text); font-size: 1rem; }
