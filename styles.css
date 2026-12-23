@@ -512,3 +512,31 @@ label > input:focus, label > select:focus, label > textarea:focus { outline: 2px
 @media (max-width: 400px) { .tabs { gap: 1px; padding-left: 2px; padding-right: 2px; } .tabs button { font-size: .64rem; padding-left: 2px; padding-right: 2px; letter-spacing: -.03em; } }
 #op-list { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 700px) { #op-list { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); } }
+
+/* Pestaña Haberes */
+.tile.general.haberes .sub > span { align-items: center; }
+.hab-ult { color: rgba(255,255,255,.9); font-size: .95rem; margin-bottom: 12px; overflow-wrap: anywhere; }
+.hab-nuevo { width: 100%; padding: 13px 16px; border-radius: 14px; font-size: 1rem; }
+.hab-lectura { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 12px; color: var(--muted); }
+.hab-lectura strong { color: var(--text); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.hab-chart { display: flex; justify-content: center; }
+.hab-chart button { flex: 1 1 0; min-width: 0; max-width: 72px; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; }
+.hab-pista { display: flex; align-items: flex-end; justify-content: center; height: 130px; border-bottom: 1px solid var(--line); }
+.hab-barra { width: 60%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--accent); opacity: .45; transition: opacity .15s; }
+.hab-chart [aria-pressed="true"] .hab-barra { opacity: 1; }
+.hab-mes { display: block; padding: 6px 0 2px; font-size: .72rem; color: var(--muted); }
+.hab-chart [aria-pressed="true"] .hab-mes { color: var(--text); font-weight: 700; }
+.hab-anio + .hab-anio { margin-top: 18px; }
+.hab-anio h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 4px; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.hab-anio ul { list-style: none; margin: 0; padding: 0; }
+.hab-anio li + li { border-top: 1px solid var(--line); }
+.hab-item { display: grid; gap: 4px; width: 100%; padding: 12px; border: 0; background: none; box-shadow: none; text-align: left; }
+.hab-item:hover { background: var(--accent-soft); }
+.hab-linea { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.hab-nombre { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.hab-valor { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hab-fecha { color: var(--muted); font-size: .85rem; }
+.hab-dif { color: var(--muted); font-size: .8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hab-item .hab-dif { font-weight: 600; }
+#hab-form .hab-monto { font-size: 1.5rem; font-weight: 700; }
+.tile.general .hab-dif:not(.gana):not(.pierde) { color: inherit; font-size: inherit; }
