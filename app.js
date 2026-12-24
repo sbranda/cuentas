@@ -479,10 +479,10 @@ function renderOpciones() {
         : filaCripto('Cotización', '<span class="sin-cotiz">Falta cotización</span>')) : '',
       ext && cot ? filaCripto('En pesos', money(montoEnPesos(c), 'ARS'), 'destacada') : '',
       tieneReferencia(c) ? filaCripto('Vs. referencia', difOpHtml(difRef(c), monedaDif(c), c.referencia)) : '',
+      cargoAnterior(c) ? filaCripto(`Revisión anterior${ext ? ` (en ${esc(c.moneda)})` : ''}`, money(c.saldoAnterior, c.moneda)) : '',
+      cargoAnterior(c) ? filaCripto('Vs. revisión anterior', difOpHtml(difAnt(c), c.moneda, c.saldoAnterior)) : '',
       ext && cargoAnteriorPesos(c) ? filaCripto('Revisión anterior (en pesos)', money(c.saldoAnteriorPesos, 'ARS')) : '',
       ext && cargoAnteriorPesos(c) && cot ? filaCripto('Vs. revisión anterior', difOpHtml(difAntPesos(c), 'ARS', c.saldoAnteriorPesos)) : '',
-      cargoAnterior(c) ? filaCripto(`Revisión anterior${ext ? ` (en ${c.moneda === 'USD' ? 'dólares' : esc(c.moneda)})` : ''}`, money(c.saldoAnterior, c.moneda)) : '',
-      cargoAnterior(c) ? filaCripto('Vs. revisión anterior', difOpHtml(difAnt(c), c.moneda, c.saldoAnterior)) : '',
     ].join('');
     return `<li class="cripto-item" data-id="${c.id}">
       <div class="cr-head"><div class="badge" data-tipo="${c.tipo}">${t.icon}</div>
@@ -599,8 +599,8 @@ function renderCripto() {
   };
   const subs = (d) =>
     (d.cap != null ? `<span><span>Ganancia / pérdida (vs. capital inicial)</span>${difCriptoHtml(d.cap, 'ARS', d.capBase)}</span>` : '') +
+    (d.antUsd != null ? `<span><span>Vs. revisión anterior en USD</span>${difCriptoHtml(d.antUsd, 'USD', d.antUsdBase)}</span>` : '') +
     (d.ant != null ? `<span><span>Vs. revisión anterior</span>${difCriptoHtml(d.ant, 'ARS', d.antBase)}</span>` : '') +
-    (d.antUsd != null ? `<span><span>Vs. revisión anterior en dólares</span>${difCriptoHtml(d.antUsd, 'USD', d.antUsdBase)}</span>` : '') +
     (d.sinCot ? `<span><span>Sin cotización (no suman en pesos)</span><span>${d.sinCot}</span></span>` : '');
   if (!cs.length) { $('#cripto-summary').innerHTML = ''; $('#cripto-monedas').innerHTML = ''; $('#cripto-list').innerHTML = ''; return; }
   const g = tot(cs);
@@ -628,10 +628,10 @@ function renderCripto() {
       cot ? filaCripto('En pesos', money(montoEnPesos(c), 'ARS'), 'destacada') : '',
       cargoCapital(c) ? filaCripto('Capital inicial (en pesos)', money(c.capitalInicial, 'ARS')) : '',
       tieneCapital(c) ? filaCripto('Vs. capital inicial', difCriptoHtml(difCap(c), 'ARS', c.capitalInicial)) : '',
+      cargoAnteriorUsd(c) ? filaCripto('Revisión anterior (en USD)', money(c.saldoAnteriorUsd, 'USD')) : '',
+      cargoAnteriorUsd(c) ? filaCripto('Vs. revisión anterior', difCriptoHtml(difAntUsd(c), 'USD', c.saldoAnteriorUsd)) : '',
       cargoAnterior(c) ? filaCripto('Revisión anterior (en pesos)', money(c.saldoAnterior, 'ARS')) : '',
       tieneAnterior(c) ? filaCripto('Vs. revisión anterior', difCriptoHtml(difAnt(c), 'ARS', c.saldoAnterior)) : '',
-      cargoAnteriorUsd(c) ? filaCripto('Revisión anterior (en dólares)', money(c.saldoAnteriorUsd, 'USD')) : '',
-      cargoAnteriorUsd(c) ? filaCripto('Vs. revisión anterior', difCriptoHtml(difAntUsd(c), 'USD', c.saldoAnteriorUsd)) : '',
     ].join('');
     return `<li class="cripto-item" data-id="${c.id}">
       <div class="cr-head"><div class="badge" data-tipo="${c.tipo}">${t.icon}</div>
@@ -1039,9 +1039,10 @@ function actualPesos(c) { return Math.round(enPesos(c, Number(c.monto) || 0) * 1
 function difAntPesos(c) { return Math.round((actualPesos(c) - Number(c.saldoAnteriorPesos)) * 100) / 100; }
 function antHtml(c) {
   const linea = (n, moneda, base) => `<small class="${clsDif(n)}">vs. anterior: ${fmtDif(n, moneda)}${pctDe(n, base)}</small>`;
-  return (llevaAntPesos(c) && cargoAnteriorPesos(c) && tieneCotizacion(c) ? linea(difAntPesos(c), 'ARS', c.saldoAnteriorPesos) : '')
+  // Primero en la moneda del concepto y después en pesos
+  return (llevaAntUsd(c) && cargoAnteriorUsd(c) ? linea(difAntUsd(c), 'USD', c.saldoAnteriorUsd) : '')
     + (tieneAnterior(c) ? linea(difAnt(c), monedaAnt(c), c.saldoAnterior) : '')
-    + (llevaAntUsd(c) && cargoAnteriorUsd(c) ? linea(difAntUsd(c), 'USD', c.saldoAnteriorUsd) : '');
+    + (llevaAntPesos(c) && cargoAnteriorPesos(c) && tieneCotizacion(c) ? linea(difAntPesos(c), 'ARS', c.saldoAnteriorPesos) : '');
 }
 function updateAntPesos() {
   const c = readForm();
@@ -1082,9 +1083,9 @@ function pasePendiente() {
   for (const c of state.conceptos) {
     const propios = [];
     if ((antEnPesos(c) || llevaAntPesos(c)) && !tieneCotizacion(c)) sinCotiz.push(c);
-    if (llevaAntPesos(c) && tieneCotizacion(c)) propios.push({ id: c.id, moneda: 'ARS', pesos: true, antes: cargoAnteriorPesos(c) ? Number(c.saldoAnteriorPesos) : null, ahora: actualPesos(c) });
-    if (!antEnPesos(c) || tieneCotizacion(c)) propios.push({ id: c.id, moneda: monedaAnt(c), antes: cargoAnterior(c) ? Number(c.saldoAnterior) : null, ahora: Math.round(actualAnt(c) * 100) / 100 });
     if (llevaAntUsd(c)) propios.push({ id: c.id, moneda: 'USD', usd: true, antes: cargoAnteriorUsd(c) ? Number(c.saldoAnteriorUsd) : null, ahora: Math.round((Number(c.monto) || 0) * 100) / 100 });
+    if (!antEnPesos(c) || tieneCotizacion(c)) propios.push({ id: c.id, moneda: monedaAnt(c), antes: cargoAnterior(c) ? Number(c.saldoAnterior) : null, ahora: Math.round(actualAnt(c) * 100) / 100 });
+    if (llevaAntPesos(c) && tieneCotizacion(c)) propios.push({ id: c.id, moneda: 'ARS', pesos: true, antes: cargoAnteriorPesos(c) ? Number(c.saldoAnteriorPesos) : null, ahora: actualPesos(c) });
     const nuevos = propios.filter(k => k.antes !== k.ahora);
     cambios.push(...nuevos);
     if (propios.length && !nuevos.length) iguales.push(c);
@@ -1666,7 +1667,7 @@ function syncTipo() {
   $('#ref-label').textContent = refEnPesos(enPesosForm) ? 'Valor de referencia en pesos (opcional)' : 'Valor de referencia (opcional)';
   form.querySelector('[data-show="capital"]').hidden = !t.capital;
   $('#cap-moneda').textContent = F('moneda').value === 'ARS' ? '' : t.capPesos ? ' en pesos' : ` en ${F('moneda').value}`;
-  $('#ant-moneda').textContent = F('moneda').value === 'ARS' ? '' : antEnPesos(enPesosForm) ? ' en pesos' : F('moneda').value === 'USD' ? ' en dólares' : ` en ${F('moneda').value}`;
+  $('#ant-moneda').textContent = F('moneda').value === 'ARS' ? '' : antEnPesos(enPesosForm) ? ' en pesos' : ` en ${F('moneda').value}`;
   form.querySelector('[data-show="ant-usd"]').hidden = !llevaAntUsd(enPesosForm);
   form.querySelector('[data-show="ant-pesos"]').hidden = !llevaAntPesos(enPesosForm);
   updateAntPesos();
