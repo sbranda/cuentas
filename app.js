@@ -2868,13 +2868,32 @@ menu.addEventListener('click', e => {
     abrirGuia();
   } else if (action === 'clear') {
     abrirMenu(false);
-    if (confirm(`¿Borrar todos los conceptos?${conexion ? ' Se borran también en tus otros dispositivos sincronizados.' : ''} Esta acción no se puede deshacer. Guardá una copia antes si la necesitás.`)) {
-      state = { conceptos: [], ordenManual: true, antCuentasEnPesos: true, antCriptoEnPesos: true, refEnSuMoneda: true };
-      save();
-      render();
-      renderCopia();
-    }
+    abrirBorrarTodo();
   }
+});
+
+// Borrar todo no se puede deshacer: el botón se habilita recién al escribir BORRAR
+const escribioBorrar = campo => campo.value.trim().toUpperCase() === 'BORRAR';
+function abrirBorrarTodo() {
+  $('#bt-texto').textContent = `Se borran los conceptos, las revisiones, los haberes, los gastos y todo lo demás que cargaste${conexion ? ', también en tus otros dispositivos sincronizados' : ''}. No se puede deshacer.`;
+  $('#bt-copia').textContent = copia.fecha
+    ? `Tu última copia es del ${fmtDate(copia.fecha)}. Si hiciste cambios después, cancelá y guardá otra desde el menú ⋯.`
+    : 'No hay registro de que hayas guardado una copia. Si la necesitás, cancelá y guardala desde el menú ⋯.';
+  $('#bt-confirmar').value = '';
+  $('#bt-borrar').disabled = true;
+  $('#bt-dlg').showModal();
+}
+$('#bt-confirmar').addEventListener('input', e => { $('#bt-borrar').disabled = !escribioBorrar(e.target); });
+$('#bt-cancelar').addEventListener('click', () => $('#bt-dlg').close());
+$('#bt-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!escribioBorrar($('#bt-confirmar'))) return;
+  $('#bt-dlg').close();
+  state = { conceptos: [], ordenManual: true, antCuentasEnPesos: true, antCriptoEnPesos: true, refEnSuMoneda: true };
+  save();
+  render();
+  renderCopia();
+  toast('Se borraron todos los datos');
 });
 
 $('#import-file').addEventListener('change', async e => {
@@ -3383,7 +3402,7 @@ $('#bl-olvide').addEventListener('click', () => {
     : 'Antes de cerrar la app, cancelá y guardá una copia desde el menú ⋯. Así vas a poder recuperar todo.');
 });
 $('#bl-volver').addEventListener('click', mostrarLock);
-$('#bl-borrar-texto').addEventListener('input', e => { $('#bl-borrar').disabled = e.target.value.trim().toUpperCase() !== 'BORRAR'; });
+$('#bl-borrar-texto').addEventListener('input', e => { $('#bl-borrar').disabled = !escribioBorrar(e.target); });
 $('#bl-borrar').addEventListener('click', () => {
   if (!bloqueada || $('#bl-borrar').disabled) return;
   Object.keys(localStorage).filter(k => k.startsWith('cuentas.')).forEach(k => localStorage.removeItem(k));
