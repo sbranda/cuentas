@@ -11,9 +11,53 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=86">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Al Día">
-  <link rel="stylesheet" href="styles.css?v=87">
+  <link rel="stylesheet" href="styles.css?v=88">
+  <script>
+    // Pantalla de inicio: 3 segundos en total al abrir la app. Va acá, y no en app.js, para que se vea desde el
+    // primer momento y se vaya aunque app.js no cargue. Al recargar no se repite: si la recarga fue por una
+    // versión nueva apenas se abrió, solo se completa el tiempo que faltaba.
+    window.finSplash = new Promise(listo => {
+      const TOTAL = 3000, SALIDA = 400, CLAVE = 'cuentas.splash';
+      const html = document.documentElement;
+      let falta = TOTAL;
+      try {
+        if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+          const pasaron = Date.now() - Number(sessionStorage.getItem(CLAVE) || 0);
+          falta = pasaron >= 0 ? TOTAL - pasaron : 0;
+        } else sessionStorage.setItem(CLAVE, String(Date.now()));
+      } catch (e) { /* sin sessionStorage: se muestra entera */ }
+      if (falta <= SALIDA) { listo(); return; }
+      if (falta < TOTAL) html.classList.add('splash-sigue');
+      html.classList.add('splash');
+      setTimeout(() => {
+        html.classList.replace('splash', 'splash-sale');
+        listo(); // app.js pide el PIN acá, antes de que se vuelva a dibujar la pantalla
+        setTimeout(() => html.classList.remove('splash-sale', 'splash-sigue'), SALIDA);
+      }, falta - SALIDA);
+    });
+  </script>
 </head>
 <body>
+  <!-- El mismo dibujo de icons/icon.svg, con el fondo difuminado. Va escrito acá para no esperar otra descarga. -->
+  <div id="splash">
+    <svg viewBox="-96 -96 704 704" aria-hidden="true">
+      <defs>
+        <linearGradient id="splash-fondo" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#0f766e"/>
+          <stop offset=".45" stop-color="#0e7490"/>
+          <stop offset="1" stop-color="#4f46e5"/>
+        </linearGradient>
+        <filter id="splash-difuso" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="30"/></filter>
+      </defs>
+      <rect width="512" height="512" rx="112" fill="url(#splash-fondo)" filter="url(#splash-difuso)"/>
+      <rect x="116" y="296" width="72" height="96" rx="18" fill="#fff" opacity=".8"/>
+      <rect x="220" y="330" width="72" height="62" rx="18" fill="#fff" opacity=".9"/>
+      <rect x="324" y="232" width="72" height="160" rx="18" fill="#fff"/>
+      <path d="M136 198L238 266L382 118" fill="none" stroke="#fbbf24" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <p>Al Día</p>
+  </div>
+
   <header class="top">
     <h1><img class="logo" src="icons/icon.svg?v=86" alt="">Al Día</h1>
     <div class="top-actions">
@@ -803,6 +847,6 @@
 
   <div id="avisos" role="status"></div>
 
-  <script src="app.js?v=87"></script>
+  <script src="app.js?v=88"></script>
 </body>
 </html>
