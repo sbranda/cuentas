@@ -200,7 +200,7 @@ function enPesos(c, n) { return n * Number(c.cotizacion); }
 // Valor de referencia: diferencia entre el monto actual y lo que se tomó como base (ganancia o pérdida)
 // Plazo fijo y FCI en moneda extranjera
 function pfEnPesos(c) { return ['plazo_fijo', 'fci'].includes(c.tipo) && !!c.moneda && c.moneda !== 'ARS'; }
-// Cripto no lleva valor de referencia: se compara contra el saldo anterior en pesos y el capital inicial
+// Cripto lleva la referencia en pesos y aparte, en capitalInicial (ver cargoCapital): no usa `referencia`
 function esCripto(c) { return c.tipo === 'cripto_btc' || c.tipo === 'cripto_eth'; }
 function cargoReferencia(c) { return c.referencia != null && c.referencia !== '' && !isNaN(Number(c.referencia)); }
 // Va en la moneda del concepto
@@ -543,7 +543,7 @@ function renderCriptoReparto() {
     <ul class="crg-leyenda">${partes.map(x => `<li data-cripto="${x.t}"><span class="crg-nombre"><i class="crg-color" aria-hidden="true"></i>${siglaCripto(x.t)}</span>
       <strong>${(x.pesos / total * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%</strong><span class="crg-monto">${money(x.pesos, 'ARS')}</span></li>`).join('')}</ul>`;
 }
-// Lo puesto contra lo que vale hoy, por moneda y con la misma escala. Usa el capital inicial;
+// Lo puesto contra lo que vale hoy, por moneda y con la misma escala. Usa el valor de referencia;
 // si ningún concepto lo tiene cargado, usa el saldo de la revisión anterior.
 function renderCriptoInversion() {
   const cs = criptosConCotizacion();
@@ -556,7 +556,7 @@ function renderCriptoInversion() {
   }).filter(g => g.n && g.base > 0);
   $('#cr-inv-card').hidden = !grupos.length;
   if (!grupos.length) { $('#cr-inv').innerHTML = ''; return; }
-  const nombreBase = conCap ? 'Capital inicial' : 'Saldo anterior';
+  const nombreBase = conCap ? 'Valor de referencia' : 'Saldo anterior';
   $('#cr-inv-titulo').textContent = `${nombreBase} y valor de hoy`;
   const max = Math.max(...grupos.flatMap(g => [g.base, g.hoy]));
   const barra = (nombre, v, cls) => `<div class="crg-fila"><span>${nombre}</span><span>${money(v, 'ARS')}</span><i class="crg-pista" aria-hidden="true"><i class="${cls}" style="width:${v / max * 100}%"></i></i></div>`;
@@ -565,7 +565,7 @@ function renderCriptoInversion() {
     const n = g.hoy - g.base;
     return `<div class="crg-grupo" data-cripto="${g.t}"><div class="crg-tit"><span class="crg-nombre">${TIPOS[g.t].icon} ${siglaCripto(g.t)}</span><span class="hab-dif ${clsDif(n)}">${n ? fmtDif(n, 'ARS') + pctDe(n, g.base) : 'Sin cambios'}</span></div>
       ${barra(nombreBase, g.base, 'crg-base')}${barra('Valor de hoy', g.hoy, 'crg-hoy')}</div>`;
-  }).join('') + (faltan ? `<p class="crg-nota">${faltan === 1 ? 'Hay 1 concepto que no se cuenta' : `Hay ${faltan} conceptos que no se cuentan`} porque falta la cotización o ${conCap ? 'el capital inicial' : 'el saldo anterior'}.</p>` : '');
+  }).join('') + (faltan ? `<p class="crg-nota">${faltan === 1 ? 'Hay 1 concepto que no se cuenta' : `Hay ${faltan} conceptos que no se cuentan`} porque falta la cotización o ${conCap ? 'el valor de referencia' : 'el saldo anterior'}.</p>` : '');
 }
 function abrirCrForm(r) {
   $('#cr-form').dataset.id = r?.id || '';
@@ -614,7 +614,7 @@ function renderCripto() {
     };
   };
   const subs = (d) =>
-    (d.cap != null ? `<span><span>Ganancia / pérdida (vs. capital inicial)</span>${difCriptoHtml(d.cap, 'ARS', d.capBase)}</span>` : '') +
+    (d.cap != null ? `<span><span>Ganancia / pérdida (vs. referencia)</span>${difCriptoHtml(d.cap, 'ARS', d.capBase)}</span>` : '') +
     (d.antUsd != null ? `<span><span>Vs. revisión anterior en USD</span>${difCriptoHtml(d.antUsd, 'USD', d.antUsdBase)}</span>` : '') +
     (d.ant != null ? `<span><span>Vs. revisión anterior</span>${difCriptoHtml(d.ant, 'ARS', d.antBase)}</span>` : '') +
     (d.sinCot ? `<span><span>Sin cotización (no suman en pesos)</span><span>${d.sinCot}</span></span>` : '');
@@ -642,8 +642,8 @@ function renderCripto() {
       cot ? filaCripto('Cotización', `${fmtCotiz(c.cotizacion)}${c.fechaCotizacion ? `<small>al ${fmtDate(c.fechaCotizacion)}</small>` : ''}`)
         : filaCripto('Cotización', '<span class="sin-cotiz">Falta cotización</span>'),
       cot ? filaCripto('En pesos', money(montoEnPesos(c), 'ARS'), 'destacada') : '',
-      cargoCapital(c) ? filaCripto('Capital inicial (en pesos)', money(c.capitalInicial, 'ARS')) : '',
-      tieneCapital(c) ? filaCripto('Vs. capital inicial', difCriptoHtml(difCap(c), 'ARS', c.capitalInicial)) : '',
+      cargoCapital(c) ? filaCripto('Valor de referencia (en pesos)', money(c.capitalInicial, 'ARS')) : '',
+      tieneCapital(c) ? filaCripto('Vs. referencia', difCriptoHtml(difCap(c), 'ARS', c.capitalInicial)) : '',
       cargoAnteriorUsd(c) ? filaCripto('Revisión anterior (en USD)', money(c.saldoAnteriorUsd, 'USD')) : '',
       cargoAnteriorUsd(c) ? filaCripto('Vs. revisión anterior', difCriptoHtml(difAntUsd(c), 'USD', c.saldoAnteriorUsd)) : '',
       cargoAnterior(c) ? filaCripto('Revisión anterior (en pesos)', money(c.saldoAnterior, 'ARS')) : '',
@@ -1512,25 +1512,21 @@ function abrirMetaForm(m) {
   if (!m) $('#meta-nombre').focus();
 }
 
-// Capital inicial (solo Cripto): en pesos, contra monto × cotización.
+// Valor de referencia de Cripto: en pesos, contra monto × cotización. Se guarda en capitalInicial, el nombre que tenía
+// antes en la app, para que lo ya cargado y las copias de seguridad sigan sirviendo.
 // Inversiones Online ya no lo usa: normalizar() pasa lo que tenía cargado a la referencia.
 function cargoCapital(c) { return !!TIPOS[c.tipo]?.capital && c.capitalInicial != null && c.capitalInicial !== '' && !isNaN(Number(c.capitalInicial)); }
 function tieneCapital(c) { return cargoCapital(c) && tieneCotizacion(c); }
 function montoEnPesos(c) { return c.moneda === 'ARS' ? (Number(c.monto) || 0) : enPesos(c, Number(c.monto) || 0); }
 function difCap(c) { return montoEnPesos(c) - Number(c.capitalInicial); }
 function pctDe(n, base) { return Number(base) ? ` (${(n / Number(base) * 100).toLocaleString('es-AR', { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).replace('-', '−')}%)` : ''; }
-function difCapGeneralHtml() {
-  const con = state.conceptos.filter(tieneCapital);
-  if (!con.length) return '';
-  const n = con.reduce((t, c) => t + difCap(c), 0);
-  return `<span><span>Ganancia / pérdida (vs. capital inicial)</span><span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span></span>`;
-}
 
-// Ganancia o pérdida total en pesos (pesos + moneda extranjera con cotización)
+// Ganancia o pérdida total en pesos (pesos + moneda extranjera con cotización + cripto)
 function difGeneralHtml() {
   const conRef = state.conceptos.filter(c => cargoReferencia(c) && (c.moneda === 'ARS' || tieneCotizacion(c)));
-  if (!conRef.length) return '';
-  const n = conRef.reduce((t, c) => t + difEnPesos(c), 0);
+  const conCap = state.conceptos.filter(tieneCapital);
+  if (!conRef.length && !conCap.length) return '';
+  const n = conRef.reduce((t, c) => t + difEnPesos(c), 0) + conCap.reduce((t, c) => t + difCap(c), 0);
   return `<span><span>Ganancia / pérdida (vs. referencia)</span><span class="${clsDif(n)}">${fmtDif(n, 'ARS')}</span></span>`;
 }
 
@@ -1571,7 +1567,7 @@ function renderSummary() {
       `<span><span>En pesos</span><span>${money(pesos, 'ARS')}</span></span>` +
       `<span><span>En moneda extranjera (a cotización)</span><span>${money(conv, 'ARS')}</span></span>` +
       (intereses ? `<span><span>Intereses a cobrar</span><span>+${money(intereses, 'ARS')}</span></span>` : '') +
-      difGeneralHtml() + difCapGeneralHtml() +
+      difGeneralHtml() +
       `${faltan}</div></div>`;
   }
   $('#general').hidden = !general;
@@ -1586,7 +1582,7 @@ function renderSummary() {
       .map(t => `<span><span>${TIPOS[t].icon} ${esc(TIPOS[t].label)}</span><span>${money(d.tipos[t], m)}</span></span>`).join('');
     const int = d.interes ? `<span><span>Intereses PF a cobrar</span><span>+${money(d.interes, m)}</span></span>` : '';
     const dif = d.conRef ? `<span><span>Ganancia / pérdida (vs. referencia)</span><span class="${clsDif(d.dif)}">${fmtDif(d.dif, m)}</span></span>` : '';
-    const capArs = d.conCapArs ? `<span><span>Ganancia / pérdida (vs. capital inicial, en pesos)</span><span class="${clsDif(d.difCapArs)}">${fmtDif(d.difCapArs, 'ARS')}</span></span>` : '';
+    const capArs = d.conCapArs ? `<span><span>Ganancia / pérdida (cripto vs. referencia, en pesos)</span><span class="${clsDif(d.difCapArs)}">${fmtDif(d.difCapArs, 'ARS')}</span></span>` : '';
     const pesos = d.pesos ? `<span><span>En pesos (a cotización)</span><span>≈ ${money(d.pesos, 'ARS')}</span></span>` : '';
     return `<div class="tile moneda" data-moneda="${esc(m)}"><div class="label">Total ${esc(m)}</div><div class="value">${money(d.total, m)}</div><div class="sub">${sub}${int}${pesos}${dif}${capArs}</div></div>`;
   }).join('');
@@ -1702,7 +1698,7 @@ function syncTipo() {
 function capHtml(c) {
   if (!tieneCapital(c)) return '';
   const n = difCap(c);
-  return `<small class="${clsDif(n)}">vs. capital: ${fmtDif(n, 'ARS')}${pctDe(n, c.capitalInicial)}</small>`;
+  return `<small class="${clsDif(n)}">vs. referencia: ${fmtDif(n, 'ARS')}${pctDe(n, c.capitalInicial)}</small>`;
 }
 
 function updateCap() {
@@ -1713,7 +1709,7 @@ function updateCap() {
   if (!tieneCapital(c)) { out.textContent = 'Cargá la cotización para comparar en pesos.'; return; }
   const n = difCap(c);
   const base = ` (en pesos: ${money(montoEnPesos(c), 'ARS')} vs. ${money(c.capitalInicial, 'ARS')})`;
-  out.textContent = `Desde el capital inicial: ${fmtDif(n, 'ARS')}${pctDe(n, c.capitalInicial)}${base}`;
+  out.textContent = `${n > 0 ? 'Ganancia' : n < 0 ? 'Pérdida' : 'Sin diferencia'}: ${fmtDif(n, 'ARS')}${pctDe(n, c.capitalInicial)}${base}`;
   if (clsDif(n)) out.classList.add(clsDif(n));
 }
 
