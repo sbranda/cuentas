@@ -3172,6 +3172,7 @@ let pinEscrito = '';
 let verificando = false;
 let huellaEnCurso = null;
 let salio = 0;
+let bloqueoPendiente = false; // falta pedir el PIN: se espera a que termine la pantalla de inicio
 const lockDlg = $('#bl-lock');
 
 function guardarBloqueo(nuevo) {
@@ -3363,7 +3364,7 @@ document.addEventListener('visibilitychange', () => {
 });
 // La recarga por una versión nueva llega apenas se entra: no hay que pedir el PIN dos veces
 function recordarDesbloqueo() {
-  if (bloqueo && !bloqueada) sessionStorage.setItem(BLOQUEO_RECARGA, String(Date.now()));
+  if (bloqueo && !bloqueada && !bloqueoPendiente) sessionStorage.setItem(BLOQUEO_RECARGA, String(Date.now()));
 }
 function recienDesbloqueada() {
   const hace = Date.now() - Number(sessionStorage.getItem(BLOQUEO_RECARGA) || 0);
@@ -3446,7 +3447,11 @@ $('#bl-quitar').addEventListener('click', async () => {
 });
 
 renderBloqueoMenu();
-if (!recienDesbloqueada()) bloquear();
+// El PIN y la huella se piden al terminar la pantalla de inicio, que mientras tanto tapa todo
+if (!recienDesbloqueada()) {
+  bloqueoPendiente = !!bloqueo;
+  window.finSplash.then(() => { bloqueoPendiente = false; bloquear(); });
+}
 
 // ---------- PWA ----------
 let deferredPrompt = null;

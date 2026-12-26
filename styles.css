@@ -780,6 +780,28 @@ html.tapado body, html.bloqueado body > :not(#bl-lock) { visibility: hidden; }
 #bl-lock button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (max-height: 620px) { .bl-logo { display: none; } .bl-teclas button { min-height: 52px; } .bl-caja { gap: 8px; padding: 12px 0; } }
 
+/* ---------- Pantalla de inicio ---------- */
+/* Las clases las pone el script del encabezado de index.html: splash mientras se muestra, splash-sale al irse */
+#splash { display: none; }
+html.splash { overflow: hidden; }
+html.splash body > :not(#splash) { visibility: hidden; }
+html.splash #splash, html.splash-sale #splash {
+  position: fixed; inset: 0; z-index: 100; padding: 24px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--bg); color: var(--text);
+}
+html.splash-sale body > #splash { visibility: visible; pointer-events: none; animation: splash-sale .4s ease-in forwards; }
+html.splash-sale #bl-lock { animation: splash-entra .4s ease-out; }
+#splash svg { width: min(300px, 74vw, 56vh); height: auto; }
+#splash p { margin: 0; font-size: 2rem; font-weight: 750; letter-spacing: -.01em; }
+@keyframes splash-sale { to { opacity: 0; } }
+@keyframes splash-entra { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  html.splash:not(.splash-sigue) #splash svg { animation: splash-icono .7s cubic-bezier(.2, .8, .3, 1); }
+  html.splash:not(.splash-sigue) #splash p { animation: splash-entra .5s .25s ease-out backwards; }
+  @keyframes splash-icono { from { opacity: 0; transform: scale(.86); } }
+}
+
 /* ---------- Resumen: secciones plegadas ---------- */
 .pliegues { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .pliegue { padding: 0 18px; }
