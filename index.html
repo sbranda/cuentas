@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=79">
+  <link rel="stylesheet" href="styles.css?v=80">
 </head>
 <body>
   <header class="top">
@@ -41,6 +41,7 @@
     <button data-action="compartir" id="menu-compartir" hidden>Enviar copia a Drive, mail…</button>
     <button data-action="export">Descargar copia en este dispositivo</button>
     <label class="menu-item">Recuperar una copia<input type="file" id="import-file" accept="application/json,.json,text/plain,.txt" hidden></label>
+    <button data-action="recordatorios">Recordatorios de la revisión</button>
     <button data-action="bloqueo" id="menu-bloqueo" hidden>Bloquear la app con PIN</button>
     <button data-action="clear" class="danger">Borrar todos los datos</button>
   </div>
@@ -52,6 +53,15 @@
       <div class="acciones">
         <button type="button" id="copia-guardar" class="primary">Guardar copia</button>
         <button type="button" id="copia-luego">Más tarde</button>
+      </div>
+    </section>
+    <section id="rec-aviso" class="card copia-aviso" aria-labelledby="rec-aviso-titulo" hidden>
+      <h2 id="rec-aviso-titulo"><span class="h-ico" aria-hidden="true">🔔</span>Toca revisar las cuentas</h2>
+      <p id="rec-aviso-texto"></p>
+      <div class="acciones">
+        <button type="button" id="rec-empezar" class="primary">Pasar montos a “anterior”</button>
+        <button type="button" id="rec-hecha">Ya la hice</button>
+        <button type="button" id="rec-luego">Mañana</button>
       </div>
     </section>
     <div id="tab-resumen" class="panel" role="tabpanel" aria-labelledby="pest-resumen">
@@ -629,6 +639,30 @@
     </form>
   </dialog>
 
+  <dialog id="rec-dlg" aria-labelledby="rec-titulo">
+    <form id="rec-form" novalidate>
+      <h2 id="rec-titulo">Recordatorios de la revisión</h2>
+      <ul id="rec-lista" class="rec-lista"></ul>
+      <p id="rec-vacio" class="cot-estado">No hay recordatorios.</p>
+      <button type="button" id="rec-agregar">＋ Agregar recordatorio</button>
+      <p id="rec-error" class="calc pierde" role="alert"></p>
+      <p class="cot-estado">Al llegar el día y la hora, aparece un aviso arriba de todo cuando abrís la app. Con la app cerrada no puede avisarte: para eso, agregalos al calendario.</p>
+      <fieldset id="rec-cal" class="pf">
+        <legend>Que te avise el celular</legend>
+        <p id="rec-cal-nota" class="calc" hidden>Cambiaste los recordatorios después de pasarlos al calendario. Borrá allá los eventos viejos y agregá estos.</p>
+        <button type="button" id="rec-ics">Agregar al calendario</button>
+        <p class="cot-estado">Se descarga un archivo: abrilo y confirmá los eventos. Se repiten todos los meses.</p>
+        <p class="cot-estado">Si no se abre, agregalos de a uno en Google Calendar. Revisá ahí que diga que se repite todos los meses:</p>
+        <div id="rec-google" class="rec-google"></div>
+      </fieldset>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" id="rec-cancelar" class="ghost">Cancelar</button>
+        <button type="submit" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="bl-dlg" aria-labelledby="bl-titulo">
     <form id="bl-form" novalidate>
       <h2 id="bl-titulo">Bloquear la app</h2>
@@ -695,6 +729,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=79"></script>
+  <script src="app.js?v=80"></script>
 </body>
 </html>

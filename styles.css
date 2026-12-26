@@ -799,3 +799,17 @@ html.tapado body, html.bloqueado body > :not(#bl-lock) { visibility: hidden; }
 .pliegue > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #metas-ayuda { margin-bottom: 4px; }
 #revision > .acciones { margin-bottom: 14px; }
+
+/* ---------- Recordatorios de la revisión ---------- */
+.rec-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rec-lista:empty { display: none; }
+.rec-lista li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; align-items: end; }
+.rec-lista label { min-width: 0; }
+.rec-lista select, .rec-lista input { min-width: 0; height: 44px; padding: 8px 10px; }
+.rec-lista input::-webkit-calendar-picker-indicator { margin-left: 0; }
+@media (max-width: 480px) { .rec-lista input::-webkit-calendar-picker-indicator { display: none; } }
+.rec-lista button { height: 44px; padding: 0; }
+#rec-agregar, #rec-ics { min-height: 48px; border-radius: 14px; font-weight: 600; }
+#rec-ics { border-color: var(--accent); }
+.rec-google { display: flex; flex-wrap: wrap; gap: 8px; }
+.rec-google a { flex: 1 1 auto; min-height: 44px; display: grid; place-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--accent); font-weight: 600; font-size: .9rem; text-decoration: none; }
