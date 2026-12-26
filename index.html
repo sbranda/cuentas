@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=81">
+  <link rel="stylesheet" href="styles.css?v=82">
 </head>
 <body>
   <header class="top">
@@ -42,6 +42,7 @@
     <button data-action="export">Descargar copia en este dispositivo</button>
     <label class="menu-item">Recuperar una copia<input type="file" id="import-file" class="solo-lector" accept="application/json,.json,text/plain,.txt"></label>
     <button data-action="recordatorios">Recordatorios de la revisión</button>
+    <button data-action="accesibilidad">Accesibilidad</button>
     <button data-action="bloqueo" id="menu-bloqueo" hidden>Bloquear la app con PIN</button>
     <button data-action="clear" class="danger">Borrar todos los datos</button>
   </div>
@@ -663,6 +664,29 @@
     </form>
   </dialog>
 
+  <dialog id="ac-dlg" aria-labelledby="ac-titulo">
+    <form id="ac-form">
+      <h2 id="ac-titulo">Accesibilidad</h2>
+      <fieldset class="pf">
+        <legend>Tamaño de la letra</legend>
+        <div class="ac-letras">
+          <label class="check"><input type="radio" name="letra" value="100"> Normal</label>
+          <label class="check"><input type="radio" name="letra" value="115"> Grande</label>
+          <label class="check"><input type="radio" name="letra" value="130"> Más grande</label>
+          <label class="check"><input type="radio" name="letra" value="150"> La más grande</label>
+        </div>
+      </fieldset>
+      <label class="check"><input type="checkbox" name="contraste" aria-describedby="ac-contraste-nota"> Alto contraste</label>
+      <p id="ac-contraste-nota" class="cot-estado">Textos y bordes más marcados, para leer mejor al sol o con poca vista.</p>
+      <p class="cot-estado">Los cambios se ven al instante. Al guardar, quedan solo en este dispositivo.</p>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" id="ac-cancelar" class="ghost">Cancelar</button>
+        <button type="submit" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="bl-dlg" aria-labelledby="bl-titulo">
     <form id="bl-form" novalidate>
       <h2 id="bl-titulo">Bloquear la app</h2>
@@ -731,6 +755,6 @@
 
   <div id="avisos" role="status"></div>
 
-  <script src="app.js?v=81"></script>
+  <script src="app.js?v=82"></script>
 </body>
 </html>
