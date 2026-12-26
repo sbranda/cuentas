@@ -2821,6 +2821,12 @@ menu.addEventListener('click', e => {
   } else if (action === 'bloqueo') {
     abrirMenu(false);
     abrirBloqueoForm();
+  } else if (action === 'video') {
+    abrirMenu(false);
+    abrirVideo();
+  } else if (action === 'guia') {
+    abrirMenu(false);
+    abrirGuia();
   } else if (action === 'clear') {
     abrirMenu(false);
     if (confirm('¿Borrar todos los conceptos? Esta acción no se puede deshacer. Guardá una copia antes si la necesitás.')) {
@@ -2880,6 +2886,116 @@ accesoForm.addEventListener('submit', e => {
 });
 $('#ac-cancelar').addEventListener('click', () => accesoDlg.close());
 accesoDlg.addEventListener('close', () => aplicarAcceso(acceso));
+
+// ---------- Guía de uso ----------
+// Un paso por tema. img: guia/<img>.webp y <img>-oscuro.webp, capturas con datos inventados.
+// Si cambia el nombre de un botón o una pantalla de las que se nombran acá, hay que actualizar el paso y su captura.
+const GUIA = [
+  { titulo: 'Para qué sirve', img: 'total', alt: 'Tarjeta con el total general en pesos y la diferencia con la última revisión',
+    intro: 'Anotás lo que tenés en cada lugar y la app lo suma en pesos.',
+    pasos: ['En **Resumen** está el total de todo.', 'Las otras pestañas son para haberes, bancos, gastos e inversiones.', 'Todo queda guardado en este dispositivo: no se manda a ningún servidor.'],
+    ir: 'Ver el video (2 minutos)', hacer: () => abrirVideo() },
+  { titulo: 'Cargar lo que tenés', img: 'concepto', alt: 'Ventana Nuevo concepto con tipo, nombre, moneda y monto',
+    intro: 'Cada lugar donde tenés plata es un concepto: efectivo, una cuenta, un plazo fijo, una inversión.',
+    pasos: ['En **Resumen**, tocá el botón **＋**.', 'Elegí el tipo, poné un nombre y el monto. Los puntos de los miles salen solos.', 'Tocá **Guardar**.', 'Para corregirlo o eliminarlo, tocá su nombre en la lista.'],
+    ir: 'Cargar un concepto', hacer: () => { mostrarPestana('resumen'); openForm(); } },
+  { titulo: 'Dólares, euros y cripto', img: 'cotizaciones', alt: 'Tarjeta Cotizaciones con el dólar, el euro, BTC y ETH',
+    intro: 'Lo que cargues en otra moneda se pasa a pesos con la cotización del día.',
+    pasos: ['En dólares y euros, dejá marcado **Actualizar sola con internet**, o escribí la cotización a mano.', 'En BTC y ETH podés poner la cantidad de monedas y el monto se calcula solo.', 'Para usar otro dólar (blue, MEP, CCL), abrí **Cotizaciones** en Resumen y tocá **Elegir dólar o corregir**.'],
+    ir: 'Ver las cotizaciones', hacer: () => mostrarSeccion('cotiz') },
+  { titulo: 'Plazos fijos', img: 'vencimiento', alt: 'Aviso Vencen pronto con un plazo fijo y el botón Renovar',
+    intro: 'Con la fecha, el plazo y la TNA, la app calcula el interés y el vencimiento.',
+    pasos: ['Cargalo como un concepto de tipo **Plazo fijo**.', `Cuando faltan ${AVISO_DIAS} días o menos, aparece en **Vencen pronto**.`, 'Si lo renovás en el banco, tocá **Renovar**, revisá la TNA y guardá.', 'En la pestaña **Intereses** ves cuánto vas a cobrar.'],
+    ir: 'Cargar un plazo fijo', hacer: () => { mostrarPestana('resumen'); openForm({ tipo: 'plazo_fijo', moneda: 'ARS', plazo: 30, fechaInicio: fmtISO(today()) }, 'Nuevo concepto'); } },
+  { titulo: 'Hacer una revisión', img: 'revision', alt: 'Ventana Pasar montos a anterior, con el monto viejo y el nuevo de cada concepto',
+    intro: 'Cada tanto, por ejemplo a mediados y a fin de mes, actualizás los montos y ves cuánto cambió.',
+    pasos: ['En **Resumen**, abrí **Revisiones** y tocá **Pasar montos a “anterior”**. Así queda guardado lo que tenías.', 'Tocá cada concepto y cargá el monto nuevo.', 'Tocá **Actualizar la de hoy**, abajo del total, para guardar el total nuevo.'],
+    nota: 'Si te equivocás al pasar los montos, en esa misma ventana está **Deshacer el último pase**.',
+    ir: 'Ir a Revisiones', hacer: () => mostrarSeccion('revision') },
+  { titulo: 'Ver cómo venís', img: 'evolucion', alt: 'Gráfico Evolución con el total de cada revisión',
+    intro: 'Con dos o más revisiones, la app arma un gráfico de tu total.',
+    pasos: ['En **Resumen**, abrí **Evolución** y tocá un punto para ver esa fecha.', 'En **Revisiones**, la ⭐ marca tu total más alto.', 'En **Metas de ahorro** podés poner un objetivo y ver cuánto te falta.'],
+    ir: 'Ir a Metas de ahorro', hacer: () => mostrarSeccion('metas') },
+  { titulo: 'Haberes y gastos', img: 'balance', alt: 'Tarjeta Balance del mes: haberes menos gastos',
+    intro: 'Son dos pestañas aparte: no cambian el total de Resumen.',
+    pasos: ['En **Haberes**, tocá **Agregar haber** cada vez que cobrás.', 'En **Gastos**, elegí de quién son y tocá **Agregar gasto**.', 'En Haberes, el **Balance del mes** resta los gastos y muestra cuánto te quedó.'],
+    ir: 'Ir a Haberes', hacer: () => mostrarPestana('haberes') },
+  { titulo: 'Controlar los bancos', img: 'bancos', alt: 'Una cuenta con ingresos, egresos y la comparación con el saldo en pantalla',
+    intro: 'Sirve para comprobar que tus números coinciden con los del banco. Tampoco cambia el total de Resumen.',
+    pasos: ['En **Bancos**, tocá **Agregar cuenta** en el banco que corresponda.', 'Cargá los ingresos y los egresos: el saldo final sale solo.', 'En **Saldo en pantalla** poné lo que muestra el banco. Si es igual, dice **Coincide**; si no, muestra la diferencia.', 'Al terminar el mes, tocá **Guardar mes actual**.'],
+    ir: 'Ir a Bancos', hacer: () => mostrarPestana('bancos') },
+  { titulo: 'Cripto, Intereses y Opciones', img: 'mas', alt: 'Botón Más abierto, con las pestañas Cripto, Intereses y Opciones',
+    intro: 'Muestran con más detalle lo que ya cargaste en Resumen. En el celular están en el botón **Más**.',
+    pasos: ['**Cripto**: cuánto tenés en BTC y ETH, y cuánto ganaste o perdiste.', '**Intereses**: lo que van a pagar tus plazos fijos.', '**Opciones**: tu saldo, y con **Cargar un mes** anotás lo que obtuviste.'],
+    ir: 'Ir a Cripto', hacer: () => mostrarPestana('cripto') },
+  { titulo: 'Cuidar tus datos', img: 'menu', alt: 'Menú de los tres puntos con copia de seguridad y ajustes',
+    intro: 'Si perdés el celular o borrás los datos del navegador, solo una copia te los devuelve.',
+    pasos: ['Tocá **⋯** arriba a la derecha y elegí **Enviar copia** o **Descargar copia**. Guardala fuera de este dispositivo.', 'En un celular nuevo, usá **Recuperar una copia**: reemplaza todo lo que haya cargado.', 'En el mismo menú están los **recordatorios** de la revisión, el tamaño de la letra y el **bloqueo** con PIN o huella.'] },
+];
+const guiaDlg = $('#guia-dlg');
+let guiaPaso = 0;
+// Los textos son fijos; **así** marca lo que se lee igual en la pantalla
+function guiaTexto(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'); }
+function renderGuia() {
+  const g = GUIA[guiaPaso];
+  $('#guia-cuenta').textContent = `Paso ${guiaPaso + 1} de ${GUIA.length}`;
+  $('#guia-tema').value = String(guiaPaso);
+  $('#guia-avance').style.width = `${(guiaPaso + 1) / GUIA.length * 100}%`;
+  $('#guia-titulo').textContent = g.titulo;
+  $('#guia-cuerpo').innerHTML = `<p>${guiaTexto(g.intro)}</p>
+    <picture><source srcset="guia/${g.img}-oscuro.webp" media="(prefers-color-scheme: dark)"><img src="guia/${g.img}.webp" alt="Ejemplo: ${esc(g.alt)}"></picture>
+    <ol>${g.pasos.map(p => `<li><span>${guiaTexto(p)}</span></li>`).join('')}</ol>${g.nota ? `<p class="calc">${guiaTexto(g.nota)}</p>` : ''}`;
+  $('#guia-ir').hidden = !g.ir;
+  $('#guia-ir').textContent = g.ir || '';
+  $('#guia-ant').hidden = guiaPaso === 0;
+  $('#guia-sig').textContent = guiaPaso === GUIA.length - 1 ? 'Terminar' : 'Siguiente';
+}
+function irAlPaso(n) {
+  guiaPaso = n;
+  renderGuia();
+  guiaDlg.scrollTop = 0;
+  $('#guia-titulo').focus({ preventScroll: true }); // el lector de pantalla lee el paso nuevo
+}
+function abrirGuia() {
+  guiaDlg.showModal();
+  irAlPaso(0);
+}
+// Abre una sección plegada de Resumen y la deja a la vista
+function mostrarSeccion(id) {
+  mostrarPestana('resumen');
+  const s = $(`#${id}`);
+  s.open = true;
+  s.querySelector('summary').focus({ preventScroll: true });
+  // Queda debajo del encabezado, que es fijo
+  window.scrollTo(0, s.getBoundingClientRect().top + window.scrollY - $('.top').offsetHeight - 12);
+}
+$('#guia-tema').innerHTML = GUIA.map((g, i) => `<option value="${i}">${i + 1}. ${esc(g.titulo)}</option>`).join('');
+$('#guia-tema').addEventListener('change', e => { guiaPaso = Number(e.target.value); renderGuia(); });
+$('#guia-ant').addEventListener('click', () => irAlPaso(guiaPaso - 1));
+$('#guia-sig').addEventListener('click', () => { if (guiaPaso < GUIA.length - 1) irAlPaso(guiaPaso + 1); else guiaDlg.close(); });
+$('#guia-ir').addEventListener('click', () => { guiaDlg.close(); GUIA[guiaPaso].hacer(); });
+$('#btn-guia').addEventListener('click', abrirGuia);
+
+// ---------- Video tutorial ----------
+// No va en la caché del service worker por su tamaño: necesita conexión
+const VIDEO_SRC = 'guia/tutorial.mp4?v=1'; // subir el número si se cambia el video
+const videoDlg = $('#video-dlg'), video = $('#video');
+function abrirVideo() {
+  $('#video-error').textContent = '';
+  video.hidden = false;
+  video.src = VIDEO_SRC;
+  videoDlg.showModal();
+  video.play().catch(() => { /* si el navegador no lo arranca solo, quedan los controles */ });
+}
+video.addEventListener('error', () => {
+  if (!video.hasAttribute('src')) return; // se vació al cerrar
+  video.hidden = true;
+  $('#video-error').textContent = 'No se pudo cargar el video. Revisá la conexión y probá de nuevo. La guía paso a paso funciona sin internet.';
+});
+// Al cerrar se corta también la descarga
+videoDlg.addEventListener('close', () => { video.pause(); video.removeAttribute('src'); video.load(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) video.pause(); });
+$('#video-guia').addEventListener('click', () => { videoDlg.close(); abrirGuia(); });
 
 // ---------- Recordatorios de la revisión ----------
 // La app no tiene servidor y el navegador no deja programar avisos con la app cerrada: el aviso propio sale al
