@@ -11,14 +11,14 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=80">
+  <link rel="stylesheet" href="styles.css?v=81">
 </head>
 <body>
   <header class="top">
     <h1><span class="logo" aria-hidden="true">💰</span>Resumen de Cuentas</h1>
     <div class="top-actions">
       <button id="btn-install" class="ghost" hidden>Instalar</button>
-      <button id="btn-menu" class="ghost" aria-label="Más opciones">⋯</button>
+      <button id="btn-menu" class="ghost" aria-label="Más opciones" aria-expanded="false" aria-controls="menu">⋯</button>
     </div>
     <!-- En el celular, las de clase "en-mas" van dentro del botón Más. Para dejar otra a mano, alcanza con mover la clase. -->
     <nav class="tabs" aria-label="Secciones">
@@ -40,7 +40,7 @@
     <p id="copia-estado" class="menu-nota"></p>
     <button data-action="compartir" id="menu-compartir" hidden>Enviar copia a Drive, mail…</button>
     <button data-action="export">Descargar copia en este dispositivo</button>
-    <label class="menu-item">Recuperar una copia<input type="file" id="import-file" accept="application/json,.json,text/plain,.txt" hidden></label>
+    <label class="menu-item">Recuperar una copia<input type="file" id="import-file" class="solo-lector" accept="application/json,.json,text/plain,.txt"></label>
     <button data-action="recordatorios">Recordatorios de la revisión</button>
     <button data-action="bloqueo" id="menu-bloqueo" hidden>Bloquear la app con PIN</button>
     <button data-action="clear" class="danger">Borrar todos los datos</button>
@@ -272,7 +272,7 @@
 
   <button id="btn-add" class="fab" aria-label="Agregar concepto">＋</button>
 
-  <dialog id="dlg">
+  <dialog id="dlg" aria-labelledby="form-title">
     <form id="form" method="dialog">
       <h2 id="form-title">Nuevo concepto</h2>
       <input type="hidden" name="id">
@@ -729,6 +729,8 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=80"></script>
+  <div id="avisos" role="status"></div>
+
+  <script src="app.js?v=81"></script>
 </body>
 </html>

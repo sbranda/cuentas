@@ -19,6 +19,7 @@ Se publica en GitHub Pages: https://sbranda.github.io/cuentas/
 - Copia de seguridad: cada 15 días, si hubo cambios, un aviso propone guardar una copia (en el celular se puede mandar a Drive o al mail). También se guarda y se recupera desde el menú ⋯.
 - Recordatorios de la revisión (menú ⋯): se eligen los días del mes y la hora (de fábrica, el 15 y el último día a las 10). Al llegar, aparece un aviso arriba de todo al abrir la app; deja de verse al guardar la revisión. Con la app cerrada no puede avisar, así que también se pasan al calendario del celular (archivo .ics o Google Calendar) como eventos mensuales.
 - Bloqueo opcional con PIN o huella (menú ⋯): se pide al abrir la app y al volver después de más de un minuto. La huella la verifica el celular con WebAuthn. Es una traba de pantalla: no cifra los datos ni las copias. Sin el PIN ni la huella, la única salida es borrar los datos y recuperar una copia.
+- Accesibilidad: se puede usar con lector de pantalla y con teclado, y las pantallas se acomodan con la letra o el zoom al 200%. Los textos apuntan a un contraste de 4,5 a 1 o más.
 
 Los datos se guardan solo en el navegador (localStorage) del dispositivo. No se envían a ningún servidor (de internet solo se piden los precios), así que conviene guardar una copia fuera del dispositivo.
 

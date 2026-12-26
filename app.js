@@ -224,6 +224,16 @@ function uid() { return Date.now().toString(36) + Math.random().toString(36).sli
 
 // ---------- Render ----------
 const $ = sel => document.querySelector(sel);
+// El nombre de cada tarjeta es un botón de verdad: así se llega con teclado y el lector de pantalla lo anuncia.
+// El toque lo atiende la lista, que ya abre la tarjeta desde cualquier parte.
+function botonAbrir(nombre) { return `<button type="button" class="abrir">${esc(nombre)}</button>`; }
+// Vuelve a dibujar una lista de tarjetas sin perder el foco de la que se acaba de editar
+function ponerLista(ul, html) {
+  const li = document.activeElement?.matches('.abrir') && ul.contains(document.activeElement) ? document.activeElement.closest('li') : null;
+  const id = li && (li.dataset.id || li.dataset.cd);
+  ul.innerHTML = html;
+  if (id) [...ul.children].find(x => (x.dataset.id || x.dataset.cd) === id)?.querySelector('.abrir')?.focus({ preventScroll: true });
+}
 
 function render() {
   renderSummary();
@@ -332,7 +342,7 @@ function renderIntereses() {
   $('#int-summary').innerHTML = `<div class="tile general intereses"><div class="label">Total intereses en pesos</div><div class="value">${money(pesos + convPesos, 'ARS')}</div>${difDesdeUltimaHtml(state.interesesRevisiones, interesesPesosActual())}<div class="sub">` +
     `<span><span>En pesos</span><span>${money(pesos, 'ARS')}</span></span>${extranjera}</div></div>`;
 
-  $('#int-list').innerHTML = pfs.map(c => {
+  ponerLista($('#int-list'), pfs.map(c => {
     const t = TIPOS[c.tipo];
     const i = interesPF(c);
     const cot = tieneCotizacion(c);
@@ -349,11 +359,11 @@ function renderIntereses() {
     ].join('');
     return `<li class="cripto-item" data-id="${c.id}">
       <div class="cr-head"><div class="badge" data-tipo="${c.tipo}">${t.icon}</div>
-        <div class="main"><div class="name">${esc(c.nombre)}</div><div class="meta">${esc([t.label, c.banco, c.moneda].filter(Boolean).join(' · '))}</div></div>
+        <div class="main"><div class="name">${botonAbrir(c.nombre)}</div><div class="meta">${esc([t.label, c.banco, c.moneda].filter(Boolean).join(' · '))}</div></div>
         <div class="cr-monto">+${money(i, c.moneda)}${ext && cot ? `<small>≈ ${money(enPesos(c, i), 'ARS')}</small>` : ''}</div></div>
       <div class="cr-filas">${filas}</div>
     </li>`;
-  }).join('');
+  }).join(''));
 }
 
 // ---------- Opciones: saldo de los conceptos "Opciones" de Resumen, lo obtenido cada mes (a mano) y revisiones ----------
@@ -488,7 +498,7 @@ function renderOpciones() {
     (enArs && extranjera ? `<span><span>En pesos</span><span>${money(enArs, 'ARS')}</span></span>` : '') + extranjera + parte +
     ((state.opcionesMeses || []).length ? `<span><span>Total obtenido (revisiones)</span><span class="${clsDif(obt)}">${fmtDif(obt, 'ARS')}</span></span>` : '') + `</div></div>`;
 
-  $('#op-list').innerHTML = os.map(c => {
+  ponerLista($('#op-list'), os.map(c => {
     const t = TIPOS[c.tipo];
     const ext = c.moneda !== 'ARS';
     const cot = tieneCotizacion(c);
@@ -505,12 +515,12 @@ function renderOpciones() {
     ].join('');
     return `<li class="cripto-item" data-id="${c.id}">
       <div class="cr-head"><div class="badge" data-tipo="${c.tipo}">${t.icon}</div>
-        <div class="main"><div class="name">${esc(c.nombre)}</div><div class="meta">${esc([t.label, c.banco, c.moneda].filter(Boolean).join(' · '))}</div></div>
+        <div class="main"><div class="name">${botonAbrir(c.nombre)}</div><div class="meta">${esc([t.label, c.banco, c.moneda].filter(Boolean).join(' · '))}</div></div>
         <div class="cr-monto">${money(c.monto, c.moneda)}${ext && cot ? `<small>≈ ${money(montoEnPesos(c), 'ARS')}</small>` : ''}</div></div>
       <div class="cr-filas">${filas}</div>
       ${c.notas ? `<p class="cr-notas">${esc(c.notas)}</p>` : ''}
     </li>`;
-  }).join('');
+  }).join(''));
 }
 
 // ---------- Criptomonedas: muestra los conceptos BTC y ETH cargados en Resumen (no se cargan de nuevo) ----------
@@ -636,7 +646,7 @@ function renderCripto() {
   $('#cripto-summary').innerHTML = hero;
   $('#cripto-monedas').innerHTML = porMoneda;
 
-  $('#cripto-list').innerHTML = cs.map(c => {
+  ponerLista($('#cripto-list'), cs.map(c => {
     const t = TIPOS[c.tipo];
     const cot = tieneCotizacion(c);
     const filas = [
@@ -654,12 +664,12 @@ function renderCripto() {
     ].join('');
     return `<li class="cripto-item" data-id="${c.id}">
       <div class="cr-head"><div class="badge" data-tipo="${c.tipo}">${t.icon}</div>
-        <div class="main"><div class="name">${esc(c.nombre)}</div><div class="meta">${esc([t.label, c.banco].filter(Boolean).join(' · '))}</div></div>
+        <div class="main"><div class="name">${botonAbrir(c.nombre)}</div><div class="meta">${esc([t.label, c.banco].filter(Boolean).join(' · '))}</div></div>
         <div class="cr-monto">${money(c.monto, c.moneda)}${cot ? `<small>≈ ${money(montoEnPesos(c), 'ARS')}</small>` : ''}</div></div>
       <div class="cr-filas">${filas}</div>
       ${c.notas ? `<p class="cr-notas">${esc(c.notas)}</p>` : ''}
     </li>`;
-  }).join('');
+  }).join(''));
 }
 
 // ---------- Haberes (sueldos): fecha, monto y detalle, del más reciente al más viejo ----------
@@ -886,7 +896,7 @@ function tileBanco(k, nombre, n, d) {
 function renderBanco({ key: k }) {
   const cs = state[k] || [];
   bq(k, 'empty').hidden = cs.length > 0;
-  bq(k, 'list').innerHTML = cs.map(c => {
+  ponerLista(bq(k, 'list'), cs.map(c => {
     const saldo = cdSaldo(c);
     const tieneSaldo = saldo != null;
     const saldoHtml = tieneSaldo ? money(saldo, 'ARS') : '<span class="sin-cotiz">Sin cargar</span>';
@@ -895,7 +905,7 @@ function renderBanco({ key: k }) {
     return `<li class="cd-item" data-cd="${c.id}">
       <div class="cd-cuenta">
         <div class="cr-head"><div class="badge" aria-hidden="true">🏦</div>
-          <div class="main"><div class="name">${esc(c.nombre)}</div><div class="meta">Saldo final</div></div>
+          <div class="main"><div class="name">${botonAbrir(c.nombre)}</div><div class="meta">Saldo final</div></div>
           <div class="cr-monto">${saldoHtml}</div></div>
         <div class="cr-filas">
           ${filaCripto('Ingresos', `<span class="cd-ing">${money(c.ingresos, 'ARS')}</span>`)}
@@ -911,7 +921,7 @@ function renderBanco({ key: k }) {
         </div>
       </div>
     </li>`;
-  }).join('');
+  }).join(''));
 }
 function sumaBanco(k) {
   const cs = state[k] || [];
@@ -1626,7 +1636,7 @@ function renderList() {
   $('#list').classList.toggle('ordenando', ordenando);
   document.body.classList.toggle('ordenando', ordenando);
   $('#orden-ayuda').hidden = !ordenando;
-  $('#list').innerHTML = items.map(c => {
+  ponerLista($('#list'), items.map(c => {
     const t = TIPOS[c.tipo] || TIPOS.otro;
     const meta = [t.label, c.banco].filter(Boolean);
     let extra = '';
@@ -1658,10 +1668,10 @@ function renderList() {
     const asa = ordenando ? '<div class="asa" aria-hidden="true" title="Arrastrar para mover">⠿</div>' : '';
     return `<li class="item" data-id="${c.id}">
       ${asa}<div class="badge" data-tipo="${c.tipo}">${t.icon}</div>
-      <div class="main"><div class="name">${esc(c.nombre)}${extra}</div><div class="meta">${esc(meta.join(' · '))}</div></div>
+      <div class="main"><div class="name">${ordenando ? esc(c.nombre) : botonAbrir(c.nombre)}${extra}</div><div class="meta">${esc(meta.join(' · '))}</div></div>
       <div class="amount">${money(c.monto, c.moneda)}${interes}${pesos}${dif}${capHtml(c)}${antHtml(c)}</div>${orden}
     </li>`;
-  }).join('');
+  }).join(''));
 }
 
 // ---------- Formulario ----------
@@ -2407,6 +2417,19 @@ document.addEventListener('keydown', e => {
 });
 mostrarPestana(location.hash.slice(1));
 
+// Pestañas con teclado: flechas, Inicio y Fin recorren las que están a la vista
+document.addEventListener('keydown', e => {
+  const tab = e.target.closest?.('[role="tab"]');
+  if (!tab || e.ctrlKey || e.altKey || e.metaKey) return;
+  const tabs = [...tab.closest('[role="tablist"]').querySelectorAll('[role="tab"]')].filter(b => b.offsetParent);
+  const i = tabs.indexOf(tab), n = tabs.length;
+  const j = { ArrowLeft: (i + n - 1) % n, ArrowRight: (i + 1) % n, Home: 0, End: n - 1 }[e.key];
+  if (j == null) return;
+  e.preventDefault();
+  tabs[j].click();
+  tabs[j].focus();
+});
+
 // ---------- Orden manual ----------
 let ordenando = false;
 $('#btn-orden').addEventListener('click', () => { ordenando = !ordenando; renderList(); });
@@ -2748,22 +2771,33 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) rend
 
 // ---------- Menú: copias / borrar ----------
 const menu = $('#menu');
-$('#btn-menu').addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; });
-document.addEventListener('click', e => { if (!menu.contains(e.target)) menu.hidden = true; });
+const btnMenu = $('#btn-menu');
+function abrirMenu(abrir) {
+  menu.hidden = !abrir;
+  btnMenu.setAttribute('aria-expanded', String(abrir));
+}
+btnMenu.addEventListener('click', e => { e.stopPropagation(); abrirMenu(menu.hidden); });
+document.addEventListener('click', e => { if (!menu.contains(e.target)) abrirMenu(false); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || menu.hidden) return;
+  abrirMenu(false);
+  btnMenu.focus();
+});
 
 menu.addEventListener('click', e => {
   const action = e.target.dataset.action;
+  if (action) btnMenu.focus({ preventScroll: true }); // la opción se oculta: el foco vuelve acá al cerrar la ventana
   if (action === 'export' || action === 'compartir') {
-    menu.hidden = true;
+    abrirMenu(false);
     if (action === 'export') descargarCopia(); else compartirCopia();
   } else if (action === 'recordatorios') {
-    menu.hidden = true;
+    abrirMenu(false);
     abrirRecordatorios();
   } else if (action === 'bloqueo') {
-    menu.hidden = true;
+    abrirMenu(false);
     abrirBloqueoForm();
   } else if (action === 'clear') {
-    menu.hidden = true;
+    abrirMenu(false);
     if (confirm('¿Borrar todos los conceptos? Esta acción no se puede deshacer. Guardá una copia antes si la necesitás.')) {
       state = { conceptos: [], ordenManual: true, antCuentasEnPesos: true, antCriptoEnPesos: true, refEnSuMoneda: true };
       save();
@@ -2776,7 +2810,7 @@ menu.addEventListener('click', e => {
 $('#import-file').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
-  menu.hidden = true;
+  abrirMenu(false);
   if (!file) return;
   try {
     const data = JSON.parse(await file.text());
@@ -2796,7 +2830,7 @@ function toast(msg) {
   const t = document.createElement('div');
   t.className = 'toast';
   t.textContent = msg;
-  document.body.append(t);
+  $('#avisos').append(t); // región que el lector de pantalla lee sola
   setTimeout(() => t.remove(), 2500);
 }
 
