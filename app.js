@@ -2657,12 +2657,17 @@ function refrescarCotiz() {
 function conceptosCotizAMano() {
   return state.conceptos.filter(c => COTIZ_MONEDA[c.moneda] && TIPOS[c.tipo]?.cotiz && !c.cotizAuto);
 }
+// Segundo dólar de la tarjeta, solo para mirar (los cálculos usan el elegido): el blue, o el oficial si el elegido es el blue
+function casaDeReferencia() { return cotizCfg().casa === 'blue' ? 'oficial' : 'blue'; }
 function renderCotiz() {
-  $('#cot-lista').innerHTML = COTIZ_FILAS.map(k => {
-    const v = cotizVigente(k);
+  const casaRef = casaDeReferencia();
+  const filas = COTIZ_FILAS.map(k => ({ k, nombre: cotizNombre(k), v: cotizVigente(k) }));
+  filas[0].enUso = true;
+  filas.splice(1, 0, { k: 'usd', nombre: `Dólar ${CASAS[casaRef]}`, v: cotizInternet('usd', casaRef), ref: true });
+  $('#cot-lista').innerHTML = filas.map(({ k, nombre, v, enUso, ref }) => {
     const nota = !v ? 'Sin datos' : `${v.manual ? '✏️ a mano' : 'internet'}${v.fecha ? ` · ${fmtDate(v.fecha)}` : ''}`;
-    return `<button type="button" class="cot-item" data-cot="${k}"><span class="cot-nombre">${esc(cotizNombre(k))}</span>` +
-      `<span class="cot-valor">${v ? cotizTexto(k, v.valor) : '—'}</span><span class="cot-nota">${nota}</span></button>`;
+    return `<button type="button" class="cot-item" data-cot="${ref ? 'casa' : k}"><span class="cot-nombre">${esc(nombre)}</span>` +
+      `<span class="cot-valor">${v ? cotizTexto(k, v.valor) : '—'}</span><span class="cot-nota">${nota}</span>${enUso ? '<span class="cot-uso">en uso</span>' : ''}</button>`;
   }).join('');
   const hora = cotizNet.hora ? new Date(cotizNet.hora) : null;
   const cuando = hora ? `Última actualización completa: ${fmtDate(fechaLocal(hora))} ${hora.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}.` : '';
@@ -2932,7 +2937,7 @@ const GUIA = [
     intro: 'Cada lugar donde tenés plata es un concepto: efectivo, una cuenta, un plazo fijo, una inversión.',
     pasos: ['En **Resumen**, tocá el botón **＋**.', 'Elegí el tipo, poné un nombre y el monto. Los puntos de los miles salen solos.', 'Tocá **Guardar**.', 'Para corregirlo o eliminarlo, tocá su nombre en la lista.'],
     ir: 'Cargar un concepto', hacer: () => { mostrarPestana('resumen'); openForm(); } },
-  { titulo: 'Dólares, euros y cripto', img: 'cotizaciones', alt: 'Tarjeta Cotizaciones con el dólar, el euro, BTC y ETH',
+  { titulo: 'Dólares, euros y cripto', img: 'cotizaciones', alt: 'Tarjeta Cotizaciones con el dólar oficial, el blue, el euro, BTC y ETH',
     intro: 'Lo que cargues en otra moneda se pasa a pesos con la cotización del día.',
     pasos: ['En dólares y euros, dejá marcado **Actualizar sola con internet**, o escribí la cotización a mano.', 'En BTC y ETH podés poner la cantidad de monedas y el monto se calcula solo.', 'Para usar otro dólar (blue, MEP, CCL), abrí **Cotizaciones** en Resumen y tocá **Elegir dólar o corregir**.'],
     ir: 'Ver las cotizaciones', hacer: () => mostrarSeccion('cotiz') },
