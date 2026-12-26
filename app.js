@@ -2956,7 +2956,7 @@ accesoDlg.addEventListener('close', () => aplicarAcceso(acceso));
 const GUIA = [
   { titulo: 'Para qué sirve', img: 'total', alt: 'Tarjeta con el total general en pesos y la diferencia con la última revisión',
     intro: 'En **Al Día** anotás lo que tenés en cada lugar y la app lo suma en pesos.',
-    pasos: ['En **Resumen** está el total de todo.', 'Las otras pestañas son para haberes, bancos, gastos e inversiones.', 'Todo queda guardado en este dispositivo: no se manda a ningún servidor.'],
+    pasos: ['En **Resumen** está el total de todo.', 'Las otras pestañas son para haberes, bancos, gastos e inversiones.', 'Todo queda guardado en este dispositivo. Solo sale de acá, y cifrado, si activás la sincronización.'],
     ir: 'Ver el video (2 minutos)', hacer: () => abrirVideo() },
   { titulo: 'Cargar lo que tenés', img: 'concepto', alt: 'Ventana Nuevo concepto con tipo, nombre, moneda y monto',
     intro: 'Cada lugar donde tenés plata es un concepto: efectivo, una cuenta, un plazo fijo, una inversión.',
@@ -2992,7 +2992,7 @@ const GUIA = [
     pasos: ['**Cripto**: cuánto tenés en BTC y ETH, y cuánto ganaste o perdiste.', '**Intereses**: lo que van a pagar tus plazos fijos.', '**Opciones**: tu saldo, y con **Cargar un mes** anotás lo que obtuviste.'],
     ir: 'Ir a Cripto', hacer: () => mostrarPestana('cripto') },
   { titulo: 'Cuidar tus datos', img: 'menu', alt: 'Menú de los tres puntos con copia de seguridad y ajustes',
-    intro: 'Si perdés el celular o borrás los datos del navegador, solo una copia te los devuelve.',
+    intro: 'Si perdés el celular o borrás los datos del navegador, los recuperás con una copia.',
     pasos: ['Tocá **⋯** arriba a la derecha y elegí **Enviar copia** o **Descargar copia**. Guardala fuera de este dispositivo.', 'En un celular nuevo, usá **Recuperar una copia**: reemplaza todo lo que haya cargado.', 'En el mismo menú están los **recordatorios** de la revisión, el tamaño de la letra y el **bloqueo** con PIN o huella.'] },
 ];
 const guiaDlg = $('#guia-dlg');
@@ -3041,7 +3041,7 @@ $('#btn-guia').addEventListener('click', abrirGuia);
 
 // ---------- Video tutorial ----------
 // No va en la caché del service worker por su tamaño: necesita conexión
-const VIDEO_SRC = 'guia/tutorial.mp4?v=3'; // subir el número si se cambia el video
+const VIDEO_SRC = 'guia/tutorial.mp4?v=4'; // subir el número si se cambia el video
 const videoDlg = $('#video-dlg'), video = $('#video');
 function abrirVideo() {
   $('#video-error').textContent = '';
