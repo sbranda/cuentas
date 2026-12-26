@@ -1,0 +1,7 @@
+{
+  "name": "al-dia-sync",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "vars": { "ORIGEN": "https://sbranda.github.io" },
+  "d1_databases": [{ "binding": "DB", "database_name": "al-dia-sync", "database_id": "PENDIENTE" }]
+}

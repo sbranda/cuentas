@@ -177,8 +177,33 @@ function normalizar(data) {
   }
   return data;
 }
-function save() {
+// Sincronización entre dispositivos (ver más abajo): { codigo, version, sellos, sucio, ultima }. Solo de este dispositivo.
+const SYNC_KEY = 'cuentas.sync';
+let conexion = null;
+try { conexion = JSON.parse(localStorage.getItem(SYNC_KEY)); } catch (e) { /* ilegible: sin sincronizar */ }
+if (!conexion?.codigo) conexion = null;
+let syncCambios = 0; // cuenta los guardados, para saber si hubo alguno mientras se subía
+
+// Todo cambio de los datos pasa por acá. auto: lo cambió la cotización, no la persona.
+function guardarEstado(auto = false) {
+  if (conexion) {
+    let antes = {};
+    try { antes = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch (e) { /* ilegible: cuenta todo como nuevo */ }
+    const ahora = JSON.parse(JSON.stringify(state));
+    if (Sync.texto(antes) !== Sync.texto(ahora)) {
+      guardarConexion({ sellos: Sync.sellar(antes, ahora, conexion.sellos, Date.now(), auto), sucio: true });
+      syncCambios++;
+      programarSync(1500);
+    }
+  }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+function guardarConexion(cambios) {
+  conexion = { ...conexion, ...cambios };
+  localStorage.setItem(SYNC_KEY, JSON.stringify(conexion));
+}
+function save() {
+  guardarEstado();
   if (!copia.cambios) guardarCopiaInfo({ cambios: true });
 }
 
@@ -2615,7 +2640,7 @@ function aplicarCotizaciones() {
 function refrescarCotiz() {
   if (aplicarCotizaciones()) {
     // Sin save(): que cambie el dólar no cuenta como un cambio que haya que resguardar en una copia
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    guardarEstado(true);
     // Mientras se ordena la lista no se redibuja, para no cortar el arrastre
     if (ordenando) renderSummary(); else render();
   }
@@ -2777,7 +2802,7 @@ function renderCopia() {
   $('#copia-aviso').hidden = !(hayDatos && copia.cambios && toca && !(copia.posponer > hoy));
   $('#copia-texto').textContent = (copia.fecha
     ? `La última es del ${fmtDate(copia.fecha)}${hace} y desde entonces hiciste cambios.`
-    : 'Todo lo que cargaste está solo en este dispositivo.')
+    : conexion ? 'La sincronización no reemplaza a una copia: si borrás algo, se borra en todos tus dispositivos.' : 'Todo lo que cargaste está solo en este dispositivo.')
     + (puedeCompartir() ? ' Mandala a Drive o a tu mail para no perder nada si cambiás de celular.' : ' Guardá el archivo también fuera de este dispositivo.');
   $('#copia-estado').textContent = copia.fecha ? `Última copia: ${fmtDate(copia.fecha)}${hace}` : 'Todavía no guardaste ninguna copia';
   $('#menu-compartir').hidden = !puedeCompartir();
@@ -2818,6 +2843,9 @@ menu.addEventListener('click', e => {
   } else if (action === 'accesibilidad') {
     abrirMenu(false);
     abrirAcceso();
+  } else if (action === 'sync') {
+    abrirMenu(false);
+    abrirSync();
   } else if (action === 'bloqueo') {
     abrirMenu(false);
     abrirBloqueoForm();
@@ -2829,7 +2857,7 @@ menu.addEventListener('click', e => {
     abrirGuia();
   } else if (action === 'clear') {
     abrirMenu(false);
-    if (confirm('¿Borrar todos los conceptos? Esta acción no se puede deshacer. Guardá una copia antes si la necesitás.')) {
+    if (confirm(`¿Borrar todos los conceptos?${conexion ? ' Se borran también en tus otros dispositivos sincronizados.' : ''} Esta acción no se puede deshacer. Guardá una copia antes si la necesitás.`)) {
       state = { conceptos: [], ordenManual: true, antCuentasEnPesos: true, antCriptoEnPesos: true, refEnSuMoneda: true };
       save();
       render();
@@ -2846,7 +2874,7 @@ $('#import-file').addEventListener('change', async e => {
   try {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.conceptos)) throw new Error('formato');
-    if (!confirm(`¿Recuperar esta copia (${data.conceptos.length} conceptos)? Reemplaza todos los datos actuales.`)) return;
+    if (!confirm(`¿Recuperar esta copia (${data.conceptos.length} conceptos)? Reemplaza todos los datos actuales${conexion ? ', también en tus otros dispositivos sincronizados' : ''}.`)) return;
     state = normalizar({ ordenManual: !!data.ordenManual, antCuentasEnPesos: !!data.antCuentasEnPesos, antCriptoEnPesos: !!data.antCriptoEnPesos, refUsdEnUsd: !!data.refUsdEnUsd, refEnSuMoneda: !!data.refEnSuMoneda, totalAnterior: data.totalAnterior, revisiones: Array.isArray(data.revisiones) ? data.revisiones : undefined, haberes: Array.isArray(data.haberes) ? data.haberes : undefined, criptoSaldos: Array.isArray(data.criptoSaldos) ? data.criptoSaldos : undefined, ciudad: Array.isArray(data.ciudad) ? data.ciudad : undefined, galicia: Array.isArray(data.galicia) ? data.galicia : undefined, bancosMeses: Array.isArray(data.bancosMeses) ? data.bancosMeses : undefined, gastos: Array.isArray(data.gastos) ? data.gastos : undefined, gastosAnto: Array.isArray(data.gastosAnto) ? data.gastosAnto : undefined, interesesRevisiones: Array.isArray(data.interesesRevisiones) ? data.interesesRevisiones : undefined, opcionesMeses: Array.isArray(data.opcionesMeses) ? data.opcionesMeses : undefined, opcionesRevisiones: Array.isArray(data.opcionesRevisiones) ? data.opcionesRevisiones : undefined, metas: data.metas, cotiz: data.cotiz || undefined, pase: data.pase || undefined, conceptos: data.conceptos.filter(c => c && TIPOS[c.tipo]).map(c => ({ ...c, id: c.id || uid() })) });
     aplicarCotizaciones();
     save();
@@ -3453,6 +3481,265 @@ if (!recienDesbloqueada()) {
   window.finSplash.then(() => { bloqueoPendiente = false; bloquear(); });
 }
 
+// ---------- Sincronización entre dispositivos ----------
+// Cada dispositivo guarda todo como siempre y además lo sube, cifrado, a un servicio propio en Cloudflare (servidor/).
+// Del código salen dos cosas: la llave para entrar y la clave que cifra. Al servicio solo le llega la primera.
+const SYNC_URL = ''; // dirección del servicio; vacía = la opción no aparece
+const SYNC_CADA = 20000; // con la app a la vista
+const SYNC_LETRAS = 'ABCDEFGHJKMNPQRSTVWXYZ0123456789'; // sin I, L, O ni U, que se confunden
+let syncEstado = ''; // '' | 'cargando' | 'sinred' | 'caida' | 'error'
+let syncReloj = 0, syncEnCurso = false, syncOtraVez = false;
+const syncDlg = $('#sy-dlg');
+
+const syncDir = () => SYNC_URL;
+class SyncError extends Error { constructor(tipo) { super(tipo); this.tipo = tipo; } }
+function codigoNuevo() {
+  return [...crypto.getRandomValues(new Uint8Array(20))].map(b => SYNC_LETRAS[b % 32]).join('').replace(/(.{4})(?=.)/g, '$1-');
+}
+function leerCodigo(t) {
+  const c = t.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
+  return c.length === 20 && [...c].every(x => SYNC_LETRAS.includes(x)) ? c.replace(/(.{4})(?=.)/g, '$1-') : null;
+}
+const syncLlaves = {};
+async function llavesDe(codigo) {
+  if (syncLlaves[codigo]) return syncLlaves[codigo];
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw', enc.encode(codigo.replace(/-/g, '')), 'HKDF', false, ['deriveBits', 'deriveKey']);
+  const alg = info => ({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('al-dia-sync'), info: enc.encode(info) });
+  return (syncLlaves[codigo] = {
+    entrar: aB64(await crypto.subtle.deriveBits(alg('entrar'), base, 256)),
+    cifrar: await crypto.subtle.deriveKey(alg('cifrar'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
+  });
+}
+async function pasarPor(bytes, transformador) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(transformador)).arrayBuffer());
+}
+async function cifrar(codigo, objeto) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const claro = await pasarPor(new TextEncoder().encode(JSON.stringify(objeto)), new CompressionStream('gzip'));
+  const cifrado = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, (await llavesDe(codigo)).cifrar, claro));
+  let s = '';
+  for (const parte of [iv, cifrado]) for (let i = 0; i < parte.length; i += 8192) s += String.fromCharCode(...parte.subarray(i, i + 8192));
+  return btoa(s);
+}
+async function descifrar(codigo, texto) {
+  try {
+    const b = deB64(texto);
+    const claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, (await llavesDe(codigo)).cifrar, b.subarray(12));
+    const r = JSON.parse(new TextDecoder().decode(await pasarPor(claro, new DecompressionStream('gzip'))));
+    if (!Array.isArray(r?.datos?.conceptos)) throw new Error('formato');
+    return { datos: normalizar(r.datos), sellos: r.sellos };
+  } catch { throw new SyncError('error'); }
+}
+async function pedirSync(codigo, method, { desde, cuerpo } = {}) {
+  let r;
+  const { entrar } = await llavesDe(codigo);
+  try {
+    r = await fetch(`${syncDir()}/v1${desde ? `?desde=${desde}` : ''}`, {
+      method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000),
+      headers: { Authorization: `Bearer ${entrar}`, ...(cuerpo ? { 'Content-Type': 'application/json' } : {}) },
+      body: cuerpo && JSON.stringify(cuerpo),
+    });
+    if (r.ok) return await r.json();
+  } catch { throw new SyncError('sinred'); }
+  throw new SyncError({ 403: 'codigo', 404: 'vacia', 409: 'version' }[r.status] || 'error');
+}
+
+// Con una ventana abierta no se tocan los datos: se podría pisar lo que se está editando. Se sigue al cerrarla.
+function syncOcupada() { return ordenando || !!document.querySelector('dialog[open]:not(#sy-dlg)'); }
+function programarSync(ms) {
+  if (!conexion || !syncDir()) return;
+  clearTimeout(syncReloj);
+  syncReloj = setTimeout(sincronizar, ms);
+}
+async function sincronizar() {
+  if (!conexion || !syncDir()) return;
+  if (syncEnCurso) { syncOtraVez = true; return; }
+  if (syncOcupada()) return;
+  clearTimeout(syncReloj);
+  syncEnCurso = true;
+  syncOtraVez = false;
+  const codigo = conexion.codigo;
+  const vigente = () => conexion?.codigo === codigo; // se pudo desconectar mientras se esperaba la respuesta
+  if (syncEstado !== '') { syncEstado = 'cargando'; renderSync(); }
+  try {
+    for (let intento = 0; ; intento++) {
+      const r = await pedirSync(codigo, 'GET', { desde: conexion.version });
+      const otro = r.datos ? await descifrar(codigo, r.datos) : null;
+      if (!vigente()) return;
+      if (otro) {
+        if (syncOcupada()) return;
+        const mio = { datos: JSON.parse(JSON.stringify(state)), sellos: conexion.sellos };
+        const junto = Sync.unir(mio, otro);
+        const cambio = Sync.texto(junto.datos) !== Sync.texto(mio.datos);
+        if (cambio) {
+          state = junto.datos;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); // sin sellar: los sellos ya vienen de la unión
+          if (!copia.cambios) guardarCopiaInfo({ cambios: true });
+        }
+        guardarConexion({ version: r.version, sellos: junto.sellos, sucio: Sync.texto(junto) !== Sync.texto(otro) });
+        if (cambio) { render(); renderCotiz(); renderCopia(); renderRecordatorio(); }
+      }
+      if (!conexion.sucio) break;
+      const marca = syncCambios;
+      const datos = await cifrar(codigo, { datos: state, sellos: conexion.sellos });
+      if (!vigente()) return;
+      try {
+        const { version } = await pedirSync(codigo, 'PUT', { cuerpo: { version: conexion.version, datos } });
+        if (!vigente()) return;
+        guardarConexion({ version, sucio: marca !== syncCambios });
+        if (marca !== syncCambios) syncOtraVez = true;
+        break;
+      } catch (e) {
+        // El otro dispositivo subió algo en el medio: traerlo, unir y probar de nuevo
+        if (e.tipo !== 'version' || intento >= 4) throw e;
+      }
+    }
+    guardarConexion({ ultima: Date.now() });
+    syncEstado = '';
+  } catch (e) {
+    if (vigente()) syncEstado = ['codigo', 'vacia'].includes(e.tipo) ? 'caida' : e.tipo === 'sinred' ? 'sinred' : 'error';
+  } finally {
+    syncEnCurso = false;
+    if (syncEstado === 'cargando') syncEstado = '';
+    renderSync();
+    if (syncOtraVez) programarSync(500);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) programarSync(0); });
+window.addEventListener('online', () => programarSync(0));
+document.addEventListener('close', () => programarSync(300), true); // al cerrar cualquier ventana
+setInterval(() => { if (!document.hidden && syncEstado !== 'caida') programarSync(0); }, SYNC_CADA);
+
+function syncTexto() {
+  if (syncEstado === 'caida') return 'Se dejó de sincronizar: los datos de internet se borraron o el código cambió. Desconectá este dispositivo y conectalo otra vez.';
+  if (syncEstado === 'sinred') return 'Sin conexión. Los cambios quedan guardados acá y se sincronizan solos cuando vuelva.';
+  if (syncEstado === 'error') return 'No se pudo sincronizar. Se vuelve a intentar solo.';
+  if (!conexion?.ultima) return 'Sincronizando…';
+  const d = new Date(conexion.ultima);
+  return `Última sincronización: ${fmtDate(fechaLocal(d))} ${d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}.`;
+}
+function renderSync() {
+  $('#menu-sync').hidden = !syncDir() || !globalThis.crypto?.subtle || !globalThis.CompressionStream;
+  $('#menu-sync-texto').textContent = !conexion ? 'Sincronizar con otro dispositivo'
+    : `Sincronización: ${syncEstado === 'caida' ? 'desconectada' : syncEstado === 'error' ? 'con problemas' : syncEstado === 'sinred' ? 'sin conexión' : 'activada'}`;
+  $('#sy-estado').textContent = conexion ? syncTexto() : '';
+}
+function mostrarSync(paso) {
+  for (const p of ['inicio', 'unir', 'elegir', 'activo']) $(`#sy-${p}`).hidden = p !== paso;
+  $('#sy-titulo').textContent = paso === 'activo' ? 'Sincronización' : 'Sincronizar dispositivos';
+  $('#sy-cancelar').textContent = paso === 'activo' ? 'Cerrar' : 'Cancelar';
+  $('#sy-error').textContent = '';
+  renderSync();
+}
+function abrirSync() {
+  $('#sy-codigo-ver').hidden = true;
+  $('#sy-ver').hidden = false;
+  $('#sy-codigo').value = '';
+  mostrarSync(conexion ? 'activo' : 'inicio');
+  syncDlg.showModal();
+  syncDlg.scrollTop = 0;
+}
+function mostrarCodigo() {
+  $('#sy-codigo-texto').textContent = conexion.codigo;
+  $('#sy-codigo-ver').hidden = false;
+  $('#sy-ver').hidden = true;
+}
+// Traba los botones mientras espera a internet y muestra el error si falla
+async function pasoSync(hacer) {
+  const botones = [...syncDlg.querySelectorAll('button:not(#sy-cancelar)')];
+  if (botones.some(b => b.disabled)) return;
+  botones.forEach(b => { b.disabled = true; });
+  $('#sy-error').textContent = '';
+  try { await hacer(); } catch (e) {
+    $('#sy-error').textContent = { sinred: 'No hay conexión con el servicio. Probá de nuevo.', codigo: 'Ese código no es. Fijate que esté igual que en el otro dispositivo.', vacia: 'Ese código no tiene datos. Primero activá la sincronización en el otro dispositivo.', ocupada: 'La sincronización ya está activada en otro dispositivo. Elegí “Ya tengo un código”.' }[e.tipo] || 'No se pudo. Probá de nuevo.';
+  } finally { botones.forEach(b => { b.disabled = false; }); }
+}
+let syncOtro = null; // lo que hay en el otro dispositivo, mientras se elige qué hacer con lo de este
+
+$('#sy-crear').addEventListener('click', () => pasoSync(async () => {
+  const codigo = codigoNuevo(), marca = JSON.stringify(state);
+  // Todo se sella ahora: si después se junta con otro dispositivo, ante un mismo dato distinto queda el de este
+  const sellos = Sync.sellar({}, JSON.parse(marca), null, Date.now());
+  const datos = await cifrar(codigo, { datos: JSON.parse(marca), sellos });
+  let version;
+  try { ({ version } = await pedirSync(codigo, 'PUT', { cuerpo: { version: 0, datos } })); } catch (e) {
+    throw ['codigo', 'version'].includes(e.tipo) ? new SyncError('ocupada') : e;
+  }
+  conexion = null;
+  // Si algo cambió mientras subía (una cotización), se sella y se sube después
+  const ahora = JSON.parse(JSON.stringify(state)), igual = JSON.stringify(state) === marca;
+  guardarConexion({ codigo, version, sellos: igual ? sellos : Sync.sellar(JSON.parse(marca), ahora, sellos, Date.now(), true), sucio: !igual, ultima: Date.now() });
+  syncEstado = '';
+  mostrarSync('activo');
+  mostrarCodigo();
+}));
+$('#sy-tengo').addEventListener('click', () => { mostrarSync('unir'); $('#sy-codigo').focus(); });
+$('#sy-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if ($('#sy-unir').hidden) return;
+  pasoSync(async () => {
+    const codigo = leerCodigo($('#sy-codigo').value);
+    if (!codigo) { $('#sy-error').textContent = 'El código tiene 20 letras y números. Revisá que esté completo.'; return; }
+    const r = await pedirSync(codigo, 'GET');
+    syncOtro = { codigo, version: r.version, ...(await descifrar(codigo, r.datos)) };
+    if (!syncDlg.open) return;
+    if (!hayDatos()) { conectarCon(false); return; }
+    $('#sy-elegir-texto').textContent = `Este dispositivo tiene ${contar(state)} y el otro, ${contar(syncOtro.datos)}. ¿Qué hacemos con lo que hay acá?`;
+    mostrarSync('elegir');
+  });
+});
+function contar(d) { const n = d.conceptos.length; return n === 1 ? '1 concepto' : `${n} conceptos`; }
+function hayDatos() { return Object.values(state).some(v => Array.isArray(v) && v.length); }
+function conectarCon(juntar) {
+  const { codigo, version, datos, sellos } = syncOtro;
+  const junto = juntar ? Sync.unir({ datos: JSON.parse(JSON.stringify(state)), sellos: null }, { datos, sellos }) : { datos, sellos };
+  if (hayDatos()) descargarCopia();
+  state = junto.datos;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  conexion = null;
+  guardarConexion({ codigo, version, sellos: junto.sellos, sucio: juntar, ultima: Date.now() });
+  syncOtro = null;
+  syncEstado = '';
+  guardarCopiaInfo({ cambios: true });
+  render();
+  renderCotiz();
+  renderCopia();
+  renderRecordatorio();
+  mostrarSync('activo');
+  toast('Dispositivos sincronizados');
+  programarSync(0);
+}
+$('#sy-usar').addEventListener('click', () => conectarCon(false));
+$('#sy-juntar').addEventListener('click', () => conectarCon(true));
+$('#sy-ver').addEventListener('click', async () => { if (!bloqueo || await confirmarIdentidad()) mostrarCodigo(); });
+$('#sy-copiar').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(conexion.codigo); toast('Código copiado'); } catch { toast('No se pudo copiar: anotalo a mano'); }
+});
+$('#sy-ahora').addEventListener('click', () => { if (syncEstado === '') syncEstado = 'cargando'; sincronizar(); });
+$('#sy-salir').addEventListener('click', () => {
+  if (!confirm('¿Dejar de sincronizar este dispositivo? Los datos quedan acá, pero los cambios ya no pasan de uno al otro.')) return;
+  desconectar();
+  toast('Este dispositivo ya no se sincroniza');
+});
+$('#sy-borrar').addEventListener('click', () => {
+  if (!confirm('¿Borrar los datos de internet? Se deja de sincronizar en todos los dispositivos y el código deja de servir. Lo que hay en cada dispositivo no se borra.')) return;
+  pasoSync(async () => {
+    await pedirSync(conexion.codigo, 'DELETE').catch(e => { if (e.tipo !== 'codigo') throw e; });
+    desconectar();
+    toast('Datos de internet borrados');
+  });
+});
+function desconectar() {
+  localStorage.removeItem(SYNC_KEY);
+  conexion = null;
+  syncEstado = '';
+  renderCopia();
+  mostrarSync('inicio');
+}
+$('#sy-cancelar').addEventListener('click', () => syncDlg.close());
+syncDlg.addEventListener('close', () => { syncOtro = null; });
+
 // ---------- PWA ----------
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', e => {
@@ -3486,7 +3773,9 @@ if ('serviceWorker' in navigator) {
 fillTipos(F('tipo'));
 fillTipos($('#filter'));
 $('#bancos').innerHTML = BANCOS.map(b => `<option value="${esc(b)}">`).join('');
-if (aplicarCotizaciones()) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+if (aplicarCotizaciones()) guardarEstado(true);
 render();
 renderCopia();
 traerCotizaciones();
+renderSync();
+programarSync(0);
