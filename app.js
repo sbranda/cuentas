@@ -238,6 +238,7 @@ function render() {
   renderIntereses();
   renderOpciones();
   renderCotiz();
+  renderRecordatorio();
 }
 
 // ---------- Intereses: suma los intereses de los plazos fijos de Resumen (pesos + moneda extranjera a cotización) ----------
@@ -2755,6 +2756,9 @@ menu.addEventListener('click', e => {
   if (action === 'export' || action === 'compartir') {
     menu.hidden = true;
     if (action === 'export') descargarCopia(); else compartirCopia();
+  } else if (action === 'recordatorios') {
+    menu.hidden = true;
+    abrirRecordatorios();
   } else if (action === 'bloqueo') {
     menu.hidden = true;
     abrirBloqueoForm();
@@ -2795,6 +2799,162 @@ function toast(msg) {
   document.body.append(t);
   setTimeout(() => t.remove(), 2500);
 }
+
+// ---------- Recordatorios de la revisión ----------
+// La app no tiene servidor y el navegador no deja programar avisos con la app cerrada: el aviso propio sale al
+// abrirla, y para que suene el celular se pasan a su calendario. Van aparte de los datos, como la copia y el bloqueo.
+const REC_KEY = 'cuentas.recordatorios';
+const REC_MARGEN = 3; // una revisión guardada hasta estos días antes ya cuenta como hecha
+const REC_ULTIMO = 0; // día "último del mes"; los demás van de 1 a 28, que existen en todos los meses
+let recordatorios = null; // { lista: [{ dia, hora, desde }], hecha, posponer, calendario }
+try { recordatorios = JSON.parse(localStorage.getItem(REC_KEY)); } catch (e) { /* ilegible: los de fábrica */ }
+if (!Array.isArray(recordatorios?.lista)) {
+  guardarRecordatorios({ lista: [15, REC_ULTIMO].map(dia => ({ dia, hora: '10:00', desde: ahoraLocal() })), hecha: '', posponer: '', calendario: '' });
+}
+let recForm = []; // lo que se está editando en la ventana
+
+function guardarRecordatorios(cambios) {
+  recordatorios = { ...recordatorios, ...cambios };
+  localStorage.setItem(REC_KEY, JSON.stringify(recordatorios));
+}
+function ahoraLocal() {
+  const n = new Date();
+  return `${fmtISO(today())}T${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
+}
+// Fecha y hora (AAAA-MM-DDTHH:MM) en que cae un recordatorio, a tantos meses del actual
+function recFecha(r, meses) {
+  const n = new Date();
+  const mes = n.getMonth() + meses;
+  return `${fmtISO(r.dia === REC_ULTIMO ? Date.UTC(n.getFullYear(), mes + 1, 0) : Date.UTC(n.getFullYear(), mes, r.dia))}T${r.hora}`;
+}
+function recNombre(r) { return r.dia === REC_ULTIMO ? 'Último día' : `Día ${r.dia}`; }
+function recFirma(lista) { return lista.map(r => `${r.dia} ${r.hora}`).sort().join(', '); }
+// El último que ya llegó y todavía no se atendió. Los anteriores a haberlo configurado (desde) no cuentan.
+function recPendiente() {
+  const ahora = ahoraLocal();
+  const fecha = recordatorios.lista.flatMap(r => [0, -1].map(m => recFecha(r, m)).filter(f => f <= ahora && f > r.desde)).sort().pop();
+  if (!fecha || fecha <= recordatorios.hecha) return null;
+  const dia = fecha.slice(0, 10);
+  return (state.revisiones || []).some(r => r.fecha >= addDays(dia, -REC_MARGEN)) ? null : fecha;
+}
+function renderRecordatorio() {
+  const fecha = state.conceptos.length ? recPendiente() : null;
+  $('#rec-aviso').hidden = !fecha || recordatorios.posponer > fmtISO(today());
+  if (!fecha) return;
+  const dia = fecha.slice(0, 10);
+  $('#rec-aviso-texto').textContent = `${dia === fmtISO(today()) ? 'Es la revisión de hoy.' : `Es la revisión del ${fmtDate(dia)}.`} Primero pasá los montos a “anterior”, después cargá los nuevos y guardá la revisión.`;
+}
+$('#rec-empezar').addEventListener('click', () => { mostrarPestana('resumen'); abrirPase(); });
+$('#rec-hecha').addEventListener('click', () => { guardarRecordatorios({ hecha: ahoraLocal(), posponer: '' }); renderRecordatorio(); toast('Listo, hasta la próxima revisión'); });
+$('#rec-luego').addEventListener('click', () => { guardarRecordatorios({ posponer: addDays(fmtISO(today()), 1) }); renderRecordatorio(); toast('Te lo recuerdo mañana'); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) renderRecordatorio(); });
+setInterval(renderRecordatorio, 60000); // por si la hora llega con la app abierta
+
+function abrirRecordatorios() {
+  recForm = recordatorios.lista.map(r => ({ ...r }));
+  renderRecForm();
+  $('#rec-dlg').showModal();
+  $('#rec-dlg').scrollTop = 0;
+}
+function renderRecForm() {
+  const dias = [...Array.from({ length: 28 }, (_, i) => i + 1), REC_ULTIMO];
+  $('#rec-lista').innerHTML = recForm.map((r, i) => `<li data-i="${i}">
+    <label>Día del mes<select data-campo="dia">${dias.map(d => `<option value="${d}"${d === r.dia ? ' selected' : ''}>${d === REC_ULTIMO ? 'Último día' : d}</option>`).join('')}</select></label>
+    <label>Hora<input type="time" data-campo="hora" value="${esc(r.hora)}" required></label>
+    <button type="button" class="danger" data-quitar aria-label="Quitar el recordatorio: ${recNombre(r)}">✕</button></li>`).join('');
+  $('#rec-vacio').hidden = recForm.length > 0;
+  renderRecCalendario();
+}
+function renderRecCalendario() {
+  $('#rec-error').textContent = '';
+  $('#rec-cal').hidden = !recForm.length;
+  $('#rec-cal-nota').hidden = !recordatorios.calendario || recordatorios.calendario === recFirma(recForm);
+  $('#rec-google').innerHTML = recForm.map((r, i) => (r.hora ? `<a href="${esc(recGoogle(r))}" target="_blank" rel="noopener" data-i="${i}">${recNombre(r)}, ${esc(r.hora)}</a>` : '')).join('');
+}
+// Guarda lo editado; false si falta algo. A los que cambiaron se les reinicia `desde` para no avisar por una fecha pasada
+function guardarRecForm() {
+  const error = recForm.some(r => !r.hora) ? 'Falta la hora de un recordatorio.'
+    : new Set(recForm.map(r => r.dia)).size < recForm.length ? 'Hay dos recordatorios para el mismo día.' : '';
+  $('#rec-error').textContent = error;
+  if (error) { $('#rec-error').scrollIntoView({ block: 'center' }); return false; }
+  const igual = r => recordatorios.lista.find(v => v.dia === r.dia && v.hora === r.hora);
+  recForm = recForm.map(r => ({ dia: r.dia, hora: r.hora, desde: igual(r)?.desde || ahoraLocal() }));
+  guardarRecordatorios({ lista: recForm.map(r => ({ ...r })) });
+  renderRecordatorio();
+  return true;
+}
+function pasadoAlCalendario() {
+  guardarRecordatorios({ calendario: recFirma(recForm) });
+  $('#rec-cal-nota').hidden = true;
+}
+$('#rec-lista').addEventListener('input', e => {
+  const campo = e.target.dataset.campo;
+  if (!campo) return;
+  recForm[e.target.closest('li').dataset.i][campo] = campo === 'dia' ? Number(e.target.value) : e.target.value;
+  renderRecCalendario();
+});
+$('#rec-lista').addEventListener('click', e => {
+  if (!e.target.closest('[data-quitar]')) return;
+  recForm.splice(Number(e.target.closest('li').dataset.i), 1);
+  renderRecForm();
+  $('#rec-agregar').focus();
+});
+$('#rec-agregar').addEventListener('click', () => {
+  const dia = [15, REC_ULTIMO, 1, 10, 20, ...Array.from({ length: 28 }, (_, i) => i + 1)].find(d => !recForm.some(r => r.dia === d));
+  if (dia == null) return;
+  recForm.push({ dia, hora: recForm.at(-1)?.hora || '10:00' });
+  renderRecForm();
+  $('#rec-lista li:last-child select').focus();
+});
+$('#rec-cancelar').addEventListener('click', () => $('#rec-dlg').close());
+$('#rec-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!guardarRecForm()) return;
+  $('#rec-dlg').close();
+  toast('Recordatorios guardados');
+});
+
+// Calendario: un evento mensual de 30 minutos por recordatorio, en la hora local del celular
+const REC_TITULO = 'Revisar las cuentas';
+function recDetalle() { return `Pasar montos a “anterior”, cargar los montos nuevos y guardar la revisión.\n${location.origin}${location.pathname}`; }
+function recRegla(r) { return `RRULE:FREQ=MONTHLY;BYMONTHDAY=${r.dia === REC_ULTIMO ? -1 : r.dia}`; }
+function recInicioFin(r) {
+  const inicio = [0, 1].map(m => recFecha(r, m)).find(f => f > ahoraLocal());
+  const compacta = t => new Date(t).toISOString().slice(0, 19).replace(/[-:]/g, '');
+  const t = Date.parse(`${inicio}:00Z`); // UTC solo para sumar; se escribe sin zona
+  return [compacta(t), compacta(t + 30 * 60000)];
+}
+function recGoogle(r) {
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: REC_TITULO, details: recDetalle(), dates: recInicioFin(r).join('/'), recur: recRegla(r) })}`;
+}
+function recIcs(lista) {
+  const texto = s => s.replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
+  // Las líneas de más de 75 bytes se parten, como pide el formato; se corta antes porque hay letras de más de un byte
+  const linea = s => s.match(/.{1,50}/gu).join('\r\n ');
+  const sello = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Resumen de Cuentas//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    ...lista.flatMap(r => {
+      const [inicio, fin] = recInicioFin(r);
+      // UID nuevo cada vez: con el de un evento ya borrado, algunos calendarios no lo vuelven a crear
+      return ['BEGIN:VEVENT', `UID:${uid()}@resumen-de-cuentas`, `DTSTAMP:${sello}`, `DTSTART:${inicio}`, `DTEND:${fin}`, recRegla(r),
+        `SUMMARY:${texto(REC_TITULO)}`, `DESCRIPTION:${texto(recDetalle())}`,
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M', `DESCRIPTION:${texto(REC_TITULO)}`, 'END:VALARM', 'END:VEVENT'];
+    }), 'END:VCALENDAR'].map(linea).join('\r\n') + '\r\n';
+}
+$('#rec-ics').addEventListener('click', () => {
+  if (!guardarRecForm()) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([recIcs(recForm)], { type: 'text/calendar' }));
+  a.download = 'recordatorios-cuentas.ics';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  pasadoAlCalendario();
+  toast('Abrí el archivo descargado para agregarlos');
+});
+$('#rec-google').addEventListener('click', e => {
+  if (!e.target.closest('a')) return;
+  if (guardarRecForm()) pasadoAlCalendario(); else e.preventDefault();
+});
 
 // ---------- Bloqueo con PIN o huella ----------
 // Es una traba de pantalla: los datos siguen sin cifrar en localStorage. Se guarda aparte de los datos
