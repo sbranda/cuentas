@@ -145,6 +145,14 @@ function normalizar(data) {
     data.refEnSuMoneda = true;
   }
   delete data.refUsdEnUsd;
+  // Inversiones Online ya no lleva capital inicial: pasa a ser la referencia si no había una. Si la había, queda
+  // aparte en capitalViejo, sin mostrarse. Al quitar capitalInicial no se repite si después se borra la referencia.
+  for (const c of data.conceptos) {
+    if (!['inv_online', 'inv_online_usd'].includes(c.tipo) || c.capitalInicial == null) continue;
+    const cap = Number(c.capitalInicial);
+    if (cap > 0) { if (cargoReferencia(c)) c.capitalViejo = cap; else c.referencia = cap; }
+    delete c.capitalInicial;
+  }
   return data;
 }
 function save() {
@@ -1505,7 +1513,7 @@ function abrirMetaForm(m) {
 }
 
 // Capital inicial (solo Cripto): en pesos, contra monto × cotización.
-// Inversiones Online ya no lo usa; lo que tenía cargado queda guardado en el concepto, sin mostrarse.
+// Inversiones Online ya no lo usa: normalizar() pasa lo que tenía cargado a la referencia.
 function cargoCapital(c) { return !!TIPOS[c.tipo]?.capital && c.capitalInicial != null && c.capitalInicial !== '' && !isNaN(Number(c.capitalInicial)); }
 function tieneCapital(c) { return cargoCapital(c) && tieneCotizacion(c); }
 function montoEnPesos(c) { return c.moneda === 'ARS' ? (Number(c.monto) || 0) : enPesos(c, Number(c.monto) || 0); }
@@ -1898,10 +1906,7 @@ form.addEventListener('submit', e => {
   const historial = JSON.parse(form.dataset.historial || '[]');
   if (historial.length) c.historial = historial;
   const i = state.conceptos.findIndex(x => x.id === c.id);
-  for (const k of ['antPendiente', 'refPendiente']) if (state.conceptos[i]?.[k] != null) c[k] = state.conceptos[i][k];
-  // Capital inicial cargado antes en Inversiones Online: el formulario no lo muestra, pero no se borra al guardar
-  const previo = state.conceptos[i];
-  if (previo?.capitalInicial != null && previo.tipo === c.tipo && !TIPOS[c.tipo].capital) c.capitalInicial = previo.capitalInicial;
+  for (const k of ['antPendiente', 'refPendiente', 'capitalViejo']) if (state.conceptos[i]?.[k] != null) c[k] = state.conceptos[i][k];
   if (i >= 0) state.conceptos[i] = c;
   else {
     // Un concepto nuevo va después del último de su mismo tipo (o al final si no hay ninguno)
