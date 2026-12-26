@@ -1653,9 +1653,10 @@ function renderSummary() {
   }).join('');
 }
 
-// Lo vencido o que vence dentro de AVISO_DIAS queda a la vista, arriba de los conceptos; el resto va plegado
+// Lo vencido o que vence dentro de AVISO_DIAS queda a la vista, arriba de los conceptos; el resto va plegado.
+// Un plazo fijo con monto en 0 ya no tiene nada por vencer, aunque conserve la fecha o el valor de referencia
 function renderUpcoming() {
-  const pfs = state.conceptos.filter(c => c.tipo === 'plazo_fijo' && c.fechaVenc)
+  const pfs = state.conceptos.filter(c => c.tipo === 'plazo_fijo' && c.fechaVenc && Number(c.monto))
     .sort((a, b) => a.fechaVenc.localeCompare(b.fechaVenc));
   const cercanos = pfs.filter(c => diasParaVencer(c) <= AVISO_DIAS);
   const otros = pfs.slice(cercanos.length);
