@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=83">
+  <link rel="stylesheet" href="styles.css?v=84">
 </head>
 <body>
   <header class="top">
@@ -49,6 +49,10 @@
       <button data-action="recordatorios"><span class="m-ico" aria-hidden="true">🔔</span><span>Recordatorios de la revisión</span></button>
       <button data-action="accesibilidad"><span class="m-ico" aria-hidden="true">🔎</span><span>Accesibilidad</span></button>
       <button data-action="bloqueo" id="menu-bloqueo" hidden><span class="m-ico" aria-hidden="true">🔒</span><span id="menu-bloqueo-texto"></span></button>
+    </div>
+    <div role="group" aria-labelledby="menu-tit-ayuda">
+      <p id="menu-tit-ayuda" class="menu-tit">Ayuda</p>
+      <button data-action="guia"><span class="m-ico" aria-hidden="true">📖</span><span>Cómo usar la app</span></button>
     </div>
     <div>
       <button data-action="clear" class="danger"><span class="m-ico" aria-hidden="true">🗑️</span><span>Borrar todos los datos</span></button>
@@ -96,7 +100,7 @@
       </div>
       <p id="orden-ayuda" class="orden-ayuda" hidden>Arrastrá desde ⠿ o usá ▲ ▼ para cambiar el orden. Tocá <strong>Listo</strong> al terminar.</p>
       <ul id="list" class="list"></ul>
-      <div id="empty" class="empty"><p>Todavía no cargaste conceptos: efectivo, una cuenta, un plazo fijo o una inversión.</p><button type="button" data-nuevo="" class="primary">＋ Agregar concepto</button></div>
+      <div id="empty" class="empty"><p>Todavía no cargaste conceptos: efectivo, una cuenta, un plazo fijo o una inversión.</p><button type="button" data-nuevo="" class="primary">＋ Agregar concepto</button> <button type="button" id="btn-guia">Cómo usar la app</button></div>
     </section>
 
     <!-- Lo que se consulta de vez en cuando va plegado: cerrado al abrir la app, con un dato a la vista -->
@@ -761,8 +765,28 @@
     </div>
   </dialog>
 
+  <dialog id="guia-dlg" aria-labelledby="guia-nombre">
+    <form id="guia-form" method="dialog">
+      <div class="guia-cab">
+        <h2 id="guia-nombre">Cómo usar la app</h2>
+        <button class="ghost guia-cerrar" aria-label="Cerrar la guía">✕</button>
+      </div>
+      <label><span id="guia-cuenta"></span>
+        <select id="guia-tema"></select>
+      </label>
+      <div class="guia-barra" aria-hidden="true"><span id="guia-avance"></span></div>
+      <h3 id="guia-titulo" tabindex="-1"></h3>
+      <div id="guia-cuerpo"></div>
+      <button type="button" id="guia-ir"></button>
+      <div class="actions guia-pie">
+        <button type="button" id="guia-ant">Anterior</button>
+        <button type="button" id="guia-sig" class="primary"></button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="avisos" role="status"></div>
 
-  <script src="app.js?v=83"></script>
+  <script src="app.js?v=84"></script>
 </body>
 </html>

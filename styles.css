@@ -924,3 +924,21 @@ html.contraste .pill.warn { background: var(--warn-soft); color: var(--warn); }
 html.contraste .pill.due { background: #8a0f17; color: #fff; }
 html.contraste dialog form h2 { background: none; color: var(--text); }
 html.contraste .bl-link, html.contraste .bl-teclas button { color: #fff; }
+
+/* ---------- Guía de uso (menú ⋯) ---------- */
+.guia-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.guia-cerrar { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 12px; }
+.guia-barra { height: 6px; border-radius: 3px; background: var(--accent-soft); overflow: hidden; }
+.guia-barra span { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .2s; }
+#guia-titulo { margin: 4px 0 0; font-size: 1.2rem; }
+#guia-titulo:focus { outline: none; }
+#guia-cuerpo { display: grid; gap: 14px; line-height: 1.45; }
+#guia-cuerpo p { margin: 0; }
+#guia-cuerpo img { display: block; width: auto; max-width: 100%; max-height: 380px; margin: 0 auto; border: 1px solid var(--line); border-radius: 14px; }
+#guia-cuerpo ol { margin: 0; padding: 0; list-style: none; counter-reset: paso; display: grid; gap: 10px; }
+#guia-cuerpo li { counter-increment: paso; display: grid; grid-template-columns: 1.8em minmax(0, 1fr); gap: 10px; align-items: start; }
+#guia-cuerpo li::before { content: counter(paso); display: grid; place-items: center; height: 1.8em; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+#guia-ir { min-height: 48px; border-radius: 14px; font-weight: 600; }
+.guia-pie { position: sticky; bottom: 0; margin: 0 -18px -18px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }
+.guia-pie button { flex: 1 1 0; min-height: 48px; border-radius: 14px; font-weight: 600; }
+html.angosto .guia-pie { margin: 0 -14px -14px; padding: 10px 14px; }
