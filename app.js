@@ -2807,7 +2807,7 @@ document.addEventListener('keydown', e => {
 });
 
 menu.addEventListener('click', e => {
-  const action = e.target.dataset.action;
+  const action = e.target.closest('[data-action]')?.dataset.action; // el toque puede caer en el ícono
   if (action) btnMenu.focus({ preventScroll: true }); // la opción se oculta: el foco vuelve acá al cerrar la ventana
   if (action === 'export' || action === 'compartir') {
     abrirMenu(false);
@@ -3258,7 +3258,7 @@ function recienDesbloqueada() {
 // Ventana para activar, cambiar o quitar
 function renderBloqueoMenu() {
   $('#menu-bloqueo').hidden = !globalThis.crypto?.subtle;
-  $('#menu-bloqueo').textContent = bloqueo ? `Bloqueo: ${bloqueo.huella ? 'PIN y huella' : 'PIN'}` : 'Bloquear la app con PIN';
+  $('#menu-bloqueo-texto').textContent = bloqueo ? `Bloqueo: ${bloqueo.huella ? 'PIN y huella' : 'PIN'}` : 'Bloquear la app con PIN';
 }
 async function abrirBloqueoForm(cambiarPin) {
   const huella = await hayHuella();

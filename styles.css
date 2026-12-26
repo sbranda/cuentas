@@ -832,6 +832,26 @@ button.small, .actions button, .list-head select, .list-head .list-tools select 
 .menu button, .menu .menu-item { min-height: 48px; display: flex; align-items: center; }
 .menu { max-height: calc(100vh - 80px); overflow-y: auto; }
 
+/* ---------- Botón de tres puntos y su menú ---------- */
+#btn-menu { position: relative; display: grid; place-items: center; width: 46px; min-height: 38px; padding: 0; }
+#btn-menu::after { content: ""; position: absolute; inset: -5px -4px; } /* más lugar para el dedo */
+#btn-menu[aria-expanded="true"], html.contraste #btn-menu[aria-expanded="true"] { background: #fff; border-color: #fff; color: #0f766e; }
+.menu-app { width: min(360px, calc(100vw - 24px)); padding: 0; border-radius: var(--radius); box-shadow: 0 18px 48px rgba(15, 23, 42, .28); overscroll-behavior: contain; }
+.menu-app > div { display: grid; gap: 2px; padding: 8px; }
+.menu-app > div + div { border-top: 1px solid var(--line); }
+.menu-app .menu-tit { margin: 0; padding: 6px 8px 2px; font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.menu-app .menu-nota { padding: 0 8px 6px; border: 0; }
+.menu-app button, .menu-app .menu-item { gap: 12px; padding: 6px 8px; border-radius: 12px; font-weight: 600; line-height: 1.25; }
+.menu-app button > span:last-child, .menu-app .menu-item > span { min-width: 0; overflow-wrap: anywhere; }
+.menu-app .m-ico { flex: none; width: 36px; height: 36px; display: grid; place-items: center; font-size: 1.1rem; border-radius: 11px; background: var(--accent-soft); }
+.menu-app .danger .m-ico { background: var(--danger-soft); }
+.menu-app button.danger:hover { background: var(--danger-soft); }
+.menu-app button:focus-visible { outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .menu-app { transform-origin: top right; animation: abrir-menu .16s ease-out; }
+  @keyframes abrir-menu { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+}
+
 /* Letra grande o zoom: Android agranda la página y queda un ancho de pocas letras. La clase "angosto" la pone
    app.js cuando entran menos de 20 em, así vale también para el tamaño elegido en Accesibilidad.
    Con la letra normal ningún celular de 320 px o más entra acá. */

@@ -11,14 +11,14 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=82">
+  <link rel="stylesheet" href="styles.css?v=83">
 </head>
 <body>
   <header class="top">
     <h1><span class="logo" aria-hidden="true">💰</span>Resumen de Cuentas</h1>
     <div class="top-actions">
       <button id="btn-install" class="ghost" hidden>Instalar</button>
-      <button id="btn-menu" class="ghost" aria-label="Más opciones" aria-expanded="false" aria-controls="menu">⋯</button>
+      <button id="btn-menu" class="ghost" aria-label="Más opciones" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.3"/><circle cx="12" cy="12" r="2.3"/><circle cx="19" cy="12" r="2.3"/></svg></button>
     </div>
     <!-- En el celular, las de clase "en-mas" van dentro del botón Más. Para dejar otra a mano, alcanza con mover la clase. -->
     <nav class="tabs" aria-label="Secciones">
@@ -36,15 +36,23 @@
     <div id="mas-lista" class="menu mas-lista" role="group" aria-label="Más secciones" hidden></div>
   </header>
 
-  <div id="menu" class="menu" hidden>
-    <p id="copia-estado" class="menu-nota"></p>
-    <button data-action="compartir" id="menu-compartir" hidden>Enviar copia a Drive, mail…</button>
-    <button data-action="export">Descargar copia en este dispositivo</button>
-    <label class="menu-item">Recuperar una copia<input type="file" id="import-file" class="solo-lector" accept="application/json,.json,text/plain,.txt"></label>
-    <button data-action="recordatorios">Recordatorios de la revisión</button>
-    <button data-action="accesibilidad">Accesibilidad</button>
-    <button data-action="bloqueo" id="menu-bloqueo" hidden>Bloquear la app con PIN</button>
-    <button data-action="clear" class="danger">Borrar todos los datos</button>
+  <div id="menu" class="menu menu-app" hidden>
+    <div role="group" aria-labelledby="menu-tit-copia">
+      <p id="menu-tit-copia" class="menu-tit">Copia de seguridad</p>
+      <p id="copia-estado" class="menu-nota"></p>
+      <button data-action="compartir" id="menu-compartir" hidden><span class="m-ico" aria-hidden="true">📤</span><span>Enviar copia a Drive, mail…</span></button>
+      <button data-action="export"><span class="m-ico" aria-hidden="true">💾</span><span>Descargar copia en este dispositivo</span></button>
+      <label class="menu-item"><span class="m-ico" aria-hidden="true">📥</span><span>Recuperar una copia</span><input type="file" id="import-file" class="solo-lector" accept="application/json,.json,text/plain,.txt"></label>
+    </div>
+    <div role="group" aria-labelledby="menu-tit-ajustes">
+      <p id="menu-tit-ajustes" class="menu-tit">Ajustes</p>
+      <button data-action="recordatorios"><span class="m-ico" aria-hidden="true">🔔</span><span>Recordatorios de la revisión</span></button>
+      <button data-action="accesibilidad"><span class="m-ico" aria-hidden="true">🔎</span><span>Accesibilidad</span></button>
+      <button data-action="bloqueo" id="menu-bloqueo" hidden><span class="m-ico" aria-hidden="true">🔒</span><span id="menu-bloqueo-texto"></span></button>
+    </div>
+    <div>
+      <button data-action="clear" class="danger"><span class="m-ico" aria-hidden="true">🗑️</span><span>Borrar todos los datos</span></button>
+    </div>
   </div>
 
   <main>
@@ -755,6 +763,6 @@
 
   <div id="avisos" role="status"></div>
 
-  <script src="app.js?v=82"></script>
+  <script src="app.js?v=83"></script>
 </body>
 </html>
