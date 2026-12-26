@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=86">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Al Día">
-  <link rel="stylesheet" href="styles.css?v=94">
+  <link rel="stylesheet" href="styles.css?v=95">
   <script>
     // Pantalla de inicio: 3 segundos en total al abrir la app. Va acá, y no en app.js, para que se vea desde el
     // primer momento y se vaya aunque app.js no cargue. Al recargar no se repite: si la recarga fue por una
@@ -788,6 +788,22 @@
     </form>
   </dialog>
 
+  <dialog id="bt-dlg" aria-labelledby="bt-titulo" aria-describedby="bt-texto">
+    <form id="bt-form" novalidate>
+      <h2 id="bt-titulo">¿Borrar todos los datos?</h2>
+      <p id="bt-texto" class="pase-texto"></p>
+      <p id="bt-copia" class="calc"></p>
+      <label>Para confirmar, escribí BORRAR
+        <input id="bt-confirmar" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </label>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" id="bt-cancelar" class="ghost">Cancelar</button>
+        <button type="submit" id="bt-borrar" class="danger" disabled>Borrar todo</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="bl-dlg" aria-labelledby="bl-titulo">
     <form id="bl-form" novalidate>
       <h2 id="bl-titulo">Bloquear la app</h2>
@@ -891,7 +907,7 @@
 
   <div id="avisos" role="status"></div>
 
-  <script src="sync.js?v=94"></script>
-  <script src="app.js?v=94"></script>
+  <script src="sync.js?v=95"></script>
+  <script src="app.js?v=95"></script>
 </body>
 </html>
