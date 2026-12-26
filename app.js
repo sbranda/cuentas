@@ -3484,7 +3484,7 @@ if (!recienDesbloqueada()) {
 // ---------- Sincronización entre dispositivos ----------
 // Cada dispositivo guarda todo como siempre y además lo sube, cifrado, a un servicio propio en Cloudflare (servidor/).
 // Del código salen dos cosas: la llave para entrar y la clave que cifra. Al servicio solo le llega la primera.
-const SYNC_URL = ''; // dirección del servicio; vacía = la opción no aparece
+const SYNC_URL = 'https://al-dia-sync.brandaster.workers.dev'; // dirección del servicio; vacía = la opción no aparece
 const SYNC_CADA = 20000; // con la app a la vista
 const SYNC_LETRAS = 'ABCDEFGHJKMNPQRSTVWXYZ0123456789'; // sin I, L, O ni U, que se confunden
 let syncEstado = ''; // '' | 'cargando' | 'sinred' | 'caida' | 'error'

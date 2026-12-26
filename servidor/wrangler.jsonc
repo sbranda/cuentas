@@ -3,5 +3,5 @@
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "vars": { "ORIGEN": "https://sbranda.github.io" },
-  "d1_databases": [{ "binding": "DB", "database_name": "al-dia-sync", "database_id": "PENDIENTE" }]
+  "d1_databases": [{ "binding": "DB", "database_name": "al-dia-sync", "database_id": "9d255507-5e96-47e6-b4fe-7928e672587b" }]
 }
