@@ -907,6 +907,11 @@ button.small, .actions button, .list-head select, .list-head .list-tools select 
   .cr-fila > span:last-child { margin-left: auto; }
 }
 
+/* Nombre de cada concepto o cuenta: con color propio y más grueso, para distinguirlo de los montos sin agrandarlo */
+:root { --nombre: #3730a3; }
+@media (prefers-color-scheme: dark) { :root { --nombre: #a5b4fc; } }
+.item .name, .cr-head .name { color: var(--nombre); font-weight: 750; }
+
 /* Letra grande o zoom: Android agranda la página y queda un ancho de pocas letras. La clase "angosto" la pone
    app.js cuando entran menos de 20 em, así vale también para el tamaño elegido en Accesibilidad.
    Con la letra normal ningún celular de 320 px o más entra acá. */
