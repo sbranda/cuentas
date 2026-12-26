@@ -1,5 +1,27 @@
 'use strict';
 
+// ---------- Accesibilidad: tamaño de letra y alto contraste ----------
+// Va primero para que la app ya se dibuje así. Es de este dispositivo: no viaja en la copia de seguridad.
+const ACCESO_KEY = 'cuentas.acceso';
+const LETRAS = [100, 115, 130, 150];
+function normalizarAcceso(x) {
+  return { letra: LETRAS.includes(Number(x?.letra)) ? Number(x.letra) : 100, contraste: x?.contraste === true };
+}
+let acceso = normalizarAcceso();
+try { acceso = normalizarAcceso(JSON.parse(localStorage.getItem(ACCESO_KEY))); } catch (e) { /* sin guardar: lo normal */ }
+// Con pocas letras de ancho (letra grande, zoom o ventana chica) la página se acomoda distinto
+function medirAncho() {
+  const raiz = document.documentElement;
+  raiz.classList.toggle('angosto', innerWidth < 20 * parseFloat(getComputedStyle(raiz).fontSize));
+}
+function aplicarAcceso(a) {
+  document.documentElement.dataset.letra = a.letra;
+  document.documentElement.classList.toggle('contraste', a.contraste);
+  medirAncho();
+}
+aplicarAcceso(acceso);
+window.addEventListener('resize', medirAncho);
+
 // ---------- Modelo ----------
 const STORAGE_KEY = 'cuentas.v1';
 
@@ -2793,6 +2815,9 @@ menu.addEventListener('click', e => {
   } else if (action === 'recordatorios') {
     abrirMenu(false);
     abrirRecordatorios();
+  } else if (action === 'accesibilidad') {
+    abrirMenu(false);
+    abrirAcceso();
   } else if (action === 'bloqueo') {
     abrirMenu(false);
     abrirBloqueoForm();
@@ -2833,6 +2858,28 @@ function toast(msg) {
   $('#avisos').append(t); // región que el lector de pantalla lee sola
   setTimeout(() => t.remove(), 2500);
 }
+
+// ---------- Ventana de accesibilidad ----------
+// Cada opción se ve al tocarla; si se cierra sin guardar, vuelve a lo que había
+const accesoDlg = $('#ac-dlg'), accesoForm = $('#ac-form');
+function accesoElegido() {
+  return normalizarAcceso({ letra: accesoForm.elements.letra.value, contraste: accesoForm.elements.contraste.checked });
+}
+function abrirAcceso() {
+  accesoForm.elements.letra.value = String(acceso.letra);
+  accesoForm.elements.contraste.checked = acceso.contraste;
+  accesoDlg.showModal();
+}
+accesoForm.addEventListener('change', () => aplicarAcceso(accesoElegido()));
+accesoForm.addEventListener('submit', e => {
+  e.preventDefault();
+  acceso = accesoElegido();
+  localStorage.setItem(ACCESO_KEY, JSON.stringify(acceso));
+  accesoDlg.close();
+  toast('Accesibilidad guardada');
+});
+$('#ac-cancelar').addEventListener('click', () => accesoDlg.close());
+accesoDlg.addEventListener('close', () => aplicarAcceso(acceso));
 
 // ---------- Recordatorios de la revisión ----------
 // La app no tiene servidor y el navegador no deja programar avisos con la app cerrada: el aviso propio sale al

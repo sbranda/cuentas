@@ -815,6 +815,9 @@ html.tapado body, html.bloqueado body > :not(#bl-lock) { visibility: hidden; }
 .rec-google a { flex: 1 1 auto; min-height: 44px; display: grid; place-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--accent); font-weight: 600; font-size: .9rem; text-decoration: none; }
 
 /* ---------- Accesibilidad ---------- */
+/* Los campos se achican antes que salirse de la ventana */
+form, form label:not(.check), fieldset.pf { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+label > input, label > select, label > textarea { min-width: 0; }
 /* El nombre de la tarjeta es un botón, pero se ve como texto */
 .abrir { display: inline; padding: 0; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; }
 .abrir:active { transform: none; }
@@ -829,40 +832,75 @@ button.small, .actions button, .list-head select, .list-head .list-tools select 
 .menu button, .menu .menu-item { min-height: 48px; display: flex; align-items: center; }
 .menu { max-height: calc(100vh - 80px); overflow-y: auto; }
 
-/* Letra grande o zoom: Android agranda la página y queda un ancho de pocas letras. Se mide en em, así vale igual
-   para las dos formas de agrandar. Con la letra normal ningún celular de 320 px o más entra acá. */
-@media (max-width: 19em) {
-  main { padding: 10px; }
-  .card { padding: 14px 12px; }
-  .pliegue { padding: 0 12px; }
-  .pliegue > summary { margin: 0 -12px; padding: 12px; }
-  .top { position: relative; top: 0; flex-wrap: wrap; }
-  .top > h1, .top > .top-actions { height: auto; }
-  .top > h1 { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
-  .top > h1 .logo { display: none; }
-  .tabs { flex-wrap: wrap; overflow: visible; }
-  .tabs button { flex: 1 1 30%; min-width: min-content; }
-  .fab { width: 52px; height: 52px; font-size: 26px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
-  .menu { max-width: calc(100vw - 16px); min-width: 0; right: 8px; }
-  .summary { grid-template-columns: minmax(0, 1fr); }
-  .tile.general { padding: 16px 14px; }
-  .tile.general .value, .tile.moneda .value { font-size: min(1.9rem, 9vw); overflow-wrap: anywhere; }
-  .tile .sub > span, .tile .sub span, .cr-fila, .cr-head, .hab-linea, .bm-banco, .opm-total, .item, .upcoming li,
-  .hab-anio summary, .rev-desde, .crg-fila, .list-head, .actions, .pase-montos { flex-wrap: wrap; }
-  .tile .sub > span > span:last-child, .tile.general .sub .gana, .tile.general .sub .pierde,
-  .tile:not(.general) .sub span.gana, .tile:not(.general) .sub span.pierde,
-  .cr-fila .gana, .cr-fila .pierde, .cr-monto, .hab-valor, .hab-dif, .bm-banco > span:last-child, .opm-total > :last-child,
-  .rev-lectura strong, .rev-actual .hab-fecha, .bal-monto, .pliegue > summary .h-note { white-space: normal; overflow-wrap: anywhere; }
-  .item .main, .cr-head .main { flex: 1 1 60%; }
-  .item .amount, .cr-monto { flex: 1 1 100%; max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
-  .list-tools { max-width: 100%; flex-wrap: wrap; justify-content: flex-start; }
-  .list-head h2 { flex: 1 1 100%; grid-template-columns: 32px minmax(0, 1fr); }
-  .row, .rec-lista li { grid-template-columns: minmax(0, 1fr); }
-  .actions .spacer { display: none; }
-  .actions button { flex: 1 1 auto; }
-  form { padding: 14px; }
-  form, form label:not(.check), fieldset.pf { grid-template-columns: minmax(0, 1fr); min-width: 0; }
-  label > input, label > select, label > textarea { min-width: 0; padding: 10px 8px; }
-  .crg-leyenda li { grid-template-columns: minmax(0, 1fr) auto; }
-  .crg-monto { grid-column: 1 / -1; text-align: left; }
+/* Letra grande o zoom: Android agranda la página y queda un ancho de pocas letras. La clase "angosto" la pone
+   app.js cuando entran menos de 20 em, así vale también para el tamaño elegido en Accesibilidad.
+   Con la letra normal ningún celular de 320 px o más entra acá. */
+html.angosto main { padding: 10px; }
+html.angosto .card { padding: 14px 12px; }
+html.angosto .pliegue { padding: 0 12px; }
+html.angosto .pliegue > summary { margin: 0 -12px; padding: 12px; }
+html.angosto .top { position: relative; top: 0; flex-wrap: wrap; }
+html.angosto .top > h1, html.angosto .top > .top-actions { height: auto; }
+html.angosto .top > h1 { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+html.angosto .top > h1 .logo { display: none; }
+html.angosto .tabs { flex-wrap: wrap; overflow: visible; }
+html.angosto .tabs button { flex: 1 1 30%; min-width: min-content; }
+html.angosto .fab { width: 52px; height: 52px; font-size: 26px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
+html.angosto .menu { max-width: calc(100vw - 16px); min-width: 0; right: 8px; }
+html.angosto .summary { grid-template-columns: minmax(0, 1fr); }
+html.angosto .tile.general { padding: 16px 14px; }
+html.angosto .tile.general .value, html.angosto .tile.moneda .value { font-size: min(1.9rem, 9vw); overflow-wrap: anywhere; }
+html.angosto .tile .sub > span, html.angosto .tile .sub span, html.angosto .cr-fila, html.angosto .cr-head, html.angosto .hab-linea, html.angosto .bm-banco, html.angosto .opm-total, html.angosto .item, html.angosto .upcoming li, html.angosto .hab-anio summary, html.angosto .rev-desde, html.angosto .crg-fila, html.angosto .list-head, html.angosto .actions, html.angosto .pase-montos { flex-wrap: wrap; }
+html.angosto .tile .sub > span > span:last-child, html.angosto .tile.general .sub .gana, html.angosto .tile.general .sub .pierde, html.angosto .tile:not(.general) .sub span.gana, html.angosto .tile:not(.general) .sub span.pierde, html.angosto .cr-fila .gana, html.angosto .cr-fila .pierde, html.angosto .cr-monto, html.angosto .hab-valor, html.angosto .hab-dif, html.angosto .bm-banco > span:last-child, html.angosto .opm-total > :last-child, html.angosto .rev-lectura strong, html.angosto .rev-actual .hab-fecha, html.angosto .pliegue > summary .h-note { white-space: normal; overflow-wrap: anywhere; }
+html.angosto #bal-lectura .hab-linea { flex-wrap: wrap; }
+html.angosto .item .main, html.angosto .cr-head .main { flex: 1 1 60%; }
+html.angosto .item .amount, html.angosto .cr-monto { flex: 1 1 100%; max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+html.angosto .list-tools { max-width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+html.angosto .list-head h2 { flex: 1 1 100%; grid-template-columns: 32px minmax(0, 1fr); }
+html.angosto .row, html.angosto .rec-lista li { grid-template-columns: minmax(0, 1fr); }
+html.angosto .actions .spacer { display: none; }
+html.angosto .actions button { flex: 1 1 auto; }
+html.angosto form { padding: 14px; }
+html.angosto label > input, html.angosto label > select, html.angosto label > textarea { min-width: 0; padding: 10px 8px; }
+html.angosto .crg-leyenda li { grid-template-columns: minmax(0, 1fr) auto; }
+html.angosto .crg-monto { grid-column: 1 / -1; text-align: left; }
+
+/* ---------- Accesibilidad: lo que se elige en el menú ⋯ ---------- */
+html[data-letra="115"] { font-size: 115%; }
+html[data-letra="130"] { font-size: 130%; }
+html[data-letra="150"] { font-size: 150%; }
+html[data-letra="150"] .tabs button { padding-left: 4px; padding-right: 4px; } /* en la tablet entran las siete */
+.ac-letras { display: grid; gap: 8px; }
+.ac-letras label { min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.ac-letras label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+#ac-form label.check { min-height: 48px; }
+#ac-form label.check:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Alto contraste: textos de 7 a 1 o más y bordes a la vista */
+html.contraste {
+  --bg: #ffffff; --card: #ffffff; --text: #000000; --muted: #333d3a; --line: #6b7280;
+  --accent: #0a4f49; --accent-2: #3730a3; --accent-soft: #eaf7f5; --warn: #653c00; --warn-soft: #fff8ea;
+  --gain: #0b4d22; --gain-soft: #ecfdf1; --danger: #8a0f17; --danger-soft: #fff0f0;
 }
+@media (prefers-color-scheme: dark) {
+  html.contraste {
+    --bg: #000000; --card: #05080f; --text: #ffffff; --muted: #d3dae4; --line: #8792a3;
+    --accent: #5eead4; --accent-2: #c7d2fe; --accent-soft: #0a2423; --warn: #fcd38a; --warn-soft: #241a08;
+    --gain: #86efac; --gain-soft: #06200f; --danger: #fecaca; --danger-soft: #2a0c0f;
+  }
+}
+/* La sombra interior oscurece los degradados sin perder el color de cada pestaña */
+html.contraste .top, html.contraste .tile.general, html.contraste button.primary, html.contraste .fab, html.contraste #bl-lock { box-shadow: inset 0 0 0 100vmax rgba(0, 0, 0, .42); }
+html.contraste .fab { border: 2px solid #fff; }
+html.contraste .tile.general::before, html.contraste .tile.general::after { display: none; }
+html.contraste .tabs button:not([aria-selected="true"]):not(.activa), html.contraste .top .ghost { background: transparent; box-shadow: inset 0 0 0 1px #fff; }
+html.contraste .tabs button[aria-selected="true"], html.contraste #btn-mas.activa { color: #0a4f49; }
+html.contraste .tile.general .sub .gana { color: #0b4d22 !important; }
+html.contraste .tile.general .sub .pierde { color: #8a0f17 !important; }
+html.contraste .tile.moneda { background: var(--card); }
+html.contraste .tile.moneda .label, html.contraste .cd-item .cd-rev-tit { color: var(--text); }
+html.contraste .cd-rev { background: var(--card); border-color: var(--line); }
+html.contraste .pill.warn { background: var(--warn-soft); color: var(--warn); }
+html.contraste .pill.due { background: #8a0f17; color: #fff; }
+html.contraste dialog form h2 { background: none; color: var(--text); }
+html.contraste .bl-link, html.contraste .bl-teclas button { color: #fff; }
