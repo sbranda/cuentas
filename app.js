@@ -2892,7 +2892,7 @@ accesoDlg.addEventListener('close', () => aplicarAcceso(acceso));
 // Si cambia el nombre de un botón o una pantalla de las que se nombran acá, hay que actualizar el paso y su captura.
 const GUIA = [
   { titulo: 'Para qué sirve', img: 'total', alt: 'Tarjeta con el total general en pesos y la diferencia con la última revisión',
-    intro: 'Anotás lo que tenés en cada lugar y la app lo suma en pesos.',
+    intro: 'En **Al Día** anotás lo que tenés en cada lugar y la app lo suma en pesos.',
     pasos: ['En **Resumen** está el total de todo.', 'Las otras pestañas son para haberes, bancos, gastos e inversiones.', 'Todo queda guardado en este dispositivo: no se manda a ningún servidor.'],
     ir: 'Ver el video (2 minutos)', hacer: () => abrirVideo() },
   { titulo: 'Cargar lo que tenés', img: 'concepto', alt: 'Ventana Nuevo concepto con tipo, nombre, moneda y monto',
@@ -2978,7 +2978,7 @@ $('#btn-guia').addEventListener('click', abrirGuia);
 
 // ---------- Video tutorial ----------
 // No va en la caché del service worker por su tamaño: necesita conexión
-const VIDEO_SRC = 'guia/tutorial.mp4?v=2'; // subir el número si se cambia el video
+const VIDEO_SRC = 'guia/tutorial.mp4?v=3'; // subir el número si se cambia el video
 const videoDlg = $('#video-dlg'), video = $('#video');
 function abrirVideo() {
   $('#video-error').textContent = '';
