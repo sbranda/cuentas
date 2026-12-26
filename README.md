@@ -1,6 +1,6 @@
 # cuentas
 
-Resumen de Cuentas: app web instalable (PWA) para llevar el registro de efectivo, cuentas, plazos fijos e inversiones.
+Al Día: app web instalable (PWA) para llevar el registro de efectivo, cuentas, plazos fijos e inversiones.
 
 Se publica en GitHub Pages: https://sbranda.github.io/cuentas/
 
