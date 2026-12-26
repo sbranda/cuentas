@@ -287,6 +287,7 @@ function render() {
   renderUpcoming();
   renderList();
   renderRevision();
+  renderNuevaRev();
   renderMetas();
   renderHaberes();
   renderCripto();
@@ -1212,7 +1213,8 @@ function abrirPase() {
   // La revisión de hoy se guarda junto con el pase, salvo que ya esté guardada: en ese caso se elige
   const deHoy = (state.revisiones || []).find(r => r.fecha === fmtISO(today()));
   const total = Math.round(totalGeneralPesos() * 100) / 100;
-  $('#pase-rev-campo').hidden = !cambios.length || (!!deHoy && Number(deHoy.total) === total);
+  // Con los pasos de la nueva revisión no se ofrece: el total se guarda en el último paso, ya con los montos nuevos
+  $('#pase-rev-campo').hidden = !!nuevaRev || !cambios.length || (!!deHoy && Number(deHoy.total) === total);
   $('#pase-rev').checked = !deHoy;
   $('#pase-rev-texto').textContent = `${deHoy ? 'Actualizar' : 'Guardar también'} la revisión de hoy (${money(total, 'ARS')})`;
   const rev = paseReversible();
@@ -1228,7 +1230,9 @@ function pasarMontos(conRevision) {
   if (!cambios.length) return;
   for (const k of cambios) state.conceptos.find(c => c.id === k.id)[campoPase(k)] = k.ahora;
   state.pase = { fecha: fmtISO(today()), cambios };
+  if (nuevaRev) avanzarNuevaRev('pase');
   if (conRevision) guardarRevisionDeHoy(); else { save(); render(); }
+  if (nuevaRev) renderNuevaRev(true);
   toast(conRevision ? 'Montos pasados y revisión guardada' : 'Montos pasados a “anterior”');
 }
 function deshacerPase() {
@@ -1237,6 +1241,7 @@ function deshacerPase() {
     if (k.antes == null) delete c[campoPase(k)]; else c[campoPase(k)] = k.antes;
   }
   delete state.pase;
+  if (nuevaRev) guardarNuevaRev({ pase: false, montos: false });
   save();
   render();
   toast('Saldos anteriores recuperados');
@@ -1366,7 +1371,6 @@ function historialPorAnio(filas, attr) {
 function renderHistorial() {
   const filas = filasRevisiones();
   $('#revision').hidden = !filas.length;
-  $('#rev-acciones').hidden = !state.conceptos.length;
   const ultima = filas.find(r => !r.actual);
   $('#hist-resumen').textContent = !ultima ? 'Todavía no guardaste ninguna' : ultima.fecha ? `La última es del ${fmtDate(ultima.fecha)}` : 'Guardadas sin fecha';
   $('#btn-pasar-ant').hidden = !state.conceptos.length;
@@ -2784,6 +2788,7 @@ function puedeCompartir() {
 function copiaHecha(msg) {
   guardarCopiaInfo({ fecha: fmtISO(today()), cambios: false, posponer: '' });
   renderCopia();
+  if (nuevaRev && !nuevaRev.copia) { avanzarNuevaRev('copia'); renderNuevaRev(true); }
   if (msg) toast(msg);
 }
 function descargarCopia() {
@@ -2810,7 +2815,7 @@ function renderCopia() {
   const hace = dias > 1 ? ` (hace ${dias} días)` : dias === 1 ? ' (ayer)' : dias === 0 ? ' (hoy)' : '';
   const hayDatos = Object.values(state).some(v => Array.isArray(v) && v.length);
   const toca = dias === null || dias >= COPIA_DIAS;
-  $('#copia-aviso').hidden = !(hayDatos && copia.cambios && toca && !(copia.posponer > hoy));
+  $('#copia-aviso').hidden = !!nuevaRev || !(hayDatos && copia.cambios && toca && !(copia.posponer > hoy));
   $('#copia-texto').textContent = (copia.fecha
     ? `La última es del ${fmtDate(copia.fecha)}${hace} y desde entonces hiciste cambios.`
     : conexion ? 'La sincronización no reemplaza a una copia: si borrás algo, se borra en todos tus dispositivos.' : 'Todo lo que cargaste está solo en este dispositivo.')
@@ -2965,11 +2970,11 @@ const GUIA = [
     intro: 'Con la fecha, el plazo y la TNA, la app calcula el interés y el vencimiento.',
     pasos: ['Cargalo como un concepto de tipo **Plazo fijo**.', `Cuando faltan ${AVISO_DIAS} días o menos, aparece en **Vencen pronto**.`, 'Si lo renovás en el banco, tocá **Renovar**, revisá la TNA y guardá.', 'En la pestaña **Intereses** ves cuánto vas a cobrar.'],
     ir: 'Cargar un plazo fijo', hacer: () => { mostrarPestana('resumen'); openForm({ tipo: 'plazo_fijo', moneda: 'ARS', plazo: 30, fechaInicio: fmtISO(today()) }, 'Nuevo concepto'); } },
-  { titulo: 'Hacer una revisión', img: 'revision', alt: 'Ventana Pasar montos a anterior, con el monto viejo y el nuevo de cada concepto',
+  { titulo: 'Hacer una revisión', img: 'revision', alt: 'Tarjeta Nueva revisión con los cuatro pasos y el botón Pasar montos',
     intro: 'Cada tanto, por ejemplo a mediados y a fin de mes, actualizás los montos y ves cuánto cambió.',
-    pasos: ['En **Resumen**, abrí **Revisiones** y tocá **Pasar montos a “anterior”**. Así queda guardado lo que tenías.', 'Tocá cada concepto y cargá el monto nuevo.', 'Tocá **Actualizar la de hoy**, abajo del total, para guardar el total nuevo.'],
-    nota: 'Si te equivocás al pasar los montos, en esa misma ventana está **Deshacer el último pase**.',
-    ir: 'Ir a Revisiones', hacer: () => mostrarSeccion('revision') },
+    pasos: ['En **Resumen**, tocá **Nueva revisión**, abajo del total. La app te muestra los pasos y marca los que ya hiciste.', 'Guardá una copia y tocá **Pasar montos**. Así queda guardado lo que tenías.', 'Tocá cada concepto y cargá el monto nuevo.', 'Tocá **Guardar revisión** para guardar el total nuevo.'],
+    nota: 'Si te equivocás al pasar los montos, abrí **Revisiones**, tocá **Pasar montos a “anterior”** y después **Deshacer el último pase**.',
+    ir: 'Empezar una revisión', hacer: () => { mostrarPestana('resumen'); if (state.conceptos.length) empezarNuevaRev(); else toast('Primero cargá tus conceptos'); } },
   { titulo: 'Ver cómo venís', img: 'evolucion', alt: 'Gráfico Evolución con el total de cada revisión',
     intro: 'Con dos o más revisiones, la app arma un gráfico de tu total.',
     pasos: ['En **Resumen**, abrí **Evolución** y tocá un punto para ver esa fecha.', 'En **Revisiones**, la ⭐ marca tu total más alto.', 'En **Metas de ahorro** podés poner un objetivo y ver cuánto te falta.'],
@@ -3055,6 +3060,104 @@ videoDlg.addEventListener('close', () => { video.pause(); video.removeAttribute(
 document.addEventListener('visibilitychange', () => { if (document.hidden) video.pause(); });
 $('#video-guia').addEventListener('click', () => { videoDlg.close(); abrirGuia(); });
 
+// ---------- Pasos de la nueva revisión ----------
+// Muestra en Resumen qué hacer y en qué orden. El avance es de este dispositivo y queda guardado aparte de los
+// datos: se puede cerrar la app y seguir después.
+const NUEVA_KEY = 'cuentas.nuevaRevision';
+let nuevaRev = null; // { copia, pase, montos: si ya se hizo cada paso; base: { id: monto al empezar a cargar } }
+try { nuevaRev = JSON.parse(localStorage.getItem(NUEVA_KEY)); } catch (e) { /* ilegible: como si no hubiera empezado */ }
+if (typeof nuevaRev !== 'object') nuevaRev = null;
+let nuevaRevHtml = '';
+
+function guardarNuevaRev(cambios) {
+  nuevaRev = cambios && { ...nuevaRev, ...cambios };
+  if (nuevaRev) localStorage.setItem(NUEVA_KEY, JSON.stringify(nuevaRev)); else localStorage.removeItem(NUEVA_KEY);
+}
+// En cripto con cantidad el monto se mueve solo con el precio: lo que carga la persona es la cantidad
+function cargadoNuevaRev(c) { return Number(c.cantidad) > 0 ? `x${c.cantidad}` : Number(c.monto) || 0; }
+function avanzarNuevaRev(paso) {
+  guardarNuevaRev({ [paso]: true, ...(paso === 'pase' ? { base: Object.fromEntries(state.conceptos.map(c => [c.id, cargadoNuevaRev(c)])) } : {}) });
+}
+function empezarNuevaRev() {
+  if (!nuevaRev) {
+    const hoy = fmtISO(today());
+    guardarNuevaRev({ copia: copia.fecha === hoy, pase: false, montos: false, base: {} });
+    // Si ya se pasaron hoy, pasarlos otra vez pisaría lo que había en la revisión anterior
+    if (state.pase?.fecha === hoy) avanzarNuevaRev('pase');
+  }
+  refrescarNuevaRev();
+}
+// Redibuja también los avisos, que se callan mientras se hace la revisión. Lleva el foco al paso que toca.
+function refrescarNuevaRev() {
+  renderNuevaRev(true);
+  renderCopia();
+  renderRecordatorio();
+}
+function pasosNuevaRev() {
+  const nombres = cs => cs.map(c => c.nombre || TIPOS[c.tipo].label).join(', ');
+  const sinCambiar = state.conceptos.filter(c => nuevaRev.base?.[c.id] === cargadoNuevaRev(c));
+  const cambiados = state.conceptos.length - sinCambiar.length;
+  const hayPase = nuevaRev.pase || pasePendiente().cambios.length > 0;
+  return [
+    { id: 'copia', titulo: 'Guardá una copia', texto: 'Por las dudas, antes de cambiar nada.',
+      botones: [['copia', puedeCompartir() ? 'Enviar copia' : 'Descargar copia'], ['saltear-copia', 'Saltear']] },
+    { id: 'pase', titulo: 'Pasá los montos a “anterior”',
+      texto: hayPase ? 'Así queda guardado lo que tenías, para comparar. Hacelo antes de cargar los montos nuevos.' : 'No hace falta: los saldos anteriores ya son iguales a los montos de ahora.',
+      botones: hayPase ? [['pase', 'Pasar montos'], ['saltear-pase', 'Ya los pasé']] : [['saltear-pase', 'Seguir']] },
+    { id: 'montos', titulo: 'Cargá los montos nuevos', texto: 'Tocá cada concepto de la lista de abajo y poné lo que tenés hoy.',
+      estado: `${cambiados ? `Ya cambiaste ${cambiados} de ${contar(state.conceptos.length)}.` : 'Todavía no cambiaste ninguno.'}${cambiados && sinCambiar.length ? ` Siguen igual: ${nombres(sinCambiar)}.` : ''}`,
+      botones: [['montos', 'Ya cargué todo'], ['cotiz', 'Actualizar cotizaciones']] },
+    { id: 'rev', titulo: 'Guardá la revisión', texto: `El total de hoy es ${money(totalGeneralPesos(), 'ARS')}.`,
+      botones: [['rev', 'Guardar revisión'], ['volver', 'Me falta un monto']] },
+  ];
+}
+function renderNuevaRev(enfocar = false) {
+  if (nuevaRev && !state.conceptos.length) guardarNuevaRev(null);
+  $('#nr').hidden = !nuevaRev;
+  $('#rev-acciones').hidden = !!nuevaRev || !state.conceptos.length;
+  if (!nuevaRev) { nuevaRevHtml = ''; return; }
+  const pasos = pasosNuevaRev();
+  const actual = pasos.findIndex(p => !nuevaRev[p.id]);
+  $('#nr-cuenta').textContent = `Paso ${actual + 1} de ${pasos.length}`;
+  const html = pasos.map((p, i) => {
+    const hecho = !!nuevaRev[p.id];
+    const titulo = `<span class="nr-num" aria-hidden="true">${hecho ? '✓' : i + 1}</span><div class="nr-cuerpo"><h3${i === actual ? ' tabindex="-1"' : ''}>${p.titulo}${hecho ? '<span class="solo-lector"> (listo)</span>' : ''}</h3>`;
+    if (i !== actual) return `<li class="${hecho ? 'hecho' : ''}">${titulo}</div></li>`;
+    return `<li class="actual" aria-current="step">${titulo}<p>${p.texto}</p>${p.estado ? `<p class="nr-estado">${esc(p.estado)}</p>` : ''}</div>
+      <div class="acciones">${p.botones.map(([k, t], j) => `<button type="button" data-nr="${k}"${j ? '' : ' class="primary"'}>${t}</button>`).join('')}</div></li>`;
+  }).join('');
+  // Sin cambios no se toca, para no sacar el foco de un botón
+  if (html !== nuevaRevHtml) $('#nr-pasos').innerHTML = nuevaRevHtml = html;
+  if (enfocar) {
+    $('#nr-pasos .actual h3').focus({ preventScroll: true });
+    const { top, bottom } = $('#nr').getBoundingClientRect(), alto = $('.top').offsetHeight + 12;
+    if (top < alto || bottom > innerHeight) window.scrollTo(0, top + window.scrollY - alto);
+  }
+}
+$('#btn-nueva-rev').addEventListener('click', empezarNuevaRev);
+$('#nr-salir').addEventListener('click', () => {
+  guardarNuevaRev(null);
+  refrescarNuevaRev();
+  $('#btn-nueva-rev').focus({ preventScroll: true });
+  toast('Los datos quedan como están');
+});
+$('#nr-pasos').addEventListener('click', e => {
+  const k = e.target.closest('[data-nr]')?.dataset.nr;
+  if (k === 'copia') { if (puedeCompartir()) compartirCopia(); else descargarCopia(); }
+  else if (k === 'pase') abrirPase();
+  else if (k === 'cotiz') traerCotizaciones(true);
+  else if (k === 'saltear-copia' || k === 'saltear-pase' || k === 'montos') { avanzarNuevaRev(k.replace('saltear-', '')); renderNuevaRev(true); }
+  else if (k === 'volver') { guardarNuevaRev({ montos: false }); renderNuevaRev(true); }
+  else if (k === 'rev') {
+    guardarNuevaRev(null);
+    guardarRevisionDeHoy();
+    refrescarNuevaRev();
+    $('#btn-nueva-rev').focus({ preventScroll: true });
+    window.scrollTo(0, 0); // el total de arriba muestra cuánto cambió
+    toast('¡Revisión terminada!');
+  }
+});
+
 // ---------- Recordatorios de la revisión ----------
 // La app no tiene servidor y el navegador no deja programar avisos con la app cerrada: el aviso propio sale al
 // abrirla, y para que suene el celular se pasan a su calendario. Van aparte de los datos, como la copia y el bloqueo.
@@ -3094,12 +3197,12 @@ function recPendiente() {
 }
 function renderRecordatorio() {
   const fecha = state.conceptos.length ? recPendiente() : null;
-  $('#rec-aviso').hidden = !fecha || recordatorios.posponer > fmtISO(today());
+  $('#rec-aviso').hidden = !!nuevaRev || !fecha || recordatorios.posponer > fmtISO(today());
   if (!fecha) return;
   const dia = fecha.slice(0, 10);
-  $('#rec-aviso-texto').textContent = `${dia === fmtISO(today()) ? 'Es la revisión de hoy.' : `Es la revisión del ${fmtDate(dia)}.`} Primero pasá los montos a “anterior”, después cargá los nuevos y guardá la revisión.`;
+  $('#rec-aviso-texto').textContent = `${dia === fmtISO(today()) ? 'Es la revisión de hoy.' : `Es la revisión del ${fmtDate(dia)}.`} La app te lleva paso a paso.`;
 }
-$('#rec-empezar').addEventListener('click', () => { mostrarPestana('resumen'); abrirPase(); });
+$('#rec-empezar').addEventListener('click', () => { mostrarPestana('resumen'); empezarNuevaRev(); });
 $('#rec-hecha').addEventListener('click', () => { guardarRecordatorios({ hecha: ahoraLocal(), posponer: '' }); renderRecordatorio(); toast('Listo, hasta la próxima revisión'); });
 $('#rec-luego').addEventListener('click', () => { guardarRecordatorios({ posponer: addDays(fmtISO(today()), 1) }); renderRecordatorio(); toast('Te lo recuerdo mañana'); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) renderRecordatorio(); });
@@ -3171,7 +3274,7 @@ $('#rec-form').addEventListener('submit', e => {
 
 // Calendario: un evento mensual de 30 minutos por recordatorio, en la hora local del celular
 const REC_TITULO = 'Revisar las cuentas';
-function recDetalle() { return `Pasar montos a “anterior”, cargar los montos nuevos y guardar la revisión.\n${location.origin}${location.pathname}`; }
+function recDetalle() { return `En Resumen, tocar Nueva revisión y seguir los pasos.\n${location.origin}${location.pathname}`; }
 function recRegla(r) { return `RRULE:FREQ=MONTHLY;BYMONTHDAY=${r.dia === REC_ULTIMO ? -1 : r.dia}`; }
 function recInicioFin(r) {
   const inicio = [0, 1].map(m => recFecha(r, m)).find(f => f > ahoraLocal());
@@ -3715,11 +3818,10 @@ $('#sy-form').addEventListener('submit', e => {
     syncOtro = { codigo, version: r.version, ...(await descifrar(codigo, r.datos)) };
     if (!syncDlg.open) return;
     if (!hayDatos()) { conectarCon(false); return; }
-    $('#sy-elegir-texto').textContent = `Este dispositivo tiene ${contar(state)} y el otro, ${contar(syncOtro.datos)}. ¿Qué hacemos con lo que hay acá?`;
+    $('#sy-elegir-texto').textContent = `Este dispositivo tiene ${contar(state.conceptos.length)} y el otro, ${contar(syncOtro.datos.conceptos.length)}. ¿Qué hacemos con lo que hay acá?`;
     mostrarSync('elegir');
   });
 });
-function contar(d) { const n = d.conceptos.length; return n === 1 ? '1 concepto' : `${n} conceptos`; }
 function hayDatos() { return Object.values(state).some(v => Array.isArray(v) && v.length); }
 function conectarCon(juntar) {
   const { codigo, version, datos, sellos } = syncOtro;

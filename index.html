@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=86">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Al Día">
-  <link rel="stylesheet" href="styles.css?v=95">
+  <link rel="stylesheet" href="styles.css?v=96">
   <script>
     // Pantalla de inicio: 3 segundos en total al abrir la app. Va acá, y no en app.js, para que se vea desde el
     // primer momento y se vaya aunque app.js no cargue. Al recargar no se repite: si la recarga fue por una
@@ -118,7 +118,7 @@
       <h2 id="rec-aviso-titulo"><span class="h-ico" aria-hidden="true">🔔</span>Toca revisar las cuentas</h2>
       <p id="rec-aviso-texto"></p>
       <div class="acciones">
-        <button type="button" id="rec-empezar" class="primary">Pasar montos a “anterior”</button>
+        <button type="button" id="rec-empezar" class="primary">Empezar la revisión</button>
         <button type="button" id="rec-hecha">Ya la hice</button>
         <button type="button" id="rec-luego">Mañana</button>
       </div>
@@ -127,8 +127,15 @@
     <section id="general" class="summary" aria-label="Total general" hidden></section>
     <section id="summary" class="summary" aria-label="Totales por moneda"></section>
     <div id="rev-acciones" class="acciones">
-      <button type="button" id="btn-guardar-rev" class="primary">Guardar revisión de hoy</button>
+      <button type="button" id="btn-nueva-rev" class="primary">Nueva revisión</button>
+      <button type="button" id="btn-guardar-rev">Guardar revisión de hoy</button>
     </div>
+    <!-- Mientras se hace una revisión, los pasos ocupan el lugar de esos botones -->
+    <section id="nr" class="card" aria-labelledby="nr-titulo" hidden>
+      <h2 id="nr-titulo"><span class="h-ico" aria-hidden="true">📝</span>Nueva revisión <small id="nr-cuenta" class="h-note"></small></h2>
+      <ol id="nr-pasos" class="nr-pasos"></ol>
+      <button type="button" id="nr-salir" class="ghost">Cerrar los pasos</button>
+    </section>
     <section id="upcoming" class="card" hidden>
       <h2><span class="h-ico" aria-hidden="true">⏰</span>Vencen pronto</h2>
       <ul id="upcoming-list" class="upcoming"></ul>
@@ -907,7 +914,7 @@
 
   <div id="avisos" role="status"></div>
 
-  <script src="sync.js?v=95"></script>
-  <script src="app.js?v=95"></script>
+  <script src="sync.js?v=96"></script>
+  <script src="app.js?v=96"></script>
 </body>
 </html>
