@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cuentas">
-  <link rel="stylesheet" href="styles.css?v=76">
+  <link rel="stylesheet" href="styles.css?v=77">
 </head>
 <body>
   <header class="top">
@@ -170,7 +170,7 @@
       <div id="cr-reparto"></div>
     </section>
     <section id="cr-inv-card" class="card" hidden>
-      <h2><span class="h-ico" aria-hidden="true">⚖️</span><span id="cr-inv-titulo">Capital inicial y valor de hoy</span></h2>
+      <h2><span class="h-ico" aria-hidden="true">⚖️</span><span id="cr-inv-titulo">Valor de referencia y valor de hoy</span></h2>
       <div id="cr-inv"></div>
     </section>
     </div>
@@ -317,8 +317,8 @@
       </label>
       <p id="ref-calc" class="calc"></p>
 
-      <label data-show="capital"><span>Capital inicial<span id="cap-moneda"></span> (opcional)</span>
-        <input name="capitalInicial" type="text" inputmode="decimal" autocomplete="off" placeholder="Lo que pusiste al empezar">
+      <label data-show="capital"><span>Valor de referencia<span id="cap-moneda"></span> (opcional)</span>
+        <input name="capitalInicial" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: lo que invertiste">
       </label>
       <p id="cap-calc" class="calc"></p>
 
@@ -695,6 +695,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=76"></script>
+  <script src="app.js?v=77"></script>
 </body>
 </html>
