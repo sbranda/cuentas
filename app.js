@@ -2739,7 +2739,7 @@ window.addEventListener('online', () => traerCotizaciones());
 
 // ---------- Copia de seguridad ----------
 function textoCopia() { return JSON.stringify(state, null, 2); }
-function nombreCopia(ext) { return `cuentas-${fmtISO(today())}.${ext}`; }
+function nombreCopia(ext) { return `al-dia-${fmtISO(today())}.${ext}`; }
 // Se comparte como .txt porque Android no deja compartir archivos .json desde el navegador
 function archivoCopia() { return new File([textoCopia()], nombreCopia('txt'), { type: 'text/plain' }); }
 function puedeCompartir() {
@@ -2760,7 +2760,7 @@ function descargarCopia() {
 }
 async function compartirCopia() {
   try {
-    await navigator.share({ files: [archivoCopia()], title: 'Copia de Resumen de Cuentas' });
+    await navigator.share({ files: [archivoCopia()], title: 'Copia de Al Día' });
   } catch (e) {
     // Si cerró el menú de compartir no hay copia: el aviso sigue. Con otro error, se descarga.
     if (e.name !== 'AbortError') descargarCopia();
@@ -2978,7 +2978,7 @@ $('#btn-guia').addEventListener('click', abrirGuia);
 
 // ---------- Video tutorial ----------
 // No va en la caché del service worker por su tamaño: necesita conexión
-const VIDEO_SRC = 'guia/tutorial.mp4?v=1'; // subir el número si se cambia el video
+const VIDEO_SRC = 'guia/tutorial.mp4?v=2'; // subir el número si se cambia el video
 const videoDlg = $('#video-dlg'), video = $('#video');
 function abrirVideo() {
   $('#video-error').textContent = '';
@@ -3129,7 +3129,7 @@ function recIcs(lista) {
   // Las líneas de más de 75 bytes se parten, como pide el formato; se corta antes porque hay letras de más de un byte
   const linea = s => s.match(/.{1,50}/gu).join('\r\n ');
   const sello = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Resumen de Cuentas//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Al Día//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     ...lista.flatMap(r => {
       const [inicio, fin] = recInicioFin(r);
       // UID nuevo cada vez: con el de un evento ya borrado, algunos calendarios no lo vuelven a crear
@@ -3142,7 +3142,7 @@ $('#rec-ics').addEventListener('click', () => {
   if (!guardarRecForm()) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([recIcs(recForm)], { type: 'text/calendar' }));
-  a.download = 'recordatorios-cuentas.ics';
+  a.download = 'recordatorios-al-dia.ics';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   pasadoAlCalendario();
@@ -3193,8 +3193,8 @@ async function hayHuella() {
 }
 async function registrarHuella() {
   const cred = await navigator.credentials.create({ publicKey: {
-    rp: { name: 'Resumen de Cuentas' },
-    user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'Resumen de Cuentas', displayName: 'Resumen de Cuentas' },
+    rp: { name: 'Al Día' },
+    user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'Al Día', displayName: 'Al Día' },
     challenge: crypto.getRandomValues(new Uint8Array(32)),
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
     authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
