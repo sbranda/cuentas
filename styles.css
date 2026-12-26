@@ -871,6 +871,37 @@ button.small, .actions button, .list-head select, .list-head .list-tools select 
   @keyframes abrir-menu { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
 }
 
+/* ---------- Fichas en el celular: nombre y monto en el primer renglón; el resto debajo, a todo el ancho ----------
+   Mientras se ordena la lista queda una versión compacta, sin renglones. */
+.item .et::after { content: ": "; }
+.item .solo-cel { display: none; }
+@media (max-width: 480px) {
+  .list:not(.ordenando) .item, .cr-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; }
+  .list:not(.ordenando) .item { padding-top: 14px; padding-bottom: 14px; }
+  .list:not(.ordenando) .item > .main, .list:not(.ordenando) .item > .amount, .cr-head > .main { display: contents; }
+  .list:not(.ordenando) .item > .badge, .cr-head > .badge { grid-area: 1 / 1 / span 2; align-self: start; width: 36px; height: 36px; border-radius: 12px; font-size: 1.1rem; }
+  .item .name, .cr-head .name { font-size: .95rem; line-height: 1.3; }
+  .item .meta, .cr-head .meta { font-size: .8rem; line-height: 1.35; }
+  .list:not(.ordenando) .item .name, .cr-head .name { grid-area: 1 / 2; }
+  .list:not(.ordenando) .item .meta, .cr-head .meta { grid-area: 2 / 2 / auto / -1; }
+  .list:not(.ordenando) .item .monto, .cr-head .cr-monto { grid-area: 1 / 3; align-self: start; font-size: 1rem; font-weight: 700; line-height: 1.3; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cr-monto small { display: none; } /* ya está en el renglón "en pesos" de la misma ficha */
+  .list:not(.ordenando) .item small {
+    grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px;
+    font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums;
+  }
+  .list:not(.ordenando) .item .meta + small, .list:not(.ordenando) .item .monto + small { margin-top: 6px; }
+  .list:not(.ordenando) .item .et { display: block; color: var(--muted); font-weight: 400; }
+  .list:not(.ordenando) .item .et::after { content: none; }
+  .list:not(.ordenando) .item .et::first-letter { text-transform: uppercase; }
+  .list:not(.ordenando) .item .val { margin-left: auto; text-align: right; }
+  .list.ordenando .item .amount small { display: none; } /* al ordenar alcanza con el nombre y el monto */
+  .list.ordenando .item .amount { font-size: .95rem; }
+  .cr-filas { font-size: .85rem; }
+  .cr-fila { flex-wrap: wrap; gap: 2px 12px; }
+  .cr-fila > span:last-child { margin-left: auto; }
+}
+
 /* Letra grande o zoom: Android agranda la página y queda un ancho de pocas letras. La clase "angosto" la pone
    app.js cuando entran menos de 20 em, así vale también para el tamaño elegido en Accesibilidad.
    Con la letra normal ningún celular de 320 px o más entra acá. */
@@ -894,6 +925,9 @@ html.angosto .tile .sub > span > span:last-child, html.angosto .tile.general .su
 html.angosto #bal-lectura .hab-linea { flex-wrap: wrap; }
 html.angosto .item .main, html.angosto .cr-head .main { flex: 1 1 60%; }
 html.angosto .item .amount, html.angosto .cr-monto { flex: 1 1 100%; max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+html.angosto .list:not(.ordenando) .item .name, html.angosto .cr-head .name { grid-column: 2 / -1; }
+html.angosto .list:not(.ordenando) .item .meta, html.angosto .cr-head .meta { grid-area: 2 / 2 / auto / -1; }
+html.angosto .list:not(.ordenando) .item .monto, html.angosto .cr-head .cr-monto { grid-area: 3 / 1 / auto / -1; margin-top: 4px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 html.angosto .list-tools { max-width: 100%; flex-wrap: wrap; justify-content: flex-start; }
 html.angosto .list-head h2 { flex: 1 1 100%; grid-template-columns: 32px minmax(0, 1fr); }
 html.angosto .row, html.angosto .rec-lista li { grid-template-columns: minmax(0, 1fr); }

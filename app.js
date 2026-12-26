@@ -1123,8 +1123,13 @@ function llevaAntPesos(c) { return !!c.moneda && c.moneda !== 'ARS' && !antEnPes
 function cargoAnteriorPesos(c) { return c.saldoAnteriorPesos != null && c.saldoAnteriorPesos !== '' && !isNaN(Number(c.saldoAnteriorPesos)); }
 function actualPesos(c) { return Math.round(enPesos(c, Number(c.monto) || 0) * 100) / 100; }
 function difAntPesos(c) { return Math.round((actualPesos(c) - Number(c.saldoAnteriorPesos)) * 100) / 100; }
+// Renglón debajo del monto de un concepto. En el celular la etiqueta va a la izquierda y el valor a la derecha.
+// soloCel: la etiqueta se ve únicamente en el celular.
+function renglonHtml(etiqueta, valor, cls = '', soloCel = false) {
+  return `<small${cls ? ` class="${cls}"` : ''}><span class="et${soloCel ? ' solo-cel' : ''}">${etiqueta}</span><span class="val">${valor}</span></small>`;
+}
 function antHtml(c) {
-  const linea = (n, moneda, base) => `<small class="${clsDif(n)}">vs. anterior: ${fmtDif(n, moneda)}${pctDe(n, base)}</small>`;
+  const linea = (n, moneda, base) => renglonHtml('vs. anterior', fmtDif(n, moneda) + pctDe(n, base), clsDif(n));
   // Primero en la moneda del concepto y después en pesos
   return (llevaAntUsd(c) && cargoAnteriorUsd(c) ? linea(difAntUsd(c), 'USD', c.saldoAnteriorUsd) : '')
     + (tieneAnterior(c) ? linea(difAnt(c), monedaAnt(c), c.saldoAnterior) : '')
@@ -1698,15 +1703,15 @@ function renderList() {
       if (c.renovAuto) meta.push('renov. automática');
     }
     if (tieneCotizacion(c)) meta.push(`cotiz. ${usaCotizAuto(c) ? 'automática ' : ''}${fmtCotiz(c.cotizacion)}${c.fechaCotizacion ? ` (${fmtDate(c.fechaCotizacion)})` : ''}`);
-    const interes = c.tipo === 'plazo_fijo' && (c.tna || tieneInteresManual(c)) ? `<small>+${money(interesPF(c), c.moneda)}</small>` : '';
-    const pesos = tieneCotizacion(c) ? `<small>≈ ${money(enPesos(c, Number(c.monto)), 'ARS')}</small>`
+    const interes = c.tipo === 'plazo_fijo' && (c.tna || tieneInteresManual(c)) ? renglonHtml('Intereses', `+${money(interesPF(c), c.moneda)}`, '', true) : '';
+    const pesos = tieneCotizacion(c) ? renglonHtml('En pesos', `≈ ${money(enPesos(c, Number(c.monto)), 'ARS')}`, '', true)
       : t.cotiz && c.moneda !== 'ARS' ? '<small class="sin-cotiz">Falta cotización</small>' : '';
     let dif = '';
     if (cargoReferencia(c)) {
       const n = difRef(c);
       const pct = Number(c.referencia) ? ` (${(n / Number(c.referencia) * 100).toLocaleString('es-AR', { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).replace('-', '−')}%)` : '';
-      const enArs = tieneCotizacion(c) ? ` ≈ ${fmtDif(enPesos(c, n), 'ARS')}` : '';
-      dif = `<small class="${clsDif(n)}">${fmtDif(n, c.moneda)}${pct}</small>${enArs ? `<small class="${clsDif(n)}">${enArs.trim()}</small>` : ''}`;
+      dif = renglonHtml('vs. referencia', fmtDif(n, c.moneda) + pct, clsDif(n), true)
+        + (tieneCotizacion(c) ? renglonHtml('vs. referencia', `≈ ${fmtDif(enPesos(c, n), 'ARS')}`, clsDif(n), true) : '');
     }
     const orden = ordenando ? `<div class="orden">
         <button type="button" class="mover" data-mover="-1" aria-label="Subir ${esc(c.nombre)}">▲</button>
@@ -1716,7 +1721,7 @@ function renderList() {
     return `<li class="item" data-id="${c.id}">
       ${asa}<div class="badge" data-tipo="${c.tipo}">${t.icon}</div>
       <div class="main"><div class="name">${ordenando ? esc(c.nombre) : botonAbrir(c.nombre)}${extra}</div><div class="meta">${esc(meta.join(' · '))}</div></div>
-      <div class="amount">${money(c.monto, c.moneda)}${interes}${pesos}${dif}${capHtml(c)}${antHtml(c)}</div>${orden}
+      <div class="amount"><span class="monto">${money(c.monto, c.moneda)}</span>${interes}${pesos}${dif}${capHtml(c)}${antHtml(c)}</div>${orden}
     </li>`;
   }).join(''));
 }
@@ -1758,7 +1763,7 @@ function syncTipo() {
 function capHtml(c) {
   if (!tieneCapital(c)) return '';
   const n = difCap(c);
-  return `<small class="${clsDif(n)}">vs. referencia: ${fmtDif(n, 'ARS')}${pctDe(n, c.capitalInicial)}</small>`;
+  return renglonHtml('vs. referencia', fmtDif(n, 'ARS') + pctDe(n, c.capitalInicial), clsDif(n));
 }
 
 function updateCap() {
