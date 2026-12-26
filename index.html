@@ -52,7 +52,8 @@
     </div>
     <div role="group" aria-labelledby="menu-tit-ayuda">
       <p id="menu-tit-ayuda" class="menu-tit">Ayuda</p>
-      <button data-action="guia"><span class="m-ico" aria-hidden="true">📖</span><span>Cómo usar la app</span></button>
+      <button data-action="video"><span class="m-ico" aria-hidden="true">🎬</span><span>Ver el video tutorial</span></button>
+      <button data-action="guia"><span class="m-ico" aria-hidden="true">📖</span><span>Guía paso a paso</span></button>
     </div>
     <div>
       <button data-action="clear" class="danger"><span class="m-ico" aria-hidden="true">🗑️</span><span>Borrar todos los datos</span></button>
@@ -768,7 +769,7 @@
   <dialog id="guia-dlg" aria-labelledby="guia-nombre">
     <form id="guia-form" method="dialog">
       <div class="guia-cab">
-        <h2 id="guia-nombre">Cómo usar la app</h2>
+        <h2 id="guia-nombre">Guía paso a paso</h2>
         <button class="ghost guia-cerrar" aria-label="Cerrar la guía">✕</button>
       </div>
       <label><span id="guia-cuenta"></span>
@@ -782,6 +783,19 @@
         <button type="button" id="guia-ant">Anterior</button>
         <button type="button" id="guia-sig" class="primary"></button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog id="video-dlg" aria-labelledby="video-titulo">
+    <form id="video-form" method="dialog">
+      <div class="guia-cab">
+        <h2 id="video-titulo">Video tutorial</h2>
+        <button class="ghost guia-cerrar" aria-label="Cerrar el video">✕</button>
+      </div>
+      <!-- El src se pone al abrir la ventana, para no descargarlo antes -->
+      <video id="video" controls playsinline preload="none" poster="guia/video.webp" aria-label="Video tutorial de 2 minutos, con voz y subtítulos"></video>
+      <p id="video-error" class="calc" role="alert"></p>
+      <button type="button" id="video-guia">Prefiero leer la guía</button>
     </form>
   </dialog>
 

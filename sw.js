@@ -14,6 +14,7 @@ const ASSETS = [
   'icons/apple-touch-icon.png',
   // Capturas de la guía de uso, en claro y en oscuro
   ...['total', 'concepto', 'cotizaciones', 'vencimiento', 'revision', 'evolucion', 'balance', 'bancos', 'mas', 'menu'].flatMap(n => [`guia/${n}.webp`, `guia/${n}-oscuro.webp`]),
+  'guia/video.webp',
 ];
 
 self.addEventListener('install', e => {
@@ -32,6 +33,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // El video se pide por partes (Range) y pesa: lo maneja el navegador, sin guardarlo en la caché
+  if (new URL(req.url).pathname.endsWith('.mp4')) return;
   // cache: 'no-cache' obliga a revalidar con GitHub Pages; sin esto el navegador puede usar
   // por hasta 10 minutos una copia vieja de app.js junto con un index.html nuevo.
   const fresh = req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache' }) : fetch(req, { cache: 'no-cache' });

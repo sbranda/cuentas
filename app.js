@@ -2821,6 +2821,9 @@ menu.addEventListener('click', e => {
   } else if (action === 'bloqueo') {
     abrirMenu(false);
     abrirBloqueoForm();
+  } else if (action === 'video') {
+    abrirMenu(false);
+    abrirVideo();
   } else if (action === 'guia') {
     abrirMenu(false);
     abrirGuia();
@@ -2890,7 +2893,8 @@ accesoDlg.addEventListener('close', () => aplicarAcceso(acceso));
 const GUIA = [
   { titulo: 'Para qué sirve', img: 'total', alt: 'Tarjeta con el total general en pesos y la diferencia con la última revisión',
     intro: 'Anotás lo que tenés en cada lugar y la app lo suma en pesos.',
-    pasos: ['En **Resumen** está el total de todo.', 'Las otras pestañas son para haberes, bancos, gastos e inversiones.', 'Todo queda guardado en este dispositivo: no se manda a ningún servidor.'] },
+    pasos: ['En **Resumen** está el total de todo.', 'Las otras pestañas son para haberes, bancos, gastos e inversiones.', 'Todo queda guardado en este dispositivo: no se manda a ningún servidor.'],
+    ir: 'Ver el video (2 minutos)', hacer: () => abrirVideo() },
   { titulo: 'Cargar lo que tenés', img: 'concepto', alt: 'Ventana Nuevo concepto con tipo, nombre, moneda y monto',
     intro: 'Cada lugar donde tenés plata es un concepto: efectivo, una cuenta, un plazo fijo, una inversión.',
     pasos: ['En **Resumen**, tocá el botón **＋**.', 'Elegí el tipo, poné un nombre y el monto. Los puntos de los miles salen solos.', 'Tocá **Guardar**.', 'Para corregirlo o eliminarlo, tocá su nombre en la lista.'],
@@ -2971,6 +2975,27 @@ $('#guia-ant').addEventListener('click', () => irAlPaso(guiaPaso - 1));
 $('#guia-sig').addEventListener('click', () => { if (guiaPaso < GUIA.length - 1) irAlPaso(guiaPaso + 1); else guiaDlg.close(); });
 $('#guia-ir').addEventListener('click', () => { guiaDlg.close(); GUIA[guiaPaso].hacer(); });
 $('#btn-guia').addEventListener('click', abrirGuia);
+
+// ---------- Video tutorial ----------
+// No va en la caché del service worker por su tamaño: necesita conexión
+const VIDEO_SRC = 'guia/tutorial.mp4?v=1'; // subir el número si se cambia el video
+const videoDlg = $('#video-dlg'), video = $('#video');
+function abrirVideo() {
+  $('#video-error').textContent = '';
+  video.hidden = false;
+  video.src = VIDEO_SRC;
+  videoDlg.showModal();
+  video.play().catch(() => { /* si el navegador no lo arranca solo, quedan los controles */ });
+}
+video.addEventListener('error', () => {
+  if (!video.hasAttribute('src')) return; // se vació al cerrar
+  video.hidden = true;
+  $('#video-error').textContent = 'No se pudo cargar el video. Revisá la conexión y probá de nuevo. La guía paso a paso funciona sin internet.';
+});
+// Al cerrar se corta también la descarga
+videoDlg.addEventListener('close', () => { video.pause(); video.removeAttribute('src'); video.load(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) video.pause(); });
+$('#video-guia').addEventListener('click', () => { videoDlg.close(); abrirGuia(); });
 
 // ---------- Recordatorios de la revisión ----------
 // La app no tiene servidor y el navegador no deja programar avisos con la app cerrada: el aviso propio sale al
