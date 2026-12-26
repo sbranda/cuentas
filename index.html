@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=86">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Al Día">
-  <link rel="stylesheet" href="styles.css?v=88">
+  <link rel="stylesheet" href="styles.css?v=89">
   <script>
     // Pantalla de inicio: 3 segundos en total al abrir la app. Va acá, y no en app.js, para que se vea desde el
     // primer momento y se vaya aunque app.js no cargue. Al recargar no se repite: si la recarga fue por una
@@ -91,6 +91,7 @@
     <div role="group" aria-labelledby="menu-tit-ajustes">
       <p id="menu-tit-ajustes" class="menu-tit">Ajustes</p>
       <button data-action="recordatorios"><span class="m-ico" aria-hidden="true">🔔</span><span>Recordatorios de la revisión</span></button>
+      <button data-action="sync" id="menu-sync" hidden><span class="m-ico" aria-hidden="true">🔄</span><span id="menu-sync-texto"></span></button>
       <button data-action="accesibilidad"><span class="m-ico" aria-hidden="true">🔎</span><span>Accesibilidad</span></button>
       <button data-action="bloqueo" id="menu-bloqueo" hidden><span class="m-ico" aria-hidden="true">🔒</span><span id="menu-bloqueo-texto"></span></button>
     </div>
@@ -721,6 +722,49 @@
     </form>
   </dialog>
 
+  <dialog id="sy-dlg" aria-labelledby="sy-titulo">
+    <form id="sy-form" novalidate>
+      <h2 id="sy-titulo"></h2>
+      <div id="sy-inicio" class="sy-paso">
+        <p>Lo que cargues en un dispositivo aparece solo en el otro. Tus datos viajan cifrados: solo se pueden leer con tu código.</p>
+        <button type="button" id="sy-crear" class="primary">Activar y crear un código</button>
+        <button type="button" id="sy-tengo">Ya tengo un código</button>
+        <p class="cot-estado">Activala primero en el dispositivo que tenga los datos al día.</p>
+      </div>
+      <div id="sy-unir" class="sy-paso" hidden>
+        <label>Código del otro dispositivo<input type="text" id="sy-codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></label>
+        <p class="cot-estado">Lo encontrás en el otro dispositivo: menú ⋯, Sincronización, Ver el código.</p>
+        <button type="submit" class="primary">Conectar</button>
+      </div>
+      <div id="sy-elegir" class="sy-paso" hidden>
+        <p id="sy-elegir-texto"></p>
+        <button type="button" id="sy-usar" class="primary">Usar lo del otro dispositivo</button>
+        <p class="cot-estado">Reemplaza lo que hay en este.</p>
+        <button type="button" id="sy-juntar">Juntar los dos</button>
+        <p class="cot-estado">Lo que cargaste a mano en los dos puede quedar repetido.</p>
+        <p class="cot-estado">En los dos casos se descarga antes una copia de lo que hay en este dispositivo.</p>
+      </div>
+      <div id="sy-activo" class="sy-paso" hidden>
+        <p id="sy-estado" role="status"></p>
+        <button type="button" id="sy-ahora">Sincronizar ahora</button>
+        <button type="button" id="sy-ver">Ver el código</button>
+        <div id="sy-codigo-ver" class="sy-codigo" hidden>
+          <p>Tu código:</p>
+          <strong id="sy-codigo-texto"></strong>
+          <button type="button" id="sy-copiar">Copiar</button>
+          <p class="cot-estado">En el otro dispositivo: menú ⋯, Sincronizar con otro dispositivo, Ya tengo un código. No lo compartas: quien lo tenga puede ver tus datos.</p>
+        </div>
+        <button type="button" id="sy-salir">Desconectar este dispositivo</button>
+        <button type="button" id="sy-borrar" class="danger">Borrar los datos de internet</button>
+      </div>
+      <p id="sy-error" class="calc pierde" role="alert"></p>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" id="sy-cancelar" class="ghost">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="ac-dlg" aria-labelledby="ac-titulo">
     <form id="ac-form">
       <h2 id="ac-titulo">Accesibilidad</h2>
@@ -847,6 +891,7 @@
 
   <div id="avisos" role="status"></div>
 
-  <script src="app.js?v=88"></script>
+  <script src="sync.js?v=89"></script>
+  <script src="app.js?v=89"></script>
 </body>
 </html>

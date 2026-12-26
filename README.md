@@ -31,3 +31,7 @@ Los datos se guardan solo en el navegador (localStorage) del dispositivo. No se 
 - iPhone / Safari: Compartir → **Agregar a inicio**.
 
 Funciona sin conexión gracias al service worker (`sw.js`). Al cambiar archivos, subir la versión de `CACHE` en `sw.js`.
+
+## Sincronización
+
+`sync.js` une los cambios de dos dispositivos y `servidor/` es el servicio de Cloudflare (Workers + D1) que guarda los datos, ya cifrados por la app. La dirección del servicio va en `SYNC_URL`, en `app.js`; vacía, la opción no aparece en el menú. Pruebas: `node --test pruebas/*.test.js`.

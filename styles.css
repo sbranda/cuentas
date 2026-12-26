@@ -968,3 +968,10 @@ html.angosto .guia-pie { margin: 0 -14px -14px; padding: 10px 14px; }
 #video { display: block; width: auto; max-width: 100%; aspect-ratio: 9 / 16; height: min(68vh, 760px); margin: 0 auto; border-radius: 14px; background: #0b3d42; }
 #video[hidden] { display: none; }
 #video-guia { min-height: 48px; border-radius: 14px; font-weight: 600; }
+
+/* ---------- Sincronización ---------- */
+.sy-paso { display: grid; gap: .75rem; }
+.sy-paso[hidden], .sy-codigo[hidden] { display: none; }
+.sy-paso p { margin: 0; }
+.sy-codigo { display: grid; gap: .5rem; }
+.sy-codigo strong { font-family: ui-monospace, monospace; font-size: 1.15rem; letter-spacing: .04em; overflow-wrap: anywhere; user-select: all; }
