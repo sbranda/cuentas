@@ -2905,7 +2905,7 @@ const GUIA = [
     ir: 'Cargar un plazo fijo', hacer: () => { mostrarPestana('resumen'); openForm({ tipo: 'plazo_fijo', moneda: 'ARS', plazo: 30, fechaInicio: fmtISO(today()) }, 'Nuevo concepto'); } },
   { titulo: 'Hacer una revisión', img: 'revision', alt: 'Ventana Pasar montos a anterior, con el monto viejo y el nuevo de cada concepto',
     intro: 'Cada tanto, por ejemplo a mediados y a fin de mes, actualizás los montos y ves cuánto cambió.',
-    pasos: ['En **Resumen**, abrí **Revisiones** y tocá **Pasar montos a “anterior”**. Así queda guardado lo que tenías.', 'Tocá cada concepto y cargá el monto nuevo.', 'Tocá **Guardar revisión de hoy**.'],
+    pasos: ['En **Resumen**, abrí **Revisiones** y tocá **Pasar montos a “anterior”**. Así queda guardado lo que tenías.', 'Tocá cada concepto y cargá el monto nuevo.', 'Tocá **Actualizar la de hoy**, abajo del total, para guardar el total nuevo.'],
     nota: 'Si te equivocás al pasar los montos, en esa misma ventana está **Deshacer el último pase**.',
     ir: 'Ir a Revisiones', hacer: () => mostrarSeccion('revision') },
   { titulo: 'Ver cómo venís', img: 'evolucion', alt: 'Gráfico Evolución con el total de cada revisión',
