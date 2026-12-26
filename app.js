@@ -15,7 +15,7 @@ const TIPOS = {
   cripto_btc: { label: 'Cripto - BTC',           icon: '₿',  banco: true,  pf: false, cotiz: true, monedas: ['USD'], capital: true },
   cripto_eth: { label: 'Cripto - ETH',           icon: '💎', banco: true,  pf: false, cotiz: true, monedas: ['USD'], capital: true },
   inversion:  { label: 'Otra inversión', icon: '📈', banco: true,  pf: false, cotiz: true },
-  deuda_cobrar: { label: 'Deudas a cobrar',      icon: '🤝', banco: false, pf: false, cotiz: true },
+  deuda_cobrar: { label: 'Deudas a cobrar',      icon: '🤝', banco: false, pf: false, cotiz: true, sinRef: true },
   // Ya no se ofrece para conceptos nuevos; se mantiene para que los cargados antes sigan funcionando
   a_cuenta:   { label: 'A cuenta',               icon: '🧾', banco: false, pf: false, cotiz: true, oculto: true },
   otro:       { label: 'Otro',                   icon: '🗂️', banco: true,  pf: false, cotiz: true },
@@ -202,7 +202,9 @@ function enPesos(c, n) { return n * Number(c.cotizacion); }
 function pfEnPesos(c) { return ['plazo_fijo', 'fci'].includes(c.tipo) && !!c.moneda && c.moneda !== 'ARS'; }
 // Cripto lleva la referencia en pesos y aparte, en capitalInicial (ver cargoCapital): no usa `referencia`
 function esCripto(c) { return c.tipo === 'cripto_btc' || c.tipo === 'cripto_eth'; }
-function cargoReferencia(c) { return c.referencia != null && c.referencia !== '' && !isNaN(Number(c.referencia)); }
+function guardaReferencia(c) { return c.referencia != null && c.referencia !== '' && !isNaN(Number(c.referencia)); }
+// Los tipos con sinRef (Deudas a cobrar) no la llevan: si había una cargada queda guardada, sin mostrarse ni contarse
+function cargoReferencia(c) { return !TIPOS[c.tipo]?.sinRef && guardaReferencia(c); }
 // Va en la moneda del concepto
 function difRef(c) { return (Number(c.monto) || 0) - Number(c.referencia); }
 function difEnPesos(c) { return c.moneda === 'ARS' ? difRef(c) : enPesos(c, difRef(c)); }
@@ -1047,7 +1049,7 @@ function difAnt(c) { return actualAnt(c) - Number(c.saldoAnterior); }
 // Lo que se haya cargado después tiene prioridad. Devuelve si cambió algo.
 function convertirRefPendiente(c) {
   if (c.refPendiente == null) return false;
-  const sirve = c.moneda !== 'ARS' && !esCripto(c) && !cargoReferencia(c);
+  const sirve = c.moneda !== 'ARS' && !esCripto(c) && !guardaReferencia(c);
   if (sirve && !tieneCotizacion(c)) return false;
   if (sirve) c.referencia = Math.round(c.refPendiente / Number(c.cotizacion) * 100) / 100;
   delete c.refPendiente;
@@ -1679,7 +1681,7 @@ function syncTipo() {
   $('#cotiz-moneda').textContent = F('moneda').value;
   for (const n of ['monto', 'referencia', 'saldoAnterior']) F(n).dataset.dec = decDe(F('moneda').value);
   const enPesosForm = { tipo: F('tipo').value, moneda: F('moneda').value };
-  form.querySelector('[data-show="ref"]').hidden = esCripto(enPesosForm);
+  form.querySelector('[data-show="ref"]').hidden = esCripto(enPesosForm) || !!t.sinRef;
   $('#ref-label').textContent = `Valor de referencia${F('moneda').value === 'ARS' ? '' : ` en ${F('moneda').value}`} (opcional)`;
   form.querySelector('[data-show="capital"]').hidden = !t.capital;
   $('#cap-moneda').textContent = F('moneda').value === 'ARS' ? '' : ' en pesos';
@@ -1718,7 +1720,7 @@ function updateRef() {
   const out = $('#ref-calc');
   out.className = 'calc';
   const pend = state.conceptos.find(x => x.id === c.id)?.refPendiente;
-  if (pend != null && !cargoReferencia(c) && c.moneda !== 'ARS') { out.textContent = `Tenías cargado ${money(pend, 'ARS')}: al guardar con la cotización pasa a ${c.moneda}.`; return; }
+  if (pend != null && !TIPOS[c.tipo]?.sinRef && !cargoReferencia(c) && c.moneda !== 'ARS') { out.textContent = `Tenías cargado ${money(pend, 'ARS')}: al guardar con la cotización pasa a ${c.moneda}.`; return; }
   if (!cargoReferencia(c) || !F('monto').value.trim()) { out.textContent = ''; return; }
   const n = difRef(c);
   const pct = c.referencia ? ` (${(n / c.referencia * 100).toLocaleString('es-AR', { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).replace('-', '−')}%)` : '';
@@ -1846,7 +1848,7 @@ function openForm(c, title) {
   F('monto').value = data.monto ? montoATexto(data.monto, decDe(data.moneda)) : '';
   F('interesManual').value = tieneInteresManual(data) ? montoATexto(data.interesManual) : '';
   F('cotizacion').value = Number(data.cotizacion) > 0 ? montoATexto(data.cotizacion, 4) : '';
-  F('referencia').value = cargoReferencia(data) ? montoATexto(data.referencia, decDe(data.moneda)) : '';
+  F('referencia').value = guardaReferencia(data) ? montoATexto(data.referencia, decDe(data.moneda)) : '';
   F('capitalInicial').value = cargoCapital(data) ? montoATexto(data.capitalInicial) : '';
   F('saldoAnterior').value = cargoAnterior(data) ? montoATexto(data.saldoAnterior, antEnPesos(data) ? 2 : decDe(data.moneda)) : '';
   F('saldoAnteriorPesos').value = cargoAnteriorPesos(data) ? montoATexto(data.saldoAnteriorPesos) : '';
