@@ -1029,3 +1029,21 @@ html.angosto .guia-pie { margin: 0 -14px -14px; padding: 10px 14px; }
 .sy-paso p { margin: 0; }
 .sy-codigo { display: grid; gap: .5rem; }
 .sy-codigo strong { font-family: ui-monospace, monospace; font-size: 1.15rem; letter-spacing: .04em; overflow-wrap: anywhere; user-select: all; }
+
+/* ---------- Pasos de la nueva revisión ---------- */
+#nr { border-color: var(--accent); }
+.nr-pasos { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
+.nr-pasos li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 12px; padding: 8px 0; }
+.nr-num { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); color: var(--muted); font-weight: 700; }
+.nr-cuerpo { align-self: center; min-width: 0; }
+.nr-pasos h3 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--muted); }
+.nr-pasos h3:focus { outline: none; }
+.nr-pasos p { margin: 4px 0 0; line-height: 1.4; }
+.nr-pasos .nr-estado { color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+.nr-pasos .hecho .nr-num { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
+.nr-pasos .actual { margin: 0 -10px; padding: 12px 10px; border-radius: 14px; background: var(--accent-soft); }
+.nr-pasos .actual h3 { color: var(--text); font-size: 1.08rem; }
+.nr-pasos .actual .nr-num { border-color: transparent; background: var(--grad); color: #fff; }
+.nr-pasos .actual .nr-estado { color: var(--text); }
+.nr-pasos .actual .acciones { grid-column: 1 / -1; margin-top: 12px; }
+#nr-salir { width: 100%; min-height: 44px; }
