@@ -889,8 +889,13 @@ button.small, .actions button, .list-head select, .list-head .list-tools select 
   .list:not(.ordenando) .item small {
     grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px;
     font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums;
+    padding: 5px 0; border-top: 1px solid var(--line);
   }
-  .list:not(.ordenando) .item .meta + small, .list:not(.ordenando) .item .monto + small { margin-top: 6px; }
+  .list:not(.ordenando) .item { row-gap: 0; padding-bottom: 8px; }
+  .list:not(.ordenando) .item .monto + small { margin-top: 8px; }
+  .list:not(.ordenando) .item + .item { border-top: 2px solid var(--line); border-radius: 0; } /* entre conceptos, más marcado que entre filas */
+  .tile.moneda .sub { gap: 0; }
+  .tile.moneda .sub > span { padding: 5px 0; border-top: 1px solid var(--line); }
   .list:not(.ordenando) .item .et { display: block; color: var(--muted); font-weight: 400; }
   .list:not(.ordenando) .item .et::after { content: none; }
   .list:not(.ordenando) .item .et::first-letter { text-transform: uppercase; }
@@ -898,7 +903,7 @@ button.small, .actions button, .list-head select, .list-head .list-tools select 
   .list.ordenando .item .amount small { display: none; } /* al ordenar alcanza con el nombre y el monto */
   .list.ordenando .item .amount { font-size: .95rem; }
   .cr-filas { font-size: .85rem; }
-  .cr-fila { flex-wrap: wrap; gap: 2px 12px; }
+  .cr-fila { flex-wrap: wrap; gap: 2px 12px; border-top-style: solid; }
   .cr-fila > span:last-child { margin-left: auto; }
 }
 
