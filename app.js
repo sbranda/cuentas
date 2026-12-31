@@ -789,7 +789,8 @@ const GASTOS = [
 ];
 const G_MAX_GRAFICO = 12;
 function gastosOrdenados(k) {
-  return [...(state[k] || [])].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+  // reverse: con la misma fecha, va primero el último que se guardó
+  return [...(state[k] || [])].reverse().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
 }
 function htmlGastos({ id: p, titulo }) {
   return `<div id="${p}-panel" class="g-panel" data-gastos="${p}" role="tabpanel" aria-labelledby="${p}-sel">
@@ -868,7 +869,8 @@ function abrirGForm(p, r) {
 }
 
 // ---------- Balance del mes (en Haberes): haberes menos gastos, según el mes de la fecha de cada registro ----------
-// Se calcula solo, no guarda nada. Si en un mes hay varios registros, se suman.
+// Se calcula solo, no guarda nada. Los haberes del mes se suman; de cada grupo de gastos cuenta solo la última
+// revisión del mes, porque cada registro de gastos ya trae el total a esa fecha.
 const GASTOS_BALANCE = ['gastos', 'gastosAnto']; // grupos de GASTOS que se restan
 function sumarPorMes(registros, campo) {
   const porMes = new Map();
@@ -881,9 +883,17 @@ function sumarPorMes(registros, campo) {
   }
   return porMes;
 }
+function ultimoPorMes(ordenados, campo) { // ordenados: del más reciente al más viejo
+  const porMes = new Map();
+  for (const r of ordenados) if (r.fecha) {
+    const k = r.fecha.slice(0, 7);
+    if (!porMes.has(k)) porMes.set(k, { total: Number(r[campo]) || 0, fecha: r.fecha });
+  }
+  return porMes;
+}
 function renderBalance() {
   const haberes = sumarPorMes(state.haberes, 'monto');
-  const grupos = GASTOS.filter(g => GASTOS_BALANCE.includes(g.key)).map(g => ({ titulo: g.titulo, porMes: sumarPorMes(state[g.key], 'total') }));
+  const grupos = GASTOS.filter(g => GASTOS_BALANCE.includes(g.key)).map(g => ({ titulo: g.titulo, porMes: ultimoPorMes(gastosOrdenados(g.key), 'total') }));
   const meses = ultimosMeses(new Set([haberes, ...grupos.map(g => g.porMes)].flatMap(m => [...m.keys()])));
   $('#bal-card').hidden = !meses.length;
   const items = meses.map(k => {
@@ -892,7 +902,7 @@ function renderBalance() {
     const falta = [!hab && 'haberes', !gastos.some(Boolean) && 'gastos'].filter(Boolean).join(' y ');
     const v = falta ? 0 : Math.round((hab.total - gastos.reduce((t, g) => t + (g?.total || 0), 0)) * 100) / 100;
     const txt = falta ? `Falta cargar ${falta}` : fmtDif(v, 'ARS');
-    const fila = (titulo, m, signo) => `<span class="hab-linea"><span class="hab-fecha">${titulo}${m?.n > 1 ? ` (suma&nbsp;de&nbsp;${m.n})` : ''}</span><span class="bal-monto">${m ? signo + money(m.total, 'ARS') : 'Sin cargar'}</span></span>`;
+    const fila = (titulo, m, signo) => `<span class="hab-linea"><span class="hab-fecha">${titulo}${m?.n > 1 ? ` (suma&nbsp;de&nbsp;${m.n})` : m?.fecha ? ` (al&nbsp;${fmtDate(m.fecha)})` : ''}</span><span class="bal-monto">${m ? signo + money(m.total, 'ARS') : 'Sin cargar'}</span></span>`;
     return { v, cls: clsDif(v), txt: mesCorto(k), aria: `${fmtMes(k)}: ${txt}`,
       lectura: `<span class="bal-mes"><span class="mes-cap">${fmtMes(k)}</span>${k === mesActual() ? ' · mes en curso' : ''}</span>` +
         fila('Haberes', hab, '') + grupos.map((g, i) => fila(g.titulo, gastos[i], '−')).join('') +
@@ -2981,7 +2991,7 @@ const GUIA = [
     ir: 'Ir a Metas de ahorro', hacer: () => mostrarSeccion('metas') },
   { titulo: 'Haberes y gastos', img: 'balance', alt: 'Tarjeta Balance del mes: haberes menos gastos',
     intro: 'Son dos pestañas aparte: no cambian el total de Resumen.',
-    pasos: ['En **Haberes**, tocá **Agregar haber** cada vez que cobrás.', 'En **Gastos**, elegí de quién son y tocá **Agregar gasto**.', 'En Haberes, el **Balance del mes** resta los gastos y muestra cuánto te quedó.'],
+    pasos: ['En **Haberes**, tocá **Agregar haber** cada vez que cobrás.', 'En **Gastos**, elegí de quién son y tocá **Agregar gasto**.', 'En Haberes, el **Balance del mes** resta la última revisión de gastos de ese mes y muestra cuánto te quedó.'],
     ir: 'Ir a Haberes', hacer: () => mostrarPestana('haberes') },
   { titulo: 'Controlar los bancos', img: 'bancos', alt: 'Una cuenta con ingresos, egresos y la comparación con el saldo en pantalla',
     intro: 'Sirve para comprobar que tus números coinciden con los del banco. Tampoco cambia el total de Resumen.',
